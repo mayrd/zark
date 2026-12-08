@@ -1,0 +1,14 @@
+node_modules
+.git
+.gitignore
+dist
+data
+*.db
+*.db-shm
+*.db-wal
+.env
+.env.*
+!.env.example
+README.md
+docs
+*.log

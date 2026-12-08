@@ -1,0 +1,125 @@
+/**
+ * Shared protocol types, constants, and domain primitives between
+ * @zark/server and @zark/web.
+ */
+
+export * from './room.js';
+
+import type {
+  ClaimSeatPayload,
+  LeaveSeatPayload,
+  RemovePlayerPayload,
+  RoomActionResponse,
+  RoomCreatePayload,
+  RoomJoinPayload,
+  RoomSessionResponse,
+  RoomState,
+  SetPhasePayload,
+  UpdateProfilePayload,
+} from './room.js';
+
+export const ZARK_VERSION = '0.2.0';
+
+/**
+ * Modern Dark Studio neon seat accent palette.
+ * Used on both the Community Table seat docks and Player Mobile views.
+ */
+export interface SeatAccent {
+  id: string;
+  label: string;
+  hex: string;
+  glow: string;
+}
+
+export const SEAT_ACCENTS: readonly SeatAccent[] = [
+  { id: 'cyan', label: 'Cyan', hex: '#22d3ee', glow: 'rgba(34, 211, 238, 0.35)' },
+  { id: 'violet', label: 'Violet', hex: '#a78bfa', glow: 'rgba(167, 139, 250, 0.35)' },
+  { id: 'emerald', label: 'Emerald', hex: '#34d399', glow: 'rgba(52, 211, 153, 0.35)' },
+  { id: 'amber', label: 'Amber', hex: '#fbbf24', glow: 'rgba(251, 191, 36, 0.35)' },
+  { id: 'rose', label: 'Rose', hex: '#fb7185', glow: 'rgba(251, 113, 133, 0.35)' },
+  { id: 'sky', label: 'Sky', hex: '#38bdf8', glow: 'rgba(56, 189, 248, 0.35)' },
+  { id: 'lime', label: 'Lime', hex: '#a3e635', glow: 'rgba(163, 230, 53, 0.35)' },
+  { id: 'fuchsia', label: 'Fuchsia', hex: '#e879f9', glow: 'rgba(232, 121, 249, 0.35)' },
+] as const;
+
+export function getSeatAccent(accentId: string): SeatAccent {
+  return SEAT_ACCENTS.find((a) => a.id === accentId) ?? SEAT_ACCENTS[0]!;
+}
+
+export interface HealthResponse {
+  status: 'ok';
+  service: 'zark';
+  version: string;
+  uptimeSeconds: number;
+  timestamp: string;
+  db: {
+    status: 'connected';
+    path: string;
+    schemaVersion: number;
+  };
+  proxy: {
+    trustProxy: boolean;
+    publicUrl: string;
+    detectedOrigin: string;
+  };
+  connectedClients: number;
+  activeRooms: number;
+}
+
+export interface DiagnosticsPingPayload {
+  clientTimestamp: number;
+  seq: number;
+  message?: string;
+}
+
+export interface DiagnosticsPongPayload {
+  clientTimestamp: number;
+  serverTimestamp: number;
+  seq: number;
+  message?: string;
+  socketId: string;
+  connectedClients: number;
+}
+
+export interface ServerToClientEvents {
+  'diagnostics:pong': (payload: DiagnosticsPongPayload) => void;
+  'diagnostics:clients': (count: number) => void;
+  'room:state': (room: RoomState) => void;
+  'room:closed': (payload: { code: string; reason: 'expired' | 'closed' }) => void;
+}
+
+export interface ClientToServerEvents {
+  'diagnostics:ping': (
+    payload: DiagnosticsPingPayload,
+    ack?: (response: DiagnosticsPongPayload) => void,
+  ) => void;
+  'room:create': (
+    payload: RoomCreatePayload,
+    ack?: (response: RoomSessionResponse) => void,
+  ) => void;
+  'room:join': (
+    payload: RoomJoinPayload,
+    ack?: (response: RoomSessionResponse) => void,
+  ) => void;
+  'room:claim_seat': (
+    payload: ClaimSeatPayload,
+    ack?: (response: RoomActionResponse) => void,
+  ) => void;
+  'room:leave_seat': (
+    payload: LeaveSeatPayload,
+    ack?: (response: RoomActionResponse) => void,
+  ) => void;
+  'room:update_profile': (
+    payload: UpdateProfilePayload,
+    ack?: (response: RoomActionResponse) => void,
+  ) => void;
+  'room:remove_player': (
+    payload: RemovePlayerPayload,
+    ack?: (response: RoomActionResponse) => void,
+  ) => void;
+  'room:set_phase': (
+    payload: SetPhasePayload,
+    ack?: (response: RoomActionResponse) => void,
+  ) => void;
+  'room:leave': (ack?: (response: { ok: true }) => void) => void;
+}

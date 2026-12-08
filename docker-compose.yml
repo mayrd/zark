@@ -1,0 +1,48 @@
+services:
+  zark:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: zark
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: ${PORT:-3000}
+      # External HTTPS URL configured in Nginx Proxy Manager (used to generate QR join links)
+      PUBLIC_URL: ${PUBLIC_URL:-https://zark.yourdomain.com}
+      # Trust X-Forwarded-* headers from Nginx Proxy Manager
+      TRUST_PROXY: ${TRUST_PROXY:-true}
+      # Persistent directory inside container for SQLite DB & custom game packs
+      DATA_DIR: /data
+      # Idle room expiry in minutes (default 8 hours)
+      ROOM_TTL_MINUTES: ${ROOM_TTL_MINUTES:-480}
+    volumes:
+      - zark_data:/data
+      # Optional: mount local custom game packs directory
+      # - ./custom-packs:/data/packs:ro
+    networks:
+      - npm_network
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://127.0.0.1:3000/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  zark_data:
+    driver: local
+
+networks:
+  # Must match the existing Docker network used by your Nginx Proxy Manager container.
+  # Override via NPM_NETWORK in .env (e.g. NPM_NETWORK=nginx-proxy-manager_default)
+  npm_network:
+    external: true
+    name: ${NPM_NETWORK:-npm_default}

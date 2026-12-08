@@ -1,0 +1,18 @@
+{
+  "name": "zark",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Multi-device family card and box games platform",
+  "scripts": {
+    "dev": "pnpm --parallel --filter @zark/shared --filter @zark/server --filter @zark/web dev",
+    "dev:server": "pnpm --filter @zark/server dev",
+    "dev:web": "pnpm --filter @zark/web dev",
+    "build": "pnpm --filter @zark/shared build && pnpm --filter @zark/web build && pnpm --filter @zark/server build",
+    "start": "pnpm --filter @zark/server start",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  }
+}

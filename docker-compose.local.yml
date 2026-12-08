@@ -1,0 +1,15 @@
+# Local override for testing Docker without an external Nginx Proxy Manager network:
+#   docker compose -f docker-compose.yml -f docker-compose.local.yml up --build
+services:
+  zark:
+    environment:
+      PUBLIC_URL: http://localhost:3000
+      TRUST_PROXY: "false"
+    ports:
+      - "3000:3000"
+    networks:
+      - default
+
+networks:
+  npm_network:
+    external: false

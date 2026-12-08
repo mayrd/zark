@@ -1,0 +1,146 @@
+export type TableEdge = 'north' | 'south' | 'east' | 'west';
+
+export const TABLE_EDGES: readonly TableEdge[] = ['north', 'south', 'east', 'west'] as const;
+
+export const EDGE_CAPACITY: Readonly<Record<TableEdge, number>> = {
+  north: 3,
+  south: 3,
+  east: 2,
+  west: 2,
+};
+
+export const MAX_SEATED_PLAYERS = 8;
+
+export type DeviceRole = 'table' | 'player';
+export type RoomPhase = 'lobby' | 'tabletop';
+export type PlayerPresence = 'online' | 'away';
+
+export type RoomErrorCode =
+  | 'ROOM_NOT_FOUND'
+  | 'INVALID_CODE'
+  | 'INVALID_NAME'
+  | 'ROOM_FULL'
+  | 'EDGE_FULL'
+  | 'PLAYER_NOT_FOUND'
+  | 'RATE_LIMITED'
+  | 'NOT_IN_ROOM';
+
+export interface SeatPosition {
+  edge: TableEdge;
+  slot: number;
+}
+
+export interface RoomPlayer {
+  id: string;
+  name: string;
+  initials: string;
+  accentId: string;
+  seat: SeatPosition | null;
+  presence: PlayerPresence;
+  joinedAt: number;
+}
+
+export interface RoomState {
+  code: string;
+  phase: RoomPhase;
+  createdAt: number;
+  updatedAt: number;
+  players: RoomPlayer[];
+  tableScreenCount: number;
+}
+
+export interface RoomCreatePayload {
+  role: DeviceRole;
+  playerName?: string;
+  accentId?: string;
+}
+
+export interface RoomJoinPayload {
+  code: string;
+  role: DeviceRole;
+  playerName?: string;
+  accentId?: string;
+  playerToken?: string;
+  spectate?: boolean;
+}
+
+export interface RoomCreateResponse {
+  ok: true;
+  room: RoomState;
+  role: DeviceRole;
+  playerId?: string;
+  playerToken?: string;
+}
+
+export interface RoomErrorResponse {
+  ok: false;
+  error: RoomErrorCode;
+}
+
+export type RoomSessionResponse = RoomCreateResponse | RoomErrorResponse;
+
+export interface RoomMutationResponse {
+  ok: true;
+  room: RoomState;
+}
+
+export type RoomActionResponse = RoomMutationResponse | RoomErrorResponse;
+
+export interface ClaimSeatPayload {
+  edge: TableEdge;
+  playerId?: string;
+}
+
+export interface LeaveSeatPayload {
+  playerId?: string;
+}
+
+export interface UpdateProfilePayload {
+  name?: string;
+  accentId?: string;
+}
+
+export interface RemovePlayerPayload {
+  playerId: string;
+}
+
+export interface SetPhasePayload {
+  phase: RoomPhase;
+}
+
+export interface RoomLookupResponse {
+  exists: boolean;
+  code: string;
+  phase?: RoomPhase;
+  seatedCount?: number;
+  maxSeated?: number;
+  tableScreenCount?: number;
+}
+
+/**
+ * Normalizes spoken word-pair codes forgivingly:
+ * "neon fox", "neon_fox", "  NEON--FOX " -> "NEON-FOX"
+ */
+export function normalizeRoomCode(raw: string): string {
+  return raw
+    .trim()
+    .toUpperCase()
+    .replace(/[\s_]+/g, '-')
+    .replace(/-+/g, '-')
+    .replace(/[^A-Z0-9-]/g, '');
+}
+
+/**
+ * Computes crisp 1-2 character uppercase initials from a player nickname.
+ */
+export function extractInitials(name: string): string {
+  const cleaned = name.trim().replace(/\s+/g, ' ');
+  if (!cleaned) return '??';
+  const parts = cleaned.split(' ');
+  if (parts.length >= 2) {
+    const first = parts[0]?.[0] ?? '';
+    const second = parts[1]?.[0] ?? '';
+    return `${first}${second}`.toUpperCase();
+  }
+  return cleaned.slice(0, 2).toUpperCase();
+}

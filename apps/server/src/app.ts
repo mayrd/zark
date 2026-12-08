@@ -1,0 +1,269 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import Fastify, { type FastifyInstance } from 'fastify';
+import fastifyStatic from '@fastify/static';
+import { Server as SocketIOServer } from 'socket.io';
+import {
+  ZARK_VERSION,
+  type ClientToServerEvents,
+  type DiagnosticsPongPayload,
+  type HealthResponse,
+  type RoomLookupResponse,
+  type ServerToClientEvents,
+} from '@zark/shared';
+import type { ServerConfig } from './config.js';
+import { initDatabase, type ZarkDatabase } from './db.js';
+import { SlidingWindowRateLimiter } from './rateLimiter.js';
+import { RoomManager } from './roomManager.js';
+
+export interface ZarkApp {
+  fastify: FastifyInstance;
+  io: SocketIOServer<ClientToServerEvents, ServerToClientEvents>;
+  database: ZarkDatabase;
+  roomManager: RoomManager;
+  start: () => Promise<string>;
+  stop: () => Promise<void>;
+}
+
+export async function createZarkApp(config: ServerConfig): Promise<ZarkApp> {
+  const database = initDatabase(config.dataDir);
+  const roomManager = new RoomManager(database);
+  const roomRateLimiter = new SlidingWindowRateLimiter(30, 60_000);
+  const startedAt = Date.now();
+
+  const fastify = Fastify({
+    logger: config.nodeEnv !== 'test',
+    trustProxy: config.trustProxy,
+  });
+
+  const io = new SocketIOServer<ClientToServerEvents, ServerToClientEvents>(fastify.server, {
+    path: '/socket.io',
+    cors:
+      config.nodeEnv === 'development'
+        ? { origin: true, credentials: true }
+        : undefined,
+    pingInterval: 20_000,
+    pingTimeout: 25_000,
+  });
+
+  const ttlMs = config.roomTtlMinutes * 60_000;
+  const sweepTimer = setInterval(() => {
+    const expired = roomManager.sweepExpiredRooms(ttlMs);
+    for (const code of expired) {
+      io.to(code).emit('room:closed', { code, reason: 'expired' });
+    }
+    roomRateLimiter.prune();
+  }, 60_000);
+  sweepTimer.unref();
+
+  const getClientIp = (socket: {
+    handshake: { headers: Record<string, string | string[] | undefined>; address: string };
+  }): string => {
+    if (config.trustProxy) {
+      const forwarded = socket.handshake.headers['x-forwarded-for'];
+      if (typeof forwarded === 'string' && forwarded.length > 0) {
+        return forwarded.split(',')[0]!.trim();
+      }
+    }
+    return socket.handshake.address;
+  };
+
+  io.on('connection', (socket) => {
+    const broadcastCount = () => {
+      io.emit('diagnostics:clients', io.engine.clientsCount);
+    };
+
+    broadcastCount();
+
+    socket.on('diagnostics:ping', (payload, ack) => {
+      const response: DiagnosticsPongPayload = {
+        clientTimestamp: payload.clientTimestamp,
+        serverTimestamp: Date.now(),
+        seq: payload.seq,
+        message: payload.message,
+        socketId: socket.id,
+        connectedClients: io.engine.clientsCount,
+      };
+      if (typeof ack === 'function') {
+        ack(response);
+      }
+      socket.emit('diagnostics:pong', response);
+    });
+
+    socket.on('room:create', (payload, ack) => {
+      const ip = getClientIp(socket);
+      if (config.nodeEnv !== 'test' && !roomRateLimiter.allow(`create:${ip}`)) {
+        ack?.({ ok: false, error: 'RATE_LIMITED' });
+        return;
+      }
+
+      const previousBinding = roomManager.getSocketBinding(socket.id);
+      const result = roomManager.createRoom(socket.id, payload);
+
+      if (previousBinding && previousBinding.code !== (result.ok ? result.room.code : '')) {
+        void socket.leave(previousBinding.code);
+        const prevRoom = roomManager.getPublicState(previousBinding.code);
+        if (prevRoom) {
+          io.to(previousBinding.code).emit('room:state', prevRoom);
+        }
+      }
+
+      if (result.ok) {
+        void socket.join(result.room.code);
+        io.to(result.room.code).emit('room:state', result.room);
+      }
+      ack?.(result);
+    });
+
+    socket.on('room:join', (payload, ack) => {
+      const ip = getClientIp(socket);
+      if (config.nodeEnv !== 'test' && !roomRateLimiter.allow(`join:${ip}`)) {
+        ack?.({ ok: false, error: 'RATE_LIMITED' });
+        return;
+      }
+
+      const previousBinding = roomManager.getSocketBinding(socket.id);
+      const result = roomManager.joinRoom(socket.id, payload);
+
+      if (previousBinding && previousBinding.code !== (result.ok ? result.room.code : '')) {
+        void socket.leave(previousBinding.code);
+        const prevRoom = roomManager.getPublicState(previousBinding.code);
+        if (prevRoom) {
+          io.to(previousBinding.code).emit('room:state', prevRoom);
+        }
+      }
+
+      if (result.ok) {
+        void socket.join(result.room.code);
+        io.to(result.room.code).emit('room:state', result.room);
+      }
+      ack?.(result);
+    });
+
+    socket.on('room:claim_seat', (payload, ack) => {
+      const result = roomManager.claimSeat(socket.id, payload.edge, payload.playerId);
+      if (result.ok) {
+        io.to(result.room.code).emit('room:state', result.room);
+      }
+      ack?.(result);
+    });
+
+    socket.on('room:leave_seat', (payload, ack) => {
+      const result = roomManager.leaveSeat(socket.id, payload.playerId);
+      if (result.ok) {
+        io.to(result.room.code).emit('room:state', result.room);
+      }
+      ack?.(result);
+    });
+
+    socket.on('room:update_profile', (payload, ack) => {
+      const result = roomManager.updateProfile(socket.id, payload);
+      if (result.ok) {
+        io.to(result.room.code).emit('room:state', result.room);
+      }
+      ack?.(result);
+    });
+
+    socket.on('room:remove_player', (payload, ack) => {
+      const result = roomManager.removePlayer(socket.id, payload.playerId);
+      if (result.ok) {
+        io.to(result.room.code).emit('room:state', result.room);
+      }
+      ack?.(result);
+    });
+
+    socket.on('room:set_phase', (payload, ack) => {
+      const result = roomManager.setPhase(socket.id, payload.phase);
+      if (result.ok) {
+        io.to(result.room.code).emit('room:state', result.room);
+      }
+      ack?.(result);
+    });
+
+    socket.on('room:leave', (ack) => {
+      const left = roomManager.leaveRoom(socket.id);
+      if (left) {
+        void socket.leave(left.code);
+        io.to(left.code).emit('room:state', left.room);
+      }
+      ack?.({ ok: true });
+    });
+
+    socket.on('disconnect', () => {
+      const detached = roomManager.detachSocket(socket.id);
+      if (detached) {
+        io.to(detached.code).emit('room:state', detached.room);
+      }
+      broadcastCount();
+    });
+  });
+
+  fastify.get('/api/health', async (request): Promise<HealthResponse> => {
+    const host =
+      request.headers['x-forwarded-host'] ?? request.headers.host ?? `localhost:${config.port}`;
+    const proto = request.protocol;
+    const detectedOrigin = `${proto}://${Array.isArray(host) ? host[0] : host}`;
+
+    return {
+      status: 'ok',
+      service: 'zark',
+      version: ZARK_VERSION,
+      uptimeSeconds: Math.floor((Date.now() - startedAt) / 1000),
+      timestamp: new Date().toISOString(),
+      db: {
+        status: 'connected',
+        path: database.dbPath,
+        schemaVersion: database.getSchemaVersion(),
+      },
+      proxy: {
+        trustProxy: config.trustProxy,
+        publicUrl: config.publicUrl,
+        detectedOrigin,
+      },
+      connectedClients: io.engine.clientsCount,
+      activeRooms: roomManager.getActiveRoomCount(),
+    };
+  });
+
+  fastify.get<{ Params: { code: string } }>(
+    '/api/rooms/:code',
+    async (request): Promise<RoomLookupResponse> => {
+      return roomManager.lookupRoom(request.params.code);
+    },
+  );
+
+  // Serve built PWA frontend when present (single-origin production deployment)
+  const indexHtmlPath = path.join(config.staticDir, 'index.html');
+  if (fs.existsSync(indexHtmlPath)) {
+    await fastify.register(fastifyStatic, {
+      root: config.staticDir,
+      prefix: '/',
+      wildcard: false,
+    });
+
+    fastify.setNotFoundHandler((request, reply) => {
+      if (request.url.startsWith('/api/') || request.url.startsWith('/socket.io/')) {
+        reply.code(404).send({ error: 'Not Found' });
+        return;
+      }
+      return reply.sendFile('index.html');
+    });
+  }
+
+  return {
+    fastify,
+    io,
+    database,
+    roomManager,
+    start: async () => {
+      const address = await fastify.listen({ port: config.port, host: config.host });
+      return address;
+    },
+    stop: async () => {
+      clearInterval(sweepTimer);
+      await io.close();
+      await fastify.close();
+      database.close();
+    },
+  };
+}
