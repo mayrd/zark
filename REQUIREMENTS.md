@@ -11,3 +11,13 @@ It must be possible to play games without a dedicated shared center screen (such
 - **Remote participation:** Players must be able to join and play remotely using only their phones.
 - **Community view on phone:** Participants on mobile devices must be able to see the shared/community view (game state, prompts, timers, scores, and other shared content normally displayed on a center screen) alongside their personal player view.
 - **Community controls on phone:** Participants must be able to control community/session actions (e.g., starting/advancing rounds, managing lobby/game controls) directly from their phone when no center screen is present.
+
+## Localization & Room Access
+
+### REQ-002: Localized Room / QR Code Words
+
+The spoken word-pair room code generated for a game session (and encoded in its QR join link) must use words in the language selected by the creator of the game.
+
+- **Creator's selected language:** When a room is created, the word-pair room code (e.g., adjective + noun) must be generated from a curated, family-friendly word list matching the creator's currently selected UI language (falling back to English if an unsupported language is provided).
+- **Consistent QR & manual join:** The localized room code must be used consistently in the displayed room badge, the QR code join URL (`/join/<CODE>`), and manual room-code entry across all joining devices regardless of each joiner's own UI language.
+- **URL-safe & forgiving entry:** Localized word lists and room-code normalization must work cleanly in URLs/QR codes and tolerate forgiving user input (case-insensitivity, spaces/underscores vs. hyphens, and common diacritic/accent variations where applicable).
