@@ -6,24 +6,30 @@ import {
   ChevronUp,
   Maximize2,
   Minimize2,
+  Palette,
   QrCode,
   Sun,
+  Trophy,
   Tv,
   Wifi,
   WifiOff,
 } from 'lucide-react';
-import type {
-  DeckPreset,
-  DeviceRole,
-  RoomState,
-  TableEdge,
-  TabletopClientState,
+import {
+  getGamePack,
+  type DeckPreset,
+  type DeviceRole,
+  type RoomState,
+  type TableEdge,
+  type TabletopClientState,
 } from '@zark/shared';
+import { DisplayScaleControl } from '../hooks/useDisplayScale';
 import type { ConnectionState } from '../hooks/useZarkRoom';
 import { LanguageSwitcher, useI18n } from '../i18n';
 import { AdaptiveTableCanvas } from './AdaptiveTableCanvas';
 import { CommunityTableSurface } from './CommunityTableSurface';
+import { PokerChipTray } from './PokerChipTray';
 import { PrivateHandTray } from './PrivateHandTray';
+import { ScoreboardDrawer } from './ScoreboardDrawer';
 
 interface ActiveTabletopViewProps {
   room: RoomState;
@@ -39,6 +45,7 @@ interface ActiveTabletopViewProps {
   onOpenQr: () => void;
   onOpenDiagnostics: () => void;
   onSpawnDeck: (preset: DeckPreset) => void;
+  onNewRound: () => void;
   onDealCards: (countPerPlayer: number) => void;
   onShuffleDeck: () => void;
   onRecallAll: () => void;
@@ -53,6 +60,26 @@ interface ActiveTabletopViewProps {
   onPullToHand: (opts?: { cardId?: string; targetPlayerId?: string }) => void;
   onReorderHand: (orderedCardIds: string[]) => void;
   onSortHand: () => void;
+  onAdvanceTurn: () => void;
+  onReverseDirection: () => void;
+  onBetChips: (amount: number, allIn?: boolean) => void;
+  onAwardPot: (winnerPlayerId: string) => void;
+  onResetChips: () => void;
+  onDealHoldemStage: () => void;
+  onClaimTrick: (winnerPlayerId: string) => void;
+  onSetBid: (playerId: string, bid: number | null) => void;
+  onAdjustScore: (playerId: string, delta: number) => void;
+  onCommitWizardRound: () => void;
+}
+
+const FOUR_COLOR_STORAGE_KEY = 'zark.pref.fourColorSuits';
+
+function loadFourColorPref(): boolean {
+  try {
+    return window.localStorage.getItem(FOUR_COLOR_STORAGE_KEY) === 'true';
+  } catch {
+    return false;
+  }
 }
 
 export function ActiveTabletopView({
@@ -69,6 +96,7 @@ export function ActiveTabletopView({
   onOpenQr,
   onOpenDiagnostics,
   onSpawnDeck,
+  onNewRound,
   onDealCards,
   onShuffleDeck,
   onRecallAll,
@@ -80,16 +108,29 @@ export function ActiveTabletopView({
   onPullToHand,
   onReorderHand,
   onSortHand,
+  onAdvanceTurn,
+  onReverseDirection,
+  onBetChips,
+  onAwardPot,
+  onResetChips,
+  onDealHoldemStage,
+  onClaimTrick,
+  onSetBid,
+  onAdjustScore,
+  onCommitWizardRound,
 }: ActiveTabletopViewProps) {
   const { t } = useI18n();
   const isPhonesOnly = room.tableScreenCount === 0;
-  const hasSeatedPlayers = room.players.some((p) => p.seat !== null);
+  const seatedPlayers = room.players.filter((p) => p.seat !== null);
+  const activePack = getGamePack(tabletop?.activeGameId ?? 'sandbox');
+  const gameCopy = t.games[activePack.id];
 
-  // Seamless Hybrid (REQ-001): auto-open Community Table on phones whenever 0 Table Screens are active
   const [showPhoneTableView, setShowPhoneTableView] = useState<boolean>(isPhonesOnly);
   const [showSeatPicker, setShowSeatPicker] = useState(false);
   const [highlightedSeatPlayerId, setHighlightedSeatPlayerId] = useState<string | null>(null);
   const [flatTableRotate, setFlatTableRotate] = useState(false);
+  const [scoreboardOpen, setScoreboardOpen] = useState(false);
+  const [fourColorSuits, setFourColorSuits] = useState<boolean>(() => loadFourColorPref());
   const [isFullscreen, setIsFullscreen] = useState<boolean>(
     () => typeof document !== 'undefined' && Boolean(document.fullscreenElement),
   );
@@ -117,18 +158,33 @@ export function ActiveTabletopView({
         await document.documentElement.requestFullscreen();
       }
     } catch {
-      // Ignore fullscreen rejections (e.g., unsupported browser context)
+      // Ignore fullscreen rejections
     }
   };
 
+  const toggleFourColor = () => {
+    setFourColorSuits((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem(FOUR_COLOR_STORAGE_KEY, String(next));
+      } catch {
+        // Ignore
+      }
+      return next;
+    });
+  };
+
   const currentPlayer = room.players.find((p) => p.id === currentPlayerId) ?? null;
+  const showFrenchSuitToggle = activePack.deckPreset !== 'color-match-108';
+  const chipsByPlayer = activePack.modules.chipsPot ? tabletop?.chips : undefined;
+  const tricksByPlayer = activePack.modules.trickSweeper ? tabletop?.tricks : undefined;
 
   // --- CENTER TABLE SCREEN VIEW (Full-Viewport Layout) ---
   if (role === 'table') {
     return (
       <div className="flex min-h-0 w-full flex-1 flex-col gap-2">
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-800/80 bg-slate-950/75 px-3 py-1.5 backdrop-blur-md">
-          <div className="flex items-center gap-2.5">
+        <div className="relative z-40 flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-800/80 bg-slate-950/75 px-3 py-1.5 backdrop-blur-md">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={onBackToLobby}
@@ -137,19 +193,50 @@ export function ActiveTabletopView({
               <ArrowLeft className="h-3.5 w-3.5" />
               {t.tabletop.backToLobby}
             </button>
-            <span className="hidden text-xs font-semibold text-white sm:inline">
-              {t.tabletop.activeTitle}
-            </span>
+            <div className="flex items-center gap-1.5">
+              <span className="text-xs font-semibold text-white">{gameCopy.title}</span>
+              <span className="rounded-full border border-slate-800 bg-slate-900 px-2 py-0.5 font-mono text-[10px] text-slate-400">
+                {t.assisted.round} {tabletop?.roundNumber ?? 1}
+              </span>
+            </div>
             {wakeLockActive && (
-              <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/25 bg-emerald-500/10 px-2 py-0.5 text-[10px] text-emerald-300">
+              <span className="hidden items-center gap-1 rounded-full border border-emerald-400/25 bg-emerald-500/10 px-2 py-0.5 text-[10px] text-emerald-300 lg:inline-flex">
                 <Sun className="h-3 w-3" />
                 {t.tabletop.wakeLockOn}
               </span>
             )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <DisplayScaleControl />
             <LanguageSwitcher />
+
+            {showFrenchSuitToggle && (
+              <button
+                type="button"
+                onClick={toggleFourColor}
+                className={`inline-flex items-center gap-1 rounded-xl border px-2 py-1.5 text-xs font-medium transition ${
+                  fourColorSuits
+                    ? 'border-blue-400/50 bg-blue-500/15 text-blue-200'
+                    : 'border-slate-800 bg-slate-900 text-slate-400 hover:text-slate-200'
+                }`}
+                title={t.assisted.fourColorSuits}
+              >
+                <Palette className="h-3.5 w-3.5" />
+                <span className="hidden xl:inline">{t.assisted.fourColorSuits}</span>
+              </button>
+            )}
+
+            {activePack.modules.scoreSheet && (
+              <button
+                type="button"
+                onClick={() => setScoreboardOpen(true)}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-amber-400/35 bg-amber-500/10 px-2.5 py-1.5 text-xs font-semibold text-amber-200 transition hover:bg-amber-500/20"
+              >
+                <Trophy className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">{t.assisted.scoreboard}</span>
+              </button>
+            )}
 
             <button
               type="button"
@@ -181,7 +268,7 @@ export function ActiveTabletopView({
                 ) : (
                   <Maximize2 className="h-3.5 w-3.5" />
                 )}
-                <span className="hidden md:inline">
+                <span className="hidden lg:inline">
                   {isFullscreen ? t.tabletop.exitFullscreen : t.tabletop.enterFullscreen}
                 </span>
               </button>
@@ -190,7 +277,7 @@ export function ActiveTabletopView({
             <button
               type="button"
               onClick={onOpenQr}
-              className="inline-flex items-center gap-2 rounded-xl border border-cyan-400/35 bg-cyan-500/10 px-3 py-1.5 text-xs font-semibold text-cyan-200 transition hover:bg-cyan-500/20"
+              className="inline-flex items-center gap-2 rounded-xl border border-cyan-400/35 bg-cyan-500/10 px-2.5 py-1.5 text-xs font-semibold text-cyan-200 transition hover:bg-cyan-500/20"
             >
               <QrCode className="h-3.5 w-3.5" />
               <span className="font-mono tracking-wider">{room.code}</span>
@@ -204,18 +291,23 @@ export function ActiveTabletopView({
           canSelfSeat={false}
           fullHeight={true}
           handCounts={tabletop?.handCounts ?? {}}
+          turnPlayerId={activePack.modules.turnTracker ? tabletop?.turnPlayerId : null}
+          chipsByPlayer={chipsByPlayer}
+          tricksByPlayer={tricksByPlayer}
           highlightedPlayerId={highlightedSeatPlayerId}
           onClaimSeat={onClaimSeat}
           onRemovePlayer={onRemovePlayer}
         >
           <CommunityTableSurface
             tabletop={tabletop}
+            seatedPlayers={seatedPlayers}
+            fourColorSuits={fourColorSuits}
             currentPlayerId={null}
-            hasSeatedPlayers={hasSeatedPlayers}
             flatTableRotate={flatTableRotate}
             onToggleFlatTableRotate={() => setFlatTableRotate((v) => !v)}
             onHighlightSeatPlayer={setHighlightedSeatPlayerId}
             onSpawnDeck={onSpawnDeck}
+            onNewRound={onNewRound}
             onDealCards={onDealCards}
             onShuffleDeck={onShuffleDeck}
             onRecallAll={onRecallAll}
@@ -224,8 +316,27 @@ export function ActiveTabletopView({
             onEndCardDrag={onEndCardDrag}
             onFlipCard={onFlipCard}
             onPullToHand={onPullToHand}
+            onAdvanceTurn={onAdvanceTurn}
+            onReverseDirection={onReverseDirection}
+            onDealHoldemStage={onDealHoldemStage}
+            onAwardPot={onAwardPot}
+            onResetChips={onResetChips}
+            onClaimTrick={onClaimTrick}
           />
         </AdaptiveTableCanvas>
+
+        {tabletop && activePack.modules.scoreSheet && (
+          <ScoreboardDrawer
+            open={scoreboardOpen}
+            mode={activePack.modules.scoreSheet}
+            players={room.players}
+            tabletop={tabletop}
+            onClose={() => setScoreboardOpen(false)}
+            onSetBid={onSetBid}
+            onAdjustScore={onAdjustScore}
+            onCommitWizardRound={onCommitWizardRound}
+          />
+        )}
       </div>
     );
   }
@@ -233,9 +344,8 @@ export function ActiveTabletopView({
   // --- PLAYER DEVICE VIEW (Mobile Phone / Seamless Hybrid Phones-Only Mode) ---
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-col gap-3">
-      {/* Compact Top Bar */}
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-800/80 bg-slate-950/80 px-3.5 py-2 backdrop-blur-md">
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
           <button
             type="button"
             onClick={onBackToLobby}
@@ -264,14 +374,42 @@ export function ActiveTabletopView({
           </button>
         </div>
 
-        <button
-          type="button"
-          onClick={onOpenQr}
-          className="inline-flex items-center gap-1.5 rounded-xl border border-cyan-400/35 bg-cyan-500/10 px-2.5 py-1.5 text-xs font-semibold text-cyan-200 transition hover:bg-cyan-500/20"
-        >
-          <QrCode className="h-3.5 w-3.5" />
-          <span className="font-mono tracking-wider">{room.code}</span>
-        </button>
+        <div className="flex items-center gap-1.5">
+          {showFrenchSuitToggle && (
+            <button
+              type="button"
+              onClick={toggleFourColor}
+              title={t.assisted.fourColorSuits}
+              className={`rounded-xl border p-1.5 transition ${
+                fourColorSuits
+                  ? 'border-blue-400/50 bg-blue-500/15 text-blue-200'
+                  : 'border-slate-800 bg-slate-900 text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              <Palette className="h-3.5 w-3.5" />
+            </button>
+          )}
+
+          {activePack.modules.scoreSheet && (
+            <button
+              type="button"
+              onClick={() => setScoreboardOpen(true)}
+              className="inline-flex items-center gap-1 rounded-xl border border-amber-400/35 bg-amber-500/10 px-2.5 py-1.5 text-xs font-semibold text-amber-200"
+            >
+              <Trophy className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">{t.assisted.scoreboard}</span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={onOpenQr}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-cyan-400/35 bg-cyan-500/10 px-2.5 py-1.5 text-xs font-semibold text-cyan-200 transition hover:bg-cyan-500/20"
+          >
+            <QrCode className="h-3.5 w-3.5" />
+            <span className="font-mono tracking-wider">{room.code}</span>
+          </button>
+        </div>
       </div>
 
       {/* Live Community Table Drawer / Split (auto-open in Phones-Only mode per REQ-001) */}
@@ -279,7 +417,9 @@ export function ActiveTabletopView({
         <div className="space-y-2">
           {isPhonesOnly && (
             <div className="flex items-center justify-between rounded-xl border border-violet-400/30 bg-violet-500/10 px-3 py-1.5 text-[11px] font-medium text-violet-200">
-              <span>{t.tabletop.phonesOnlyActive}</span>
+              <span>
+                {gameCopy.title} · {t.assisted.round} {tabletop?.roundNumber ?? 1}
+              </span>
               {showSeatPicker && (
                 <button
                   type="button"
@@ -298,6 +438,9 @@ export function ActiveTabletopView({
             canSelfSeat={showSeatPicker || !currentPlayer?.seat}
             compact={true}
             handCounts={tabletop?.handCounts ?? {}}
+            turnPlayerId={activePack.modules.turnTracker ? tabletop?.turnPlayerId : null}
+            chipsByPlayer={chipsByPlayer}
+            tricksByPlayer={tricksByPlayer}
             highlightedPlayerId={highlightedSeatPlayerId}
             onClaimSeat={(edge) => {
               onClaimSeat(edge);
@@ -307,12 +450,14 @@ export function ActiveTabletopView({
           >
             <CommunityTableSurface
               tabletop={tabletop}
+              seatedPlayers={seatedPlayers}
               compact={true}
+              fourColorSuits={fourColorSuits}
               currentPlayerId={currentPlayerId}
-              hasSeatedPlayers={hasSeatedPlayers}
               flatTableRotate={flatTableRotate}
               onHighlightSeatPlayer={setHighlightedSeatPlayerId}
               onSpawnDeck={onSpawnDeck}
+              onNewRound={onNewRound}
               onDealCards={onDealCards}
               onShuffleDeck={onShuffleDeck}
               onRecallAll={onRecallAll}
@@ -321,9 +466,25 @@ export function ActiveTabletopView({
               onEndCardDrag={onEndCardDrag}
               onFlipCard={onFlipCard}
               onPullToHand={onPullToHand}
+              onAdvanceTurn={onAdvanceTurn}
+              onReverseDirection={onReverseDirection}
+              onDealHoldemStage={onDealHoldemStage}
+              onAwardPot={onAwardPot}
+              onResetChips={onResetChips}
+              onClaimTrick={onClaimTrick}
             />
           </AdaptiveTableCanvas>
         </div>
+      )}
+
+      {/* Tactile Poker Chip Tray on Player Phones during Texas Hold'em */}
+      {activePack.modules.chipsPot && currentPlayerId && tabletop && (
+        <PokerChipTray
+          myChips={tabletop.chips[currentPlayerId] ?? 0}
+          myBet={tabletop.playerBets[currentPlayerId] ?? 0}
+          pot={tabletop.pot}
+          onBet={onBetChips}
+        />
       )}
 
       {/* Personal Secret Hand Tray */}
@@ -331,6 +492,7 @@ export function ActiveTabletopView({
         currentPlayer={currentPlayer}
         hand={tabletop?.myHand ?? []}
         drawPileCount={tabletop?.drawPileCount ?? 0}
+        fourColorSuits={fourColorSuits}
         wakeLockActive={wakeLockActive}
         showSeatPicker={showSeatPicker}
         rotateToSeat={flatTableRotate}
@@ -342,6 +504,19 @@ export function ActiveTabletopView({
         onReorderHand={onReorderHand}
         onSortHand={onSortHand}
       />
+
+      {tabletop && activePack.modules.scoreSheet && (
+        <ScoreboardDrawer
+          open={scoreboardOpen}
+          mode={activePack.modules.scoreSheet}
+          players={room.players}
+          tabletop={tabletop}
+          onClose={() => setScoreboardOpen(false)}
+          onSetBid={onSetBid}
+          onAdjustScore={onAdjustScore}
+          onCommitWizardRound={onCommitWizardRound}
+        />
+      )}
     </div>
   );
 }

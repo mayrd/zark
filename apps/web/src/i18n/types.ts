@@ -148,6 +148,73 @@ export interface TranslationDict {
   };
   edges: Record<TableEdge, string>;
   accents: Record<string, string>;
+  library: {
+    title: string;
+    subtitle: string;
+    filterAll: string;
+    categories: {
+      action: string;
+      casino: string;
+      classic: string;
+      'trick-taking': string;
+      sandbox: string;
+    };
+    playersRange: string;
+    minutesUnit: string;
+    launchGame: string;
+    seatingToggleShow: string;
+    seatingToggleHide: string;
+  };
+  games: Record<
+    'color-match' | 'texas-holdem' | 'mau-mau' | 'rummy' | 'skat' | 'doppelkopf' | 'wizard' | 'sandbox',
+    { title: string; description: string }
+  >;
+  zones: Record<
+    'draw' | 'discard' | 'flop' | 'turn' | 'river' | 'pot' | 'blind' | 'trump' | 'trick' | 'melds',
+    string
+  >;
+  assisted: {
+    round: string;
+    newRound: string;
+    turn: string;
+    nextTurn: string;
+    reverse: string;
+    fourColorSuits: string;
+    scoreboard: string;
+    pot: string;
+    yourChips: string;
+    allIn: string;
+    awardPot: string;
+    awardPotTo: string;
+    resetChips: string;
+    dealFlop: string;
+    dealTurn: string;
+    dealRiver: string;
+    boardComplete: string;
+    claimTrick: string;
+    claimTrickFor: string;
+    tricks: string;
+    bid: string;
+    score: string;
+    finishWizardRound: string;
+    wizardFormulaHint: string;
+    history: string;
+    noRoundsYet: string;
+    close: string;
+  };
+  displayScale: {
+    buttonLabel: string;
+    title: string;
+    textSize: string;
+    itemSize: string;
+    smaller: string;
+    bigger: string;
+    reset: string;
+    presetCompact: string;
+    presetDefault: string;
+    presetLarge: string;
+    presetTv: string;
+  };
   errors: Record<RoomErrorCode, string> & {
     CONNECTION_LOST: string;
     ROOM_EXPIRED: string;

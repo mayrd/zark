@@ -4,6 +4,7 @@
  */
 
 export * from './room.js';
+export * from './gamePacks.js';
 export * from './tabletop.js';
 
 import type {
@@ -19,21 +20,29 @@ import type {
   UpdateProfilePayload,
 } from './room.js';
 import type {
+  AdjustScorePayload,
+  AdvanceTurnPayload,
+  AwardPotPayload,
+  BetChipsPayload,
   CardDragEndPayload,
   CardDragMovePayload,
   CardDragStartPayload,
   CardLiveMovedEvent,
+  ClaimTrickPayload,
   DealCardsPayload,
   FlipCardPayload,
+  LaunchGamePayload,
   PullToHandPayload,
   ReorderHandPayload,
+  ResetChipsPayload,
   SendToCommunityPayload,
+  SetBidPayload,
   SpawnDeckPayload,
   TabletopActionResponse,
   TabletopClientState,
 } from './tabletop.js';
 
-export const ZARK_VERSION = '0.3.0';
+export const ZARK_VERSION = '0.4.0';
 
 /**
  * Modern Dark Studio neon seat accent palette.
@@ -138,11 +147,16 @@ export interface ClientToServerEvents {
     payload: SetPhasePayload,
     ack?: (response: RoomActionResponse) => void,
   ) => void;
+  'room:launch_game': (
+    payload: LaunchGamePayload,
+    ack?: (response: RoomActionResponse) => void,
+  ) => void;
   'room:leave': (ack?: (response: { ok: true }) => void) => void;
   'tabletop:spawn_deck': (
     payload: SpawnDeckPayload,
     ack?: (response: TabletopActionResponse) => void,
   ) => void;
+  'tabletop:new_round': (ack?: (response: TabletopActionResponse) => void) => void;
   'tabletop:deal': (
     payload: DealCardsPayload,
     ack?: (response: TabletopActionResponse) => void,
@@ -175,4 +189,35 @@ export interface ClientToServerEvents {
     ack?: (response: TabletopActionResponse) => void,
   ) => void;
   'tabletop:sort_hand': (ack?: (response: TabletopActionResponse) => void) => void;
+  'tabletop:advance_turn': (
+    payload: AdvanceTurnPayload,
+    ack?: (response: TabletopActionResponse) => void,
+  ) => void;
+  'tabletop:reverse_direction': (ack?: (response: TabletopActionResponse) => void) => void;
+  'tabletop:bet_chips': (
+    payload: BetChipsPayload,
+    ack?: (response: TabletopActionResponse) => void,
+  ) => void;
+  'tabletop:award_pot': (
+    payload: AwardPotPayload,
+    ack?: (response: TabletopActionResponse) => void,
+  ) => void;
+  'tabletop:reset_chips': (
+    payload: ResetChipsPayload,
+    ack?: (response: TabletopActionResponse) => void,
+  ) => void;
+  'tabletop:deal_holdem_stage': (ack?: (response: TabletopActionResponse) => void) => void;
+  'tabletop:claim_trick': (
+    payload: ClaimTrickPayload,
+    ack?: (response: TabletopActionResponse) => void,
+  ) => void;
+  'tabletop:set_bid': (
+    payload: SetBidPayload,
+    ack?: (response: TabletopActionResponse) => void,
+  ) => void;
+  'tabletop:adjust_score': (
+    payload: AdjustScorePayload,
+    ack?: (response: TabletopActionResponse) => void,
+  ) => void;
+  'tabletop:commit_wizard_round': (ack?: (response: TabletopActionResponse) => void) => void;
 }

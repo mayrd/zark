@@ -1,17 +1,23 @@
 import crypto from 'node:crypto';
 import {
   CARD_SUITS,
-  RANK_SORT_ORDER,
+  DOPPELKOPF_RANKS,
   SKAT_32_RANKS,
   STANDARD_52_RANKS,
-  SUIT_SORT_ORDER,
+  compareCardFaces,
+  getGamePack,
   type CardBackStyle,
   type CardFace,
   type CardLiveMovedEvent,
+  type ColorCardColor,
+  type ColorCardValue,
   type DeckPreset,
   type DeviceRole,
+  type GamePackId,
+  type HoldemStage,
   type PrivateHandCard,
   type PublicCommunityCard,
+  type ScoreRoundEntry,
   type TableEdge,
   type TabletopActionResponse,
   type TabletopClientState,
@@ -21,7 +27,7 @@ export interface InternalCard {
   id: string;
   face: CardFace;
   backStyle: CardBackStyle;
-  zone: 'community' | 'hand';
+  zone: 'community' | 'hand' | 'won_trick';
   ownerPlayerId: string | null;
   faceUp: boolean;
   x: number;
@@ -36,16 +42,43 @@ export interface InternalCard {
 }
 
 export interface PersistedTabletopState {
+  activeGameId?: GamePackId;
   deckPreset: DeckPreset;
   backStyle: CardBackStyle;
+  roundNumber?: number;
+  turnPlayerId?: string | null;
+  turnDirection?: 1 | -1;
+  chips?: Record<string, number>;
+  pot?: number;
+  playerBets?: Record<string, number>;
+  holdemStage?: HoldemStage;
+  tricks?: Record<string, number>;
+  bids?: Record<string, number | null>;
+  scores?: Record<string, number>;
+  scoreHistory?: ScoreRoundEntry[];
   nextZIndex: number;
   updatedAt: number;
   cards: Array<Omit<InternalCard, 'lockedBySocketId' | 'lockedByPlayerId' | 'lockedByAccentId'>>;
 }
 
-const DRAW_PILE_X = 0.24;
-const DRAW_PILE_Y = 0.5;
+const DEFAULT_DRAW_X = 0.24;
+const DEFAULT_DRAW_Y = 0.5;
 const DRAW_PILE_RADIUS = 0.14;
+const COLOR_SUITS: readonly Exclude<ColorCardColor, 'wild'>[] = ['red', 'blue', 'green', 'yellow'];
+const COLOR_DUPLICATED_VALUES: readonly Exclude<ColorCardValue, '0' | 'wild' | '+4'>[] = [
+  '1',
+  '2',
+  '3',
+  '4',
+  '5',
+  '6',
+  '7',
+  '8',
+  '9',
+  'skip',
+  'reverse',
+  '+2',
+];
 
 function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
@@ -70,17 +103,120 @@ function edgeBaseRotation(edge: TableEdge | null | undefined, rotateToSeat: bool
   }
 }
 
+function buildFacesForPreset(preset: DeckPreset): CardFace[] {
+  const faces: CardFace[] = [];
+
+  switch (preset) {
+    case 'standard-52': {
+      for (const suit of CARD_SUITS) {
+        for (const rank of STANDARD_52_RANKS) {
+          faces.push({ kind: 'standard', suit, rank });
+        }
+      }
+      break;
+    }
+    case 'skat-32': {
+      for (const suit of CARD_SUITS) {
+        for (const rank of SKAT_32_RANKS) {
+          faces.push({ kind: 'standard', suit, rank });
+        }
+      }
+      break;
+    }
+    case 'doppelkopf-40': {
+      for (let copy = 0; copy < 2; copy++) {
+        for (const suit of CARD_SUITS) {
+          for (const rank of DOPPELKOPF_RANKS) {
+            faces.push({ kind: 'standard', suit, rank });
+          }
+        }
+      }
+      break;
+    }
+    case 'rummy-110': {
+      for (let copy = 0; copy < 2; copy++) {
+        for (const suit of CARD_SUITS) {
+          for (const rank of STANDARD_52_RANKS) {
+            faces.push({ kind: 'standard', suit, rank });
+          }
+        }
+      }
+      for (let j = 1; j <= 6; j++) {
+        faces.push({ kind: 'joker', variant: j });
+      }
+      break;
+    }
+    case 'color-match-108': {
+      for (const color of COLOR_SUITS) {
+        faces.push({ kind: 'color', color, value: '0' });
+        for (const value of COLOR_DUPLICATED_VALUES) {
+          faces.push({ kind: 'color', color, value });
+          faces.push({ kind: 'color', color, value });
+        }
+      }
+      for (let i = 0; i < 4; i++) {
+        faces.push({ kind: 'color', color: 'wild', value: 'wild' });
+        faces.push({ kind: 'color', color: 'wild', value: '+4' });
+      }
+      break;
+    }
+    case 'wizard-60': {
+      for (const suit of CARD_SUITS) {
+        for (const rank of STANDARD_52_RANKS) {
+          faces.push({ kind: 'standard', suit, rank });
+        }
+      }
+      for (let i = 1; i <= 4; i++) {
+        faces.push({ kind: 'wizard', variant: i });
+        faces.push({ kind: 'jester', variant: i });
+      }
+      break;
+    }
+  }
+
+  return faces;
+}
+
 export class TabletopEngine {
+  private activeGameId: GamePackId = 'sandbox';
   private deckPreset: DeckPreset = 'standard-52';
   private backStyle: CardBackStyle = 'obsidian';
+  private roundNumber = 1;
+  private turnPlayerId: string | null = null;
+  private turnDirection: 1 | -1 = 1;
+  private chips: Record<string, number> = {};
+  private pot = 0;
+  private playerBets: Record<string, number> = {};
+  private holdemStage: HoldemStage = 'preflop';
+  private tricks: Record<string, number> = {};
+  private bids: Record<string, number | null> = {};
+  private scores: Record<string, number> = {};
+  private scoreHistory: ScoreRoundEntry[] = [];
   private nextZIndex = 1;
   private updatedAt = Date.now();
   private cards = new Map<string, InternalCard>();
 
   constructor(persisted?: PersistedTabletopState) {
     if (persisted) {
+      this.activeGameId = persisted.activeGameId ?? 'sandbox';
       this.deckPreset = persisted.deckPreset;
       this.backStyle = persisted.backStyle;
+      this.roundNumber = persisted.roundNumber ?? 1;
+      this.turnPlayerId = persisted.turnPlayerId ?? null;
+      this.turnDirection = persisted.turnDirection ?? 1;
+      this.chips = { ...(persisted.chips ?? {}) };
+      this.pot = persisted.pot ?? 0;
+      this.playerBets = { ...(persisted.playerBets ?? {}) };
+      this.holdemStage = persisted.holdemStage ?? 'preflop';
+      this.tricks = { ...(persisted.tricks ?? {}) };
+      this.bids = { ...(persisted.bids ?? {}) };
+      this.scores = { ...(persisted.scores ?? {}) };
+      this.scoreHistory = (persisted.scoreHistory ?? []).map((entry) => ({
+        round: entry.round,
+        deltas: { ...entry.deltas },
+        bids: entry.bids ? { ...entry.bids } : undefined,
+        tricks: entry.tricks ? { ...entry.tricks } : undefined,
+      }));
       this.nextZIndex = persisted.nextZIndex;
       this.updatedAt = persisted.updatedAt;
       for (const card of persisted.cards) {
@@ -93,24 +229,184 @@ export class TabletopEngine {
     return this.cards.size > 0;
   }
 
+  getActiveGameId(): GamePackId {
+    return this.activeGameId;
+  }
+
+  private getDrawAnchor(): { x: number; y: number } {
+    const pack = getGamePack(this.activeGameId);
+    const drawZone = pack.zones.find((z) => z.kind === 'draw');
+    if (drawZone) {
+      return { x: drawZone.x, y: drawZone.y };
+    }
+    return { x: DEFAULT_DRAW_X, y: DEFAULT_DRAW_Y };
+  }
+
+  setupGame(
+    gameId: GamePackId,
+    seatedPlayerIds: string[],
+    options: { resetMatchState?: boolean } = {},
+  ): void {
+    const pack = getGamePack(gameId);
+    const resetMatch = options.resetMatchState ?? true;
+
+    this.activeGameId = pack.id;
+    this.holdemStage = 'preflop';
+    this.pot = 0;
+    this.playerBets = {};
+    this.tricks = {};
+    this.bids = {};
+
+    if (resetMatch) {
+      this.roundNumber = 1;
+      this.turnDirection = 1;
+      this.turnPlayerId = seatedPlayerIds[0] ?? null;
+      this.scores = {};
+      this.scoreHistory = [];
+      this.chips = {};
+
+      for (const pid of seatedPlayerIds) {
+        this.scores[pid] = 0;
+        if (pack.startingChips) {
+          this.chips[pid] = pack.startingChips;
+        }
+      }
+    } else {
+      for (const pid of seatedPlayerIds) {
+        if (this.scores[pid] === undefined) this.scores[pid] = 0;
+        if (pack.startingChips && this.chips[pid] === undefined) {
+          this.chips[pid] = pack.startingChips;
+        }
+      }
+      if (!this.turnPlayerId || !seatedPlayerIds.includes(this.turnPlayerId)) {
+        this.turnPlayerId = seatedPlayerIds[0] ?? null;
+      }
+    }
+
+    for (const pid of seatedPlayerIds) {
+      this.tricks[pid] = 0;
+      this.bids[pid] = null;
+      this.playerBets[pid] = 0;
+    }
+
+    const backStyle: CardBackStyle =
+      pack.id === 'color-match'
+        ? 'crimson'
+        : pack.id === 'wizard'
+          ? 'cobalt'
+          : 'obsidian';
+
+    this.spawnDeck(pack.deckPreset, backStyle);
+
+    // Pack-specific initial deal
+    if (seatedPlayerIds.length > 0) {
+      let dealCount = pack.initialDealCount;
+      if (dealCount === -1) {
+        // Wizard round-based deal (1 card in round 1, 2 in round 2, capped by deck size)
+        const maxPossible = Math.max(1, Math.floor(this.cards.size / seatedPlayerIds.length));
+        dealCount = clamp(this.roundNumber, 1, maxPossible);
+      } else if (dealCount > 0) {
+        const reserve = pack.flipStarterToDiscard ? 1 : pack.dealSkatBlind ? 2 : 0;
+        const maxSafe = Math.max(
+          1,
+          Math.floor((this.cards.size - reserve) / seatedPlayerIds.length),
+        );
+        dealCount = Math.min(dealCount, maxSafe);
+      }
+
+      if (dealCount > 0) {
+        this.dealCards(seatedPlayerIds, dealCount);
+      }
+    }
+
+    // Flip 1 starter card into Discard zone (Color Match / Mau-Mau / Rummy)
+    if (pack.flipStarterToDiscard) {
+      const discardZone = pack.zones.find((z) => z.kind === 'discard');
+      const top = this.getDrawCandidates()[0];
+      if (top) {
+        top.faceUp = true;
+        top.x = discardZone?.x ?? 0.62;
+        top.y = discardZone?.y ?? 0.5;
+        top.rotation = organicJitter(5);
+        top.zIndex = this.nextZIndex++;
+      }
+    }
+
+    // Place 2 face-down cards into Skat Blind zone
+    if (pack.dealSkatBlind) {
+      const blindZone = pack.zones.find((z) => z.kind === 'blind');
+      const bx = blindZone?.x ?? 0.83;
+      const by = blindZone?.y ?? 0.28;
+      const candidates = this.getDrawCandidates().slice(0, 2);
+      candidates.forEach((card, idx) => {
+        card.faceUp = false;
+        card.x = clamp(bx + (idx === 0 ? -0.035 : 0.035), 0.08, 0.92);
+        card.y = by;
+        card.rotation = idx === 0 ? -4 : 4;
+        card.zIndex = this.nextZIndex++;
+      });
+    }
+
+    // Flip 1 Trump card into Trump zone (Wizard)
+    if (pack.flipTrumpCard) {
+      const trumpZone = pack.zones.find((z) => z.kind === 'trump');
+      const top = this.getDrawCandidates()[0];
+      if (top) {
+        top.faceUp = true;
+        top.x = trumpZone?.x ?? 0.83;
+        top.y = trumpZone?.y ?? 0.32;
+        top.rotation = organicJitter(3);
+        top.zIndex = this.nextZIndex++;
+      }
+    }
+
+    this.updatedAt = Date.now();
+  }
+
+  newRound(seatedPlayerIds: string[]): void {
+    this.roundNumber += 1;
+    // Rotate starting turn to the next seated player for the new round
+    if (seatedPlayerIds.length > 0 && this.turnPlayerId) {
+      const idx = seatedPlayerIds.indexOf(this.turnPlayerId);
+      if (idx !== -1) {
+        this.turnPlayerId = seatedPlayerIds[(idx + 1) % seatedPlayerIds.length]!;
+      }
+    }
+    this.setupGame(this.activeGameId, seatedPlayerIds, { resetMatchState: false });
+  }
+
+  ensurePlayerTracked(playerId: string): void {
+    const pack = getGamePack(this.activeGameId);
+    if (this.scores[playerId] === undefined) {
+      this.scores[playerId] = 0;
+    }
+    if (pack.startingChips && this.chips[playerId] === undefined) {
+      this.chips[playerId] = pack.startingChips;
+    }
+    if (this.tricks[playerId] === undefined) {
+      this.tricks[playerId] = 0;
+    }
+    if (this.bids[playerId] === undefined) {
+      this.bids[playerId] = null;
+    }
+    if (this.playerBets[playerId] === undefined) {
+      this.playerBets[playerId] = 0;
+    }
+  }
+
   spawnDeck(preset: DeckPreset = 'standard-52', backStyle: CardBackStyle = 'obsidian'): void {
     this.deckPreset = preset;
     this.backStyle = backStyle;
     this.cards.clear();
     this.nextZIndex = 1;
+    this.holdemStage = 'preflop';
 
-    const ranks = preset === 'skat-32' ? SKAT_32_RANKS : STANDARD_52_RANKS;
-    const rawFaces: CardFace[] = [];
-    for (const suit of CARD_SUITS) {
-      for (const rank of ranks) {
-        rawFaces.push({ suit, rank });
-      }
-    }
-
+    const anchor = this.getDrawAnchor();
+    const rawFaces = buildFacesForPreset(preset);
     this.shuffleInPlace(rawFaces);
 
     rawFaces.forEach((face, idx) => {
-      const id = `c_${idx + 1}_${face.suit}_${face.rank}`;
+      const id = `c_${idx + 1}_${preset}`;
       const stackOffset = Math.min(idx, 12) * 0.0008;
       this.cards.set(id, {
         id,
@@ -119,8 +415,8 @@ export class TabletopEngine {
         zone: 'community',
         ownerPlayerId: null,
         faceUp: false,
-        x: DRAW_PILE_X - stackOffset,
-        y: DRAW_PILE_Y - stackOffset,
+        x: clamp(anchor.x - stackOffset, 0.06, 0.94),
+        y: clamp(anchor.y - stackOffset, 0.08, 0.92),
         rotation: 0,
         zIndex: this.nextZIndex++,
         handOrder: 0,
@@ -135,7 +431,7 @@ export class TabletopEngine {
       return { ok: false, error: 'NO_SEATED_PLAYERS' };
     }
 
-    const safeCount = clamp(Math.floor(countPerPlayer), 1, 13);
+    const safeCount = clamp(Math.floor(countPerPlayer), 1, 20);
     const drawCandidates = this.getDrawCandidates();
     if (drawCandidates.length === 0) {
       return { ok: false, error: 'NO_CARDS_AVAILABLE' };
@@ -165,6 +461,221 @@ export class TabletopEngine {
     return { ok: true };
   }
 
+  /**
+   * 1-tap Texas Hold'em community board dealer:
+   * preflop -> deals 3 face-up cards into Flop
+   * flop    -> deals 1 face-up card into Turn
+   * turn    -> deals 1 face-up card into River
+   */
+  dealHoldemStage(): TabletopActionResponse {
+    const candidates = this.getDrawCandidates();
+    if (this.holdemStage === 'preflop') {
+      if (candidates.length < 3) return { ok: false, error: 'NO_CARDS_AVAILABLE' };
+      const flopXs = [0.32, 0.44, 0.56];
+      flopXs.forEach((x, idx) => {
+        const card = candidates[idx]!;
+        card.zone = 'community';
+        card.ownerPlayerId = null;
+        card.faceUp = true;
+        card.x = x;
+        card.y = 0.44;
+        card.rotation = organicJitter(2);
+        card.zIndex = this.nextZIndex++;
+        this.clearLock(card);
+      });
+      this.holdemStage = 'flop';
+      this.updatedAt = Date.now();
+      return { ok: true };
+    }
+
+    if (this.holdemStage === 'flop') {
+      const card = candidates[0];
+      if (!card) return { ok: false, error: 'NO_CARDS_AVAILABLE' };
+      card.zone = 'community';
+      card.ownerPlayerId = null;
+      card.faceUp = true;
+      card.x = 0.71;
+      card.y = 0.44;
+      card.rotation = organicJitter(2);
+      card.zIndex = this.nextZIndex++;
+      this.clearLock(card);
+      this.holdemStage = 'turn';
+      this.updatedAt = Date.now();
+      return { ok: true };
+    }
+
+    if (this.holdemStage === 'turn') {
+      const card = candidates[0];
+      if (!card) return { ok: false, error: 'NO_CARDS_AVAILABLE' };
+      card.zone = 'community';
+      card.ownerPlayerId = null;
+      card.faceUp = true;
+      card.x = 0.85;
+      card.y = 0.44;
+      card.rotation = organicJitter(2);
+      card.zIndex = this.nextZIndex++;
+      this.clearLock(card);
+      this.holdemStage = 'river';
+      this.updatedAt = Date.now();
+      return { ok: true };
+    }
+
+    return { ok: false, error: 'NO_CARDS_AVAILABLE' };
+  }
+
+  advanceTurn(seatedPlayerIds: string[], explicitPlayerId?: string): TabletopActionResponse {
+    if (seatedPlayerIds.length === 0) {
+      this.turnPlayerId = null;
+      return { ok: false, error: 'NO_SEATED_PLAYERS' };
+    }
+
+    if (explicitPlayerId && seatedPlayerIds.includes(explicitPlayerId)) {
+      this.turnPlayerId = explicitPlayerId;
+      this.updatedAt = Date.now();
+      return { ok: true };
+    }
+
+    const currentIdx = this.turnPlayerId ? seatedPlayerIds.indexOf(this.turnPlayerId) : -1;
+    if (currentIdx === -1) {
+      this.turnPlayerId = seatedPlayerIds[0]!;
+    } else {
+      const len = seatedPlayerIds.length;
+      const nextIdx = (currentIdx + this.turnDirection + len) % len;
+      this.turnPlayerId = seatedPlayerIds[nextIdx]!;
+    }
+
+    this.updatedAt = Date.now();
+    return { ok: true };
+  }
+
+  reverseDirection(): void {
+    this.turnDirection = this.turnDirection === 1 ? -1 : 1;
+    this.updatedAt = Date.now();
+  }
+
+  betChips(playerId: string, amount: number, allIn?: boolean): TabletopActionResponse {
+    this.ensurePlayerTracked(playerId);
+    const balance = this.chips[playerId] ?? 0;
+    const bet = allIn ? balance : Math.floor(amount);
+    if (bet <= 0 || bet > balance) {
+      return { ok: false, error: 'INSUFFICIENT_CHIPS' };
+    }
+
+    this.chips[playerId] = balance - bet;
+    this.pot += bet;
+    this.playerBets[playerId] = (this.playerBets[playerId] ?? 0) + bet;
+    this.updatedAt = Date.now();
+    return { ok: true };
+  }
+
+  awardPot(winnerPlayerId: string): TabletopActionResponse {
+    this.ensurePlayerTracked(winnerPlayerId);
+    this.chips[winnerPlayerId] = (this.chips[winnerPlayerId] ?? 0) + this.pot;
+    this.pot = 0;
+    for (const pid of Object.keys(this.playerBets)) {
+      this.playerBets[pid] = 0;
+    }
+    this.updatedAt = Date.now();
+    return { ok: true };
+  }
+
+  resetChips(playerIds: string[], startingChips: number = 1000): void {
+    const safeStart = clamp(Math.floor(startingChips), 50, 100_000);
+    this.pot = 0;
+    this.playerBets = {};
+    for (const pid of playerIds) {
+      this.chips[pid] = safeStart;
+      this.playerBets[pid] = 0;
+    }
+    this.updatedAt = Date.now();
+  }
+
+  /**
+   * Sweeps face-up center trick cards off the community table (preserving any
+   * Trump card resting inside the Trump zone) and increments the winner's trick count.
+   */
+  claimTrick(winnerPlayerId: string): TabletopActionResponse {
+    this.ensurePlayerTracked(winnerPlayerId);
+    const pack = getGamePack(this.activeGameId);
+    const trumpZone = pack.zones.find((z) => z.kind === 'trump');
+
+    const isTrumpCard = (c: InternalCard): boolean => {
+      if (!trumpZone) return false;
+      return (
+        Math.abs(c.x - trumpZone.x) <= trumpZone.w / 2 + 0.03 &&
+        Math.abs(c.y - trumpZone.y) <= trumpZone.h / 2 + 0.03
+      );
+    };
+
+    const trickCards = Array.from(this.cards.values()).filter(
+      (c) => c.zone === 'community' && c.faceUp && !isTrumpCard(c),
+    );
+
+    for (const card of trickCards) {
+      card.zone = 'won_trick';
+      card.ownerPlayerId = winnerPlayerId;
+      card.faceUp = false;
+      this.clearLock(card);
+    }
+
+    this.tricks[winnerPlayerId] = (this.tricks[winnerPlayerId] ?? 0) + 1;
+    this.turnPlayerId = winnerPlayerId;
+    this.updatedAt = Date.now();
+    return { ok: true };
+  }
+
+  setBid(playerId: string, bid: number | null): TabletopActionResponse {
+    this.ensurePlayerTracked(playerId);
+    this.bids[playerId] = bid === null ? null : clamp(Math.floor(bid), 0, 20);
+    this.updatedAt = Date.now();
+    return { ok: true };
+  }
+
+  adjustScore(playerId: string, delta: number): TabletopActionResponse {
+    this.ensurePlayerTracked(playerId);
+    const safeDelta = Math.trunc(delta);
+    this.scores[playerId] = (this.scores[playerId] ?? 0) + safeDelta;
+    this.updatedAt = Date.now();
+    return { ok: true };
+  }
+
+  /**
+   * Auto-calculates Wizard round scores:
+   * - Exact bid (`bid === tricks`): +20 + 10 * tricks
+   * - Missed bid: -10 * |bid - tricks|
+   * Logs the round in `scoreHistory`, advances `roundNumber`, and deals the next round!
+   */
+  commitWizardRound(seatedPlayerIds: string[]): TabletopActionResponse {
+    if (seatedPlayerIds.length === 0) {
+      return { ok: false, error: 'NO_SEATED_PLAYERS' };
+    }
+
+    const deltas: Record<string, number> = {};
+    const roundBids: Record<string, number | null> = {};
+    const roundTricks: Record<string, number> = {};
+
+    for (const pid of seatedPlayerIds) {
+      this.ensurePlayerTracked(pid);
+      const bid = this.bids[pid] ?? 0;
+      const tricksWon = this.tricks[pid] ?? 0;
+      const delta = bid === tricksWon ? 20 + 10 * tricksWon : -10 * Math.abs(bid - tricksWon);
+      deltas[pid] = delta;
+      roundBids[pid] = this.bids[pid] ?? 0;
+      roundTricks[pid] = tricksWon;
+      this.scores[pid] = (this.scores[pid] ?? 0) + delta;
+    }
+
+    this.scoreHistory.push({
+      round: this.roundNumber,
+      deltas,
+      bids: roundBids,
+      tricks: roundTricks,
+    });
+
+    this.newRound(seatedPlayerIds);
+    return { ok: true };
+  }
+
   shuffleDrawPile(): TabletopActionResponse {
     const faceDownCommunity = Array.from(this.cards.values()).filter(
       (c) => c.zone === 'community' && !c.faceUp && !c.lockedBySocketId,
@@ -174,15 +685,15 @@ export class TabletopEngine {
       return { ok: false, error: 'NO_CARDS_AVAILABLE' };
     }
 
-    // Prefer shuffling cards already near the draw pile; if none there, gather all face-down community cards
+    const anchor = this.getDrawAnchor();
     const pileCards = faceDownCommunity.filter((c) => this.isNearDrawPile(c));
     const target = pileCards.length > 0 ? pileCards : faceDownCommunity;
 
     this.shuffleInPlace(target);
     target.forEach((card, idx) => {
       const stackOffset = Math.min(idx, 12) * 0.0008;
-      card.x = DRAW_PILE_X - stackOffset;
-      card.y = DRAW_PILE_Y - stackOffset;
+      card.x = clamp(anchor.x - stackOffset, 0.06, 0.94);
+      card.y = clamp(anchor.y - stackOffset, 0.08, 0.92);
       card.rotation = 0;
       card.zIndex = this.nextZIndex++;
       card.lastOriginEdge = undefined;
@@ -198,17 +709,19 @@ export class TabletopEngine {
       return;
     }
 
+    const anchor = this.getDrawAnchor();
     const allCards = Array.from(this.cards.values());
     this.shuffleInPlace(allCards);
     this.nextZIndex = 1;
+    this.holdemStage = 'preflop';
 
     allCards.forEach((card, idx) => {
       const stackOffset = Math.min(idx, 12) * 0.0008;
       card.zone = 'community';
       card.ownerPlayerId = null;
       card.faceUp = false;
-      card.x = DRAW_PILE_X - stackOffset;
-      card.y = DRAW_PILE_Y - stackOffset;
+      card.x = clamp(anchor.x - stackOffset, 0.06, 0.94);
+      card.y = clamp(anchor.y - stackOffset, 0.08, 0.92);
       card.rotation = 0;
       card.zIndex = this.nextZIndex++;
       card.handOrder = 0;
@@ -221,16 +734,17 @@ export class TabletopEngine {
 
   returnPlayerCardsToTable(playerId: string): boolean {
     const owned = Array.from(this.cards.values()).filter(
-      (c) => c.zone === 'hand' && c.ownerPlayerId === playerId,
+      (c) => (c.zone === 'hand' || c.zone === 'won_trick') && c.ownerPlayerId === playerId,
     );
     if (owned.length === 0) return false;
 
+    const anchor = this.getDrawAnchor();
     for (const card of owned) {
       card.zone = 'community';
       card.ownerPlayerId = null;
       card.faceUp = false;
-      card.x = DRAW_PILE_X;
-      card.y = DRAW_PILE_Y;
+      card.x = anchor.x;
+      card.y = anchor.y;
       card.rotation = 0;
       card.zIndex = this.nextZIndex++;
       card.handOrder = 0;
@@ -338,7 +852,7 @@ export class TabletopEngine {
     cardId: string,
   ): TabletopActionResponse {
     const card = this.cards.get(cardId);
-    if (!card) {
+    if (!card || card.zone === 'won_trick') {
       return { ok: false, error: 'CARD_NOT_FOUND' };
     }
 
@@ -351,7 +865,6 @@ export class TabletopEngine {
       return { ok: true };
     }
 
-    // Community card: democratic flip + raise to top
     card.faceUp = !card.faceUp;
     card.zIndex = this.nextZIndex++;
     this.updatedAt = Date.now();
@@ -380,32 +893,37 @@ export class TabletopEngine {
       cardsToMove.push(card);
     }
 
+    const pack = getGamePack(this.activeGameId);
+    const primaryTargetZone =
+      pack.zones.find((z) => z.kind === 'discard') ??
+      pack.zones.find((z) => z.kind === 'trick') ??
+      pack.zones.find((z) => z.kind === 'melds');
+
     const clampedXHint = clamp(xHint, -1, 1);
     const clampedYHint = clamp(yHint, -1, 1);
 
-    // Seat-aware landing anchor on the community surface (leaving left draw pile clear)
-    let baseX = 0.56;
-    let baseY = 0.5;
+    let baseX = primaryTargetZone ? primaryTargetZone.x : 0.56;
+    let baseY = primaryTargetZone ? primaryTargetZone.y : 0.5;
+
     switch (edge) {
       case 'south':
-        baseX = 0.56 + clampedXHint * 0.22;
-        baseY = 0.62 - clampedYHint * 0.16;
+        baseX += clampedXHint * 0.16;
+        baseY += 0.06 - clampedYHint * 0.1;
         break;
       case 'north':
-        baseX = 0.56 - clampedXHint * 0.22;
-        baseY = 0.36 + clampedYHint * 0.16;
+        baseX -= clampedXHint * 0.16;
+        baseY -= 0.06 - clampedYHint * 0.1;
         break;
       case 'west':
-        baseX = 0.44 + clampedYHint * 0.16;
-        baseY = 0.5 + clampedXHint * 0.2;
+        baseX -= 0.06 - clampedYHint * 0.1;
+        baseY += clampedXHint * 0.14;
         break;
       case 'east':
-        baseX = 0.68 - clampedYHint * 0.16;
-        baseY = 0.5 - clampedXHint * 0.2;
+        baseX += 0.06 - clampedYHint * 0.1;
+        baseY -= clampedXHint * 0.14;
         break;
       default:
-        baseX = 0.56 + clampedXHint * 0.2;
-        baseY = 0.52 - clampedYHint * 0.12;
+        baseX += clampedXHint * 0.16;
         break;
     }
 
@@ -437,7 +955,6 @@ export class TabletopEngine {
         return { ok: false, error: 'CARD_NOT_FOUND' };
       }
     } else {
-      // Draw top card from draw pile (preferring face-down pile, fallback to topmost community card)
       const candidates = this.getDrawCandidates();
       card = candidates[0];
       if (!card) {
@@ -453,7 +970,6 @@ export class TabletopEngine {
 
     card.zone = 'hand';
     card.ownerPlayerId = targetPlayerId;
-    // Always reveal newly drawn/pulled cards to the owner in their private hand
     card.faceUp = true;
     card.lastOriginEdge = undefined;
     this.clearLock(card);
@@ -492,11 +1008,7 @@ export class TabletopEngine {
     const owned = Array.from(this.cards.values()).filter(
       (c) => c.zone === 'hand' && c.ownerPlayerId === playerId,
     );
-    owned.sort((a, b) => {
-      const suitDiff = SUIT_SORT_ORDER[a.face.suit] - SUIT_SORT_ORDER[b.face.suit];
-      if (suitDiff !== 0) return suitDiff;
-      return RANK_SORT_ORDER[a.face.rank] - RANK_SORT_ORDER[b.face.rank];
-    });
+    owned.sort((a, b) => compareCardFaces(a.face, b.face));
 
     owned.forEach((card, index) => {
       card.handOrder = index;
@@ -506,11 +1018,6 @@ export class TabletopEngine {
     return { ok: true };
   }
 
-  /**
-   * Zero-trust client projection.
-   * - Table screens NEVER receive private hand card faces or face-down community faces.
-   * - Player phones ONLY receive faces for their own hand + face-up community cards.
-   */
   projectForClient(role: DeviceRole, viewerPlayerId?: string): TabletopClientState {
     const communityCards: PublicCommunityCard[] = [];
     const myHand: PrivateHandCard[] = [];
@@ -542,7 +1049,7 @@ export class TabletopEngine {
           };
         }
         communityCards.push(projected);
-      } else if (card.ownerPlayerId) {
+      } else if (card.zone === 'hand' && card.ownerPlayerId) {
         handCounts[card.ownerPlayerId] = (handCounts[card.ownerPlayerId] ?? 0) + 1;
         if (role === 'player' && viewerPlayerId && card.ownerPlayerId === viewerPlayerId) {
           myHand.push({
@@ -560,19 +1067,48 @@ export class TabletopEngine {
     myHand.sort((a, b) => a.handOrder - b.handOrder);
 
     return {
+      activeGameId: this.activeGameId,
       deckPreset: this.deckPreset,
+      roundNumber: this.roundNumber,
+      turnPlayerId: this.turnPlayerId,
+      turnDirection: this.turnDirection,
       communityCards,
       myHand,
       handCounts,
       drawPileCount,
+      chips: { ...this.chips },
+      pot: this.pot,
+      playerBets: { ...this.playerBets },
+      holdemStage: this.holdemStage,
+      tricks: { ...this.tricks },
+      bids: { ...this.bids },
+      scores: { ...this.scores },
+      scoreHistory: this.scoreHistory.map((entry) => ({
+        round: entry.round,
+        deltas: { ...entry.deltas },
+        bids: entry.bids ? { ...entry.bids } : undefined,
+        tricks: entry.tricks ? { ...entry.tricks } : undefined,
+      })),
       updatedAt: this.updatedAt,
     };
   }
 
   serialize(): PersistedTabletopState {
     return {
+      activeGameId: this.activeGameId,
       deckPreset: this.deckPreset,
       backStyle: this.backStyle,
+      roundNumber: this.roundNumber,
+      turnPlayerId: this.turnPlayerId,
+      turnDirection: this.turnDirection,
+      chips: { ...this.chips },
+      pot: this.pot,
+      playerBets: { ...this.playerBets },
+      holdemStage: this.holdemStage,
+      tricks: { ...this.tricks },
+      bids: { ...this.bids },
+      scores: { ...this.scores },
+      scoreHistory: this.scoreHistory,
       nextZIndex: this.nextZIndex,
       updatedAt: this.updatedAt,
       cards: Array.from(this.cards.values()).map((c) => ({
@@ -602,8 +1138,9 @@ export class TabletopEngine {
   }
 
   private isNearDrawPile(card: InternalCard): boolean {
-    const dx = card.x - DRAW_PILE_X;
-    const dy = card.y - DRAW_PILE_Y;
+    const anchor = this.getDrawAnchor();
+    const dx = card.x - anchor.x;
+    const dy = card.y - anchor.y;
     return Math.hypot(dx, dy) <= DRAW_PILE_RADIUS;
   }
 
@@ -618,9 +1155,10 @@ export class TabletopEngine {
   }
 
   private repackHandOrder(playerId: string): void {
-    const owned = Array.from(this.cards.values())
-      .filter((c) => c.zone === 'hand' && c.ownerPlayerId === playerId)
-      .sort((a, b) => a.handOrder - b.handOrder);
+    const owned = Array.from(this.cards.values()).filter(
+      (c) => c.zone === 'hand' && c.ownerPlayerId === playerId,
+    );
+    owned.sort((a, b) => a.handOrder - b.handOrder);
     owned.forEach((card, index) => {
       card.handOrder = index;
     });

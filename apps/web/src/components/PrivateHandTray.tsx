@@ -11,6 +11,7 @@ import {
   X,
 } from 'lucide-react';
 import { getSeatAccent, type PrivateHandCard, type RoomPlayer } from '@zark/shared';
+import { useDisplayScale } from '../hooks/useDisplayScale';
 import { useI18n } from '../i18n';
 import { PlayingCard } from './PlayingCard';
 
@@ -18,6 +19,7 @@ interface PrivateHandTrayProps {
   currentPlayer: RoomPlayer | null;
   hand: PrivateHandCard[];
   drawPileCount: number;
+  fourColorSuits: boolean;
   wakeLockActive: boolean;
   showSeatPicker: boolean;
   rotateToSeat: boolean;
@@ -56,6 +58,7 @@ export function PrivateHandTray({
   currentPlayer,
   hand,
   drawPileCount,
+  fourColorSuits,
   wakeLockActive,
   showSeatPicker,
   rotateToSeat,
@@ -68,6 +71,8 @@ export function PrivateHandTray({
   onSortHand,
 }: PrivateHandTrayProps) {
   const { t } = useI18n();
+  const { itemScale } = useDisplayScale();
+  const handCardScale = Math.min(1.5, itemScale);
   const accent = getSeatAccent(currentPlayer?.accentId ?? 'cyan');
 
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
@@ -446,8 +451,9 @@ export function PrivateHandTray({
                     } ${isDraggingThis ? 'z-50 cursor-grabbing' : 'cursor-grab hover:z-40'}`}
                     style={{
                       transform: `translate3d(${tx}px, ${ty}px, 0) rotate(${rot}deg) scale(${
-                        isDraggingThis ? 1.1 : 1
+                        (isDraggingThis ? 1.1 : 1) * handCardScale
                       })`,
+                      transformOrigin: 'bottom center',
                       transition: isDraggingThis
                         ? 'none'
                         : 'transform 180ms cubic-bezier(0.22, 1, 0.36, 1)',
@@ -457,6 +463,7 @@ export function PrivateHandTray({
                       face={card.face}
                       faceUp={card.faceUp}
                       backStyle={card.backStyle}
+                      fourColorSuits={fourColorSuits}
                       ownerPeek={true}
                       hiddenPlayLabel={t.tabletop.hiddenPlayBadge}
                       size="md"

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Eye, Layers, Plus, UserX } from 'lucide-react';
+import { Coins, Eye, Layers, Plus, Sparkles, Trophy, UserX } from 'lucide-react';
 import {
   EDGE_CAPACITY,
   MAX_SEATED_PLAYERS,
@@ -17,8 +17,13 @@ interface AdaptiveTableCanvasProps {
   compact?: boolean;
   /** Stretch the tabletop grid to fill 100% of available parent height */
   fullHeight?: boolean;
-  /** Optional card count per playerId to display live hand badges on seat docks */
   handCounts?: Record<string, number>;
+  /** Active turn spotlight playerId (pulses seat dock with bright neon halo) */
+  turnPlayerId?: string | null;
+  /** Optional chip balances shown on seat docks (Texas Hold'em) */
+  chipsByPlayer?: Record<string, number>;
+  /** Optional trick counts shown on seat docks (Skat / Doppelkopf / Wizard) */
+  tricksByPlayer?: Record<string, number>;
   /** Highlight a player's seat dock as an active drag-and-drop card target */
   highlightedPlayerId?: string | null;
   onClaimSeat: (edge: TableEdge) => void;
@@ -33,6 +38,9 @@ export function AdaptiveTableCanvas({
   compact = false,
   fullHeight = false,
   handCounts,
+  turnPlayerId = null,
+  chipsByPlayer,
+  tricksByPlayer,
   highlightedPlayerId = null,
   onClaimSeat,
   onRemovePlayer,
@@ -61,7 +69,10 @@ export function AdaptiveTableCanvas({
     const isMe = player.id === currentPlayerId;
     const isAway = player.presence === 'away';
     const isDropTarget = highlightedPlayerId === player.id;
+    const isTurn = turnPlayerId === player.id;
     const cardCount = handCounts?.[player.id] ?? 0;
+    const playerChips = chipsByPlayer?.[player.id];
+    const playerTricks = tricksByPlayer?.[player.id];
 
     return (
       <div
@@ -75,12 +86,15 @@ export function AdaptiveTableCanvas({
               : 'border-slate-700/90 bg-slate-900/95'
         } ${orientation === 'vertical' ? 'w-full justify-between' : ''}`}
         style={{
-          borderColor: isDropTarget ? accent.hex : isAway ? undefined : `${accent.hex}66`,
+          borderColor:
+            isDropTarget || isTurn ? accent.hex : isAway ? undefined : `${accent.hex}66`,
           boxShadow: isDropTarget
             ? `0 0 28px ${accent.hex}, inset 0 0 16px ${accent.glow}`
-            : isAway
-              ? undefined
-              : `0 0 18px ${accent.glow}`,
+            : isTurn
+              ? `0 0 24px ${accent.hex}, inset 0 0 12px ${accent.glow}`
+              : isAway
+                ? undefined
+                : `0 0 14px ${accent.glow}`,
         }}
       >
         <div className="flex min-w-0 items-center gap-2">
@@ -96,24 +110,40 @@ export function AdaptiveTableCanvas({
             />
           </div>
           <div className="min-w-0 text-left">
-            <div className="flex items-center gap-1.5">
-              <span className="max-w-[82px] truncate text-xs font-semibold text-white">
+            <div className="flex items-center gap-1">
+              <span className="max-w-[78px] truncate text-xs font-semibold text-white">
                 {player.name}
               </span>
+              {isTurn && (
+                <Sparkles
+                  className="h-3 w-3 shrink-0 animate-pulse"
+                  style={{ color: accent.hex }}
+                />
+              )}
               {isMe && (
                 <span className="rounded bg-white/10 px-1 py-0.5 text-[9px] font-medium uppercase tracking-wide text-cyan-200">
                   {t.lobby.youBadge}
                 </span>
               )}
             </div>
-            <div className="flex items-center gap-1.5">
-              {isAway && (
-                <span className="text-[10px] text-amber-300">{t.lobby.awayBadge}</span>
-              )}
+            <div className="flex flex-wrap items-center gap-1.5">
+              {isAway && <span className="text-[10px] text-amber-300">{t.lobby.awayBadge}</span>}
               {handCounts !== undefined && (
                 <span className="inline-flex items-center gap-0.5 font-mono text-[10px] text-slate-400">
                   <Layers className="h-2.5 w-2.5" style={{ color: accent.hex }} />
                   {cardCount}
+                </span>
+              )}
+              {playerChips !== undefined && (
+                <span className="inline-flex items-center gap-0.5 font-mono text-[10px] text-amber-300">
+                  <Coins className="h-2.5 w-2.5" />
+                  {playerChips}
+                </span>
+              )}
+              {playerTricks !== undefined && (
+                <span className="inline-flex items-center gap-0.5 font-mono text-[10px] text-violet-300">
+                  <Trophy className="h-2.5 w-2.5" />
+                  {playerTricks}
                 </span>
               )}
             </div>
@@ -171,14 +201,13 @@ export function AdaptiveTableCanvas({
 
   return (
     <div className={fullHeight ? 'flex min-h-0 flex-1 flex-col gap-2' : 'flex flex-col gap-3'}>
-      {/* Rectangular 4-Edge Tabletop */}
       <div
-        className={`relative grid grid-cols-[minmax(84px,128px)_1fr_minmax(84px,128px)] grid-rows-[auto_1fr_auto] gap-2 rounded-3xl border border-slate-800/90 bg-[#0b0f19] p-2.5 shadow-[inset_0_0_60px_rgba(0,0,0,0.65)] sm:p-3 ${
+        className={`relative grid grid-cols-[minmax(84px,132px)_1fr_minmax(84px,132px)] grid-rows-[auto_1fr_auto] gap-2 rounded-3xl border border-slate-800/90 bg-[#0b0f19] p-2.5 shadow-[inset_0_0_60px_rgba(0,0,0,0.65)] sm:p-3 ${
           fullHeight
             ? 'min-h-0 flex-1'
             : compact
-              ? 'min-h-[300px]'
-              : 'min-h-[440px] sm:min-h-[540px]'
+              ? 'min-h-[310px]'
+              : 'min-h-[460px] sm:min-h-[560px]'
         }`}
       >
         {/* North Edge */}
@@ -231,10 +260,7 @@ export function AdaptiveTableCanvas({
                 key={spec.id}
                 className="inline-flex items-center gap-1.5 rounded-full border border-slate-800 bg-slate-900 px-2.5 py-1 text-[11px] text-slate-200"
               >
-                <span
-                  className="h-2 w-2 rounded-full"
-                  style={{ backgroundColor: accent.hex }}
-                />
+                <span className="h-2 w-2 rounded-full" style={{ backgroundColor: accent.hex }} />
                 {spec.name}
                 {spec.id === currentPlayerId && (
                   <span className="text-[10px] text-cyan-300">({t.lobby.youBadge})</span>

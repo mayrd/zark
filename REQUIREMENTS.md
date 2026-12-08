@@ -21,3 +21,13 @@ The spoken word-pair room code generated for a game session (and encoded in its 
 - **Creator's selected language:** When a room is created, the word-pair room code (e.g., adjective + noun) must be generated from a curated, family-friendly word list matching the creator's currently selected UI language (falling back to English if an unsupported language is provided).
 - **Consistent QR & manual join:** The localized room code must be used consistently in the displayed room badge, the QR code join URL (`/join/<CODE>`), and manual room-code entry across all joining devices regardless of each joiner's own UI language.
 - **URL-safe & forgiving entry:** Localized word lists and room-code normalization must work cleanly in URLs/QR codes and tolerate forgiving user input (case-insensitivity, spaces/underscores vs. hyphens, and common diacritic/accent variations where applicable).
+
+## Accessibility & Ergonomics
+
+### REQ-003: Per-Device Text & Tabletop Item Scaling
+
+On any connected device (Center Community Screen, tablet, laptop, or mobile phone), users must be able to scale text and tabletop items (cards, tokens, tiles, boards) smaller or bigger independently.
+
+- **Per-device preference:** Scaling is stored locally per device so each player's phone and the shared Community Screen can be sized independently without affecting other devices.
+- **Community screen readability:** Especially on the shared Community Screen (e.g., a living-room TV or large monitor viewed from across the room), users must have quick, direct controls to make cards, items, and text significantly larger (up to 200% for tabletop items).
+- **Independent or preset controls:** Support both quick presets (e.g., Compact, Default, Large, Living-Room TV) and fine-grained smaller/bigger (`-` / `+`) controls for text and tabletop items.

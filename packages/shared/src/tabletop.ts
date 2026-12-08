@@ -1,3 +1,4 @@
+import type { GamePackId } from './gamePacks.js';
 import type { TableEdge } from './room.js';
 
 export type CardSuit = 'spades' | 'hearts' | 'diamonds' | 'clubs';
@@ -46,17 +47,68 @@ export const SKAT_32_RANKS: readonly CardRank[] = [
   'A',
 ] as const;
 
-export type DeckPreset = 'standard-52' | 'skat-32';
+export const DOPPELKOPF_RANKS: readonly CardRank[] = ['10', 'J', 'Q', 'K', 'A'] as const;
+
+export type ColorCardColor = 'red' | 'blue' | 'green' | 'yellow' | 'wild';
+
+export type ColorCardValue =
+  | '0'
+  | '1'
+  | '2'
+  | '3'
+  | '4'
+  | '5'
+  | '6'
+  | '7'
+  | '8'
+  | '9'
+  | 'skip'
+  | 'reverse'
+  | '+2'
+  | 'wild'
+  | '+4';
+
+export type DeckPreset =
+  | 'standard-52'
+  | 'skat-32'
+  | 'doppelkopf-40'
+  | 'rummy-110'
+  | 'color-match-108'
+  | 'wizard-60';
+
 export type CardBackStyle = 'obsidian' | 'crimson' | 'cobalt';
 
-export interface CardFace {
+export interface StandardCardFace {
+  kind: 'standard';
   suit: CardSuit;
   rank: CardRank;
 }
 
+export interface SpecialCardFace {
+  kind: 'joker' | 'wizard' | 'jester';
+  variant: number;
+}
+
+export interface ColorMatchCardFace {
+  kind: 'color';
+  color: ColorCardColor;
+  value: ColorCardValue;
+}
+
+export type CardFace = StandardCardFace | SpecialCardFace | ColorMatchCardFace;
+
 export interface CardLockInfo {
   playerId: string | null;
   accentId: string;
+}
+
+export type HoldemStage = 'preflop' | 'flop' | 'turn' | 'river';
+
+export interface ScoreRoundEntry {
+  round: number;
+  deltas: Record<string, number>;
+  bids?: Record<string, number | null>;
+  tricks?: Record<string, number>;
 }
 
 /**
@@ -97,13 +149,27 @@ export interface PrivateHandCard {
  * Never exposes other players' hand faces or face-down community cards.
  */
 export interface TabletopClientState {
+  activeGameId: GamePackId;
   deckPreset: DeckPreset;
+  roundNumber: number;
+  turnPlayerId: string | null;
+  turnDirection: 1 | -1;
   communityCards: PublicCommunityCard[];
   myHand: PrivateHandCard[];
   /** Number of private cards held by each playerId */
   handCounts: Record<string, number>;
   /** Count of stacked face-down cards in the community draw zone */
   drawPileCount: number;
+  /** Poker / betting chips state */
+  chips: Record<string, number>;
+  pot: number;
+  playerBets: Record<string, number>;
+  holdemStage: HoldemStage;
+  /** Trick-taking & Wizard / standard scoring state */
+  tricks: Record<string, number>;
+  bids: Record<string, number | null>;
+  scores: Record<string, number>;
+  scoreHistory: ScoreRoundEntry[];
   updatedAt: number;
 }
 
@@ -114,7 +180,8 @@ export type TabletopErrorCode =
   | 'CARD_LOCKED'
   | 'PLAYER_NOT_FOUND'
   | 'NO_CARDS_AVAILABLE'
-  | 'NO_SEATED_PLAYERS';
+  | 'NO_SEATED_PLAYERS'
+  | 'INSUFFICIENT_CHIPS';
 
 export interface TabletopMutationOk {
   ok: true;
@@ -126,6 +193,10 @@ export interface TabletopMutationError {
 }
 
 export type TabletopActionResponse = TabletopMutationOk | TabletopMutationError;
+
+export interface LaunchGamePayload {
+  gameId: GamePackId;
+}
 
 export interface SpawnDeckPayload {
   preset: DeckPreset;
@@ -167,23 +238,49 @@ export interface FlipCardPayload {
 
 export interface SendToCommunityPayload {
   cardIds: string[];
-  /** Optional normalized horizontal offset hint (-1..1) from flick direction */
   xHint?: number;
-  /** Optional normalized vertical offset hint (-1..1) from flick speed */
   yHint?: number;
-  /** Whether to orient card toward the player's seated edge (Flat Table Mode) */
   rotateToSeat?: boolean;
 }
 
 export interface PullToHandPayload {
-  /** Omit cardId to draw the top card from the community draw pile */
   cardId?: string;
-  /** Omit targetPlayerId to pull into the calling player's own hand */
   targetPlayerId?: string;
 }
 
 export interface ReorderHandPayload {
   orderedCardIds: string[];
+}
+
+export interface AdvanceTurnPayload {
+  playerId?: string;
+}
+
+export interface BetChipsPayload {
+  amount: number;
+  allIn?: boolean;
+}
+
+export interface AwardPotPayload {
+  winnerPlayerId: string;
+}
+
+export interface ResetChipsPayload {
+  startingChips?: number;
+}
+
+export interface ClaimTrickPayload {
+  winnerPlayerId: string;
+}
+
+export interface SetBidPayload {
+  playerId?: string;
+  bid: number | null;
+}
+
+export interface AdjustScorePayload {
+  playerId: string;
+  delta: number;
 }
 
 export const SUIT_SORT_ORDER: Readonly<Record<CardSuit, number>> = {
@@ -208,3 +305,71 @@ export const RANK_SORT_ORDER: Readonly<Record<CardRank, number>> = {
   K: 13,
   A: 14,
 };
+
+export const COLOR_SORT_ORDER: Readonly<Record<ColorCardColor, number>> = {
+  red: 0,
+  amber: 1,
+  yellow: 1,
+  green: 2,
+  blue: 3,
+  wild: 4,
+} as Record<ColorCardColor, number>;
+
+export const COLOR_VALUE_SORT_ORDER: Readonly<Record<ColorCardValue, number>> = {
+  '0': 0,
+  '1': 1,
+  '2': 2,
+  '3': 3,
+  '4': 4,
+  '5': 5,
+  '6': 6,
+  '7': 7,
+  '8': 8,
+  '9': 9,
+  skip: 10,
+  reverse: 11,
+  '+2': 12,
+  wild: 13,
+  '+4': 14,
+};
+
+export function compareCardFaces(a: CardFace, b: CardFace): number {
+  const kindOrder = (f: CardFace) => {
+    switch (f.kind) {
+      case 'jester':
+        return 0;
+      case 'standard':
+        return 1;
+      case 'color':
+        return 2;
+      case 'wizard':
+        return 3;
+      case 'joker':
+        return 4;
+    }
+  };
+
+  const kDiff = kindOrder(a) - kindOrder(b);
+  if (kDiff !== 0) return kDiff;
+
+  if (a.kind === 'standard' && b.kind === 'standard') {
+    const suitDiff = SUIT_SORT_ORDER[a.suit] - SUIT_SORT_ORDER[b.suit];
+    if (suitDiff !== 0) return suitDiff;
+    return RANK_SORT_ORDER[a.rank] - RANK_SORT_ORDER[b.rank];
+  }
+
+  if (a.kind === 'color' && b.kind === 'color') {
+    const cDiff = COLOR_SORT_ORDER[a.color] - COLOR_SORT_ORDER[b.color];
+    if (cDiff !== 0) return cDiff;
+    return COLOR_VALUE_SORT_ORDER[a.value] - COLOR_VALUE_SORT_ORDER[b.value];
+  }
+
+  if (
+    (a.kind === 'joker' || a.kind === 'wizard' || a.kind === 'jester') &&
+    (b.kind === 'joker' || b.kind === 'wizard' || b.kind === 'jester')
+  ) {
+    return a.variant - b.variant;
+  }
+
+  return 0;
+}

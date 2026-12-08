@@ -1,0 +1,227 @@
+import type { DeckPreset } from './tabletop.js';
+
+export type GamePackId =
+  | 'color-match'
+  | 'texas-holdem'
+  | 'mau-mau'
+  | 'rummy'
+  | 'skat'
+  | 'doppelkopf'
+  | 'wizard'
+  | 'sandbox';
+
+export type GameCategory = 'action' | 'casino' | 'classic' | 'trick-taking' | 'sandbox';
+
+export type TableZoneKind =
+  | 'draw'
+  | 'discard'
+  | 'flop'
+  | 'turn'
+  | 'river'
+  | 'pot'
+  | 'blind'
+  | 'trump'
+  | 'trick'
+  | 'melds';
+
+export interface TableZoneDef {
+  id: string;
+  kind: TableZoneKind;
+  /** Center X normalized 0..1 */
+  x: number;
+  /** Center Y normalized 0..1 */
+  y: number;
+  /** Width normalized 0..1 */
+  w: number;
+  /** Height normalized 0..1 */
+  h: number;
+}
+
+export interface GamePackModules {
+  turnTracker?: boolean;
+  reverseDirection?: boolean;
+  chipsPot?: boolean;
+  holdemBoard?: boolean;
+  trickSweeper?: boolean;
+  scoreSheet?: 'standard' | 'wizard-bids';
+}
+
+export interface GamePackDef {
+  id: GamePackId;
+  category: GameCategory;
+  accentId: string;
+  minPlayers: number;
+  maxPlayers: number;
+  durationMinutes: string;
+  deckPreset: DeckPreset;
+  /** Initial cards dealt per seated player (0 = no auto-deal; -1 = Wizard round-based) */
+  initialDealCount: number;
+  flipStarterToDiscard?: boolean;
+  dealSkatBlind?: boolean;
+  flipTrumpCard?: boolean;
+  startingChips?: number;
+  zones: readonly TableZoneDef[];
+  modules: GamePackModules;
+}
+
+export const GAME_PACKS: readonly GamePackDef[] = [
+  {
+    id: 'color-match',
+    category: 'action',
+    accentId: 'rose',
+    minPlayers: 2,
+    maxPlayers: 8,
+    durationMinutes: '15–30',
+    deckPreset: 'color-match-108',
+    initialDealCount: 7,
+    flipStarterToDiscard: true,
+    zones: [
+      { id: 'draw', kind: 'draw', x: 0.34, y: 0.5, w: 0.16, h: 0.36 },
+      { id: 'discard', kind: 'discard', x: 0.62, y: 0.5, w: 0.22, h: 0.42 },
+    ],
+    modules: {
+      turnTracker: true,
+      reverseDirection: true,
+      scoreSheet: 'standard',
+    },
+  },
+  {
+    id: 'texas-holdem',
+    category: 'casino',
+    accentId: 'amber',
+    minPlayers: 2,
+    maxPlayers: 8,
+    durationMinutes: '30–60',
+    deckPreset: 'standard-52',
+    initialDealCount: 2,
+    startingChips: 1000,
+    zones: [
+      { id: 'draw', kind: 'draw', x: 0.14, y: 0.5, w: 0.13, h: 0.34 },
+      { id: 'flop', kind: 'flop', x: 0.44, y: 0.44, w: 0.36, h: 0.36 },
+      { id: 'turn', kind: 'turn', x: 0.71, y: 0.44, w: 0.12, h: 0.36 },
+      { id: 'river', kind: 'river', x: 0.85, y: 0.44, w: 0.12, h: 0.36 },
+      { id: 'pot', kind: 'pot', x: 0.56, y: 0.8, w: 0.42, h: 0.18 },
+    ],
+    modules: {
+      turnTracker: true,
+      chipsPot: true,
+      holdemBoard: true,
+    },
+  },
+  {
+    id: 'mau-mau',
+    category: 'classic',
+    accentId: 'cyan',
+    minPlayers: 2,
+    maxPlayers: 6,
+    durationMinutes: '10–20',
+    deckPreset: 'skat-32',
+    initialDealCount: 5,
+    flipStarterToDiscard: true,
+    zones: [
+      { id: 'draw', kind: 'draw', x: 0.34, y: 0.5, w: 0.16, h: 0.36 },
+      { id: 'discard', kind: 'discard', x: 0.62, y: 0.5, w: 0.22, h: 0.42 },
+    ],
+    modules: {
+      turnTracker: true,
+      reverseDirection: true,
+      scoreSheet: 'standard',
+    },
+  },
+  {
+    id: 'rummy',
+    category: 'classic',
+    accentId: 'emerald',
+    minPlayers: 2,
+    maxPlayers: 6,
+    durationMinutes: '25–45',
+    deckPreset: 'rummy-110',
+    initialDealCount: 13,
+    flipStarterToDiscard: true,
+    zones: [
+      { id: 'draw', kind: 'draw', x: 0.18, y: 0.27, w: 0.14, h: 0.32 },
+      { id: 'discard', kind: 'discard', x: 0.38, y: 0.27, w: 0.16, h: 0.32 },
+      { id: 'melds', kind: 'melds', x: 0.55, y: 0.68, w: 0.82, h: 0.42 },
+    ],
+    modules: {
+      turnTracker: true,
+      scoreSheet: 'standard',
+    },
+  },
+  {
+    id: 'skat',
+    category: 'trick-taking',
+    accentId: 'sky',
+    minPlayers: 3,
+    maxPlayers: 4,
+    durationMinutes: '20–40',
+    deckPreset: 'skat-32',
+    initialDealCount: 10,
+    dealSkatBlind: true,
+    zones: [
+      { id: 'trick', kind: 'trick', x: 0.46, y: 0.54, w: 0.46, h: 0.56 },
+      { id: 'blind', kind: 'blind', x: 0.83, y: 0.28, w: 0.2, h: 0.34 },
+    ],
+    modules: {
+      turnTracker: true,
+      trickSweeper: true,
+      scoreSheet: 'standard',
+    },
+  },
+  {
+    id: 'doppelkopf',
+    category: 'trick-taking',
+    accentId: 'lime',
+    minPlayers: 4,
+    maxPlayers: 4,
+    durationMinutes: '30–60',
+    deckPreset: 'doppelkopf-40',
+    initialDealCount: 10,
+    zones: [{ id: 'trick', kind: 'trick', x: 0.5, y: 0.5, w: 0.56, h: 0.62 }],
+    modules: {
+      turnTracker: true,
+      trickSweeper: true,
+      scoreSheet: 'standard',
+    },
+  },
+  {
+    id: 'wizard',
+    category: 'trick-taking',
+    accentId: 'violet',
+    minPlayers: 3,
+    maxPlayers: 6,
+    durationMinutes: '30–50',
+    deckPreset: 'wizard-60',
+    initialDealCount: -1,
+    flipTrumpCard: true,
+    zones: [
+      { id: 'draw', kind: 'draw', x: 0.16, y: 0.5, w: 0.14, h: 0.34 },
+      { id: 'trick', kind: 'trick', x: 0.5, y: 0.54, w: 0.4, h: 0.56 },
+      { id: 'trump', kind: 'trump', x: 0.83, y: 0.32, w: 0.18, h: 0.36 },
+    ],
+    modules: {
+      turnTracker: true,
+      trickSweeper: true,
+      scoreSheet: 'wizard-bids',
+    },
+  },
+  {
+    id: 'sandbox',
+    category: 'sandbox',
+    accentId: 'fuchsia',
+    minPlayers: 1,
+    maxPlayers: 8,
+    durationMinutes: '∞',
+    deckPreset: 'standard-52',
+    initialDealCount: 0,
+    zones: [{ id: 'draw', kind: 'draw', x: 0.24, y: 0.5, w: 0.16, h: 0.36 }],
+    modules: {
+      turnTracker: true,
+      scoreSheet: 'standard',
+    },
+  },
+] as const;
+
+export function getGamePack(id: GamePackId): GamePackDef {
+  return GAME_PACKS.find((p) => p.id === id) ?? GAME_PACKS[GAME_PACKS.length - 1]!;
+}

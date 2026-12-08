@@ -6,6 +6,7 @@ import { DiagnosticsDrawer } from './components/DiagnosticsDrawer';
 import { LobbyView } from './components/LobbyView';
 import { QrModal } from './components/QrModal';
 import { StartScreen } from './components/StartScreen';
+import { DisplayScaleControl } from './hooks/useDisplayScale';
 import { useWakeLock } from './hooks/useWakeLock';
 import { useZarkRoom } from './hooks/useZarkRoom';
 import { LanguageSwitcher, useI18n } from './i18n';
@@ -37,7 +38,7 @@ export function App() {
       >
         {/* Global Studio Header (collapsed in full-screen tabletop mode to maximize play area) */}
         {!isFullScreenTabletop && (
-          <header className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-800/80 bg-slate-950/75 px-4 py-2.5 backdrop-blur-md">
+          <header className="relative z-40 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-800/80 bg-slate-950/75 px-4 py-2.5 backdrop-blur-md">
             <div className="flex items-center gap-3">
               <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-cyan-400/30 bg-slate-900 shadow-[0_0_20px_rgba(34,211,238,0.16)]">
                 <Layers className="h-4 w-4 text-cyan-300" />
@@ -54,6 +55,7 @@ export function App() {
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
+              <DisplayScaleControl />
               <LanguageSwitcher />
 
               <button
@@ -106,7 +108,7 @@ export function App() {
               onLeaveSeat={() => zark.leaveSeat()}
               onUpdateAccent={(accentId) => zark.updateProfile({ accentId })}
               onRemovePlayer={zark.removePlayer}
-              onLaunchTabletop={() => zark.setPhase('tabletop')}
+              onLaunchGame={zark.launchGame}
               onLeaveRoom={zark.leaveRoom}
             />
           ) : (
@@ -124,6 +126,7 @@ export function App() {
               onOpenQr={() => setQrOpen(true)}
               onOpenDiagnostics={() => setDiagOpen(true)}
               onSpawnDeck={(preset) => zark.spawnDeck(preset)}
+              onNewRound={zark.newRound}
               onDealCards={zark.dealCards}
               onShuffleDeck={zark.shuffleDeck}
               onRecallAll={zark.recallAllCards}
@@ -135,6 +138,16 @@ export function App() {
               onPullToHand={zark.pullToHand}
               onReorderHand={zark.reorderHand}
               onSortHand={zark.sortHand}
+              onAdvanceTurn={() => zark.advanceTurn()}
+              onReverseDirection={zark.reverseDirection}
+              onBetChips={zark.betChips}
+              onAwardPot={zark.awardPot}
+              onResetChips={() => zark.resetChips(1000)}
+              onDealHoldemStage={zark.dealHoldemStage}
+              onClaimTrick={zark.claimTrick}
+              onSetBid={zark.setBid}
+              onAdjustScore={zark.adjustScore}
+              onCommitWizardRound={zark.commitWizardRound}
             />
           )}
         </main>

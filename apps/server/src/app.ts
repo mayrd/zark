@@ -46,10 +46,6 @@ export async function createZarkApp(config: ServerConfig): Promise<ZarkApp> {
     pingTimeout: 25_000,
   });
 
-  /**
-   * Emits a personalized zero-trust TabletopClientState to every socket currently
-   * in `roomCode` so private hand faces are NEVER leaked to other clients.
-   */
   const broadcastTabletop = (roomCode: string): void => {
     const roomSockets = io.sockets.adapter.rooms.get(roomCode);
     if (!roomSockets) return;
@@ -165,7 +161,7 @@ export async function createZarkApp(config: ServerConfig): Promise<ZarkApp> {
       if (result.ok) {
         void socket.join(result.room.code);
         io.to(result.room.code).emit('room:state', result.room);
-        emitTabletopToSocket(socket.id);
+        broadcastTabletop(result.room.code);
       }
       ack?.(result);
     });
@@ -214,6 +210,15 @@ export async function createZarkApp(config: ServerConfig): Promise<ZarkApp> {
       ack?.(result);
     });
 
+    socket.on('room:launch_game', (payload, ack) => {
+      const result = roomManager.launchGame(socket.id, payload.gameId);
+      if (result.ok) {
+        io.to(result.room.code).emit('room:state', result.room);
+        broadcastTabletop(result.room.code);
+      }
+      ack?.(result);
+    });
+
     socket.on('room:leave', (ack) => {
       const left = roomManager.leaveRoom(socket.id);
       if (left) {
@@ -226,37 +231,35 @@ export async function createZarkApp(config: ServerConfig): Promise<ZarkApp> {
       ack?.({ ok: true });
     });
 
-    // --- Milestone 2 Tabletop Socket.IO Events ---
+    // --- Milestone 2 & 3 Tabletop Socket.IO Events ---
 
     socket.on('tabletop:spawn_deck', (payload, ack) => {
       const { code, result } = roomManager.spawnDeck(socket.id, payload.preset, payload.backStyle);
-      if (result.ok && code) {
-        broadcastTabletop(code);
-      }
+      if (result.ok && code) broadcastTabletop(code);
+      ack?.(result);
+    });
+
+    socket.on('tabletop:new_round', (ack) => {
+      const { code, result } = roomManager.newRound(socket.id);
+      if (result.ok && code) broadcastTabletop(code);
       ack?.(result);
     });
 
     socket.on('tabletop:deal', (payload, ack) => {
       const { code, result } = roomManager.dealCards(socket.id, payload.countPerPlayer);
-      if (result.ok && code) {
-        broadcastTabletop(code);
-      }
+      if (result.ok && code) broadcastTabletop(code);
       ack?.(result);
     });
 
     socket.on('tabletop:shuffle', (ack) => {
       const { code, result } = roomManager.shuffleDeck(socket.id);
-      if (result.ok && code) {
-        broadcastTabletop(code);
-      }
+      if (result.ok && code) broadcastTabletop(code);
       ack?.(result);
     });
 
     socket.on('tabletop:recall_all', (ack) => {
       const { code, result } = roomManager.recallAllCards(socket.id);
-      if (result.ok && code) {
-        broadcastTabletop(code);
-      }
+      if (result.ok && code) broadcastTabletop(code);
       ack?.(result);
     });
 
@@ -283,17 +286,13 @@ export async function createZarkApp(config: ServerConfig): Promise<ZarkApp> {
         payload.y,
         payload.rotation,
       );
-      if (result.ok && code) {
-        broadcastTabletop(code);
-      }
+      if (result.ok && code) broadcastTabletop(code);
       ack?.(result);
     });
 
     socket.on('tabletop:flip_card', (payload, ack) => {
       const { code, result } = roomManager.flipCard(socket.id, payload.cardId);
-      if (result.ok && code) {
-        broadcastTabletop(code);
-      }
+      if (result.ok && code) broadcastTabletop(code);
       ack?.(result);
     });
 
@@ -305,9 +304,7 @@ export async function createZarkApp(config: ServerConfig): Promise<ZarkApp> {
         payload.yHint,
         payload.rotateToSeat,
       );
-      if (result.ok && code) {
-        broadcastTabletop(code);
-      }
+      if (result.ok && code) broadcastTabletop(code);
       ack?.(result);
     });
 
@@ -317,25 +314,83 @@ export async function createZarkApp(config: ServerConfig): Promise<ZarkApp> {
         payload.cardId,
         payload.targetPlayerId,
       );
-      if (result.ok && code) {
-        broadcastTabletop(code);
-      }
+      if (result.ok && code) broadcastTabletop(code);
       ack?.(result);
     });
 
     socket.on('tabletop:reorder_hand', (payload, ack) => {
       const { result } = roomManager.reorderHand(socket.id, payload.orderedCardIds);
-      if (result.ok) {
-        emitTabletopToSocket(socket.id);
-      }
+      if (result.ok) emitTabletopToSocket(socket.id);
       ack?.(result);
     });
 
     socket.on('tabletop:sort_hand', (ack) => {
       const { result } = roomManager.sortHand(socket.id);
-      if (result.ok) {
-        emitTabletopToSocket(socket.id);
-      }
+      if (result.ok) emitTabletopToSocket(socket.id);
+      ack?.(result);
+    });
+
+    socket.on('tabletop:advance_turn', (payload, ack) => {
+      const { code, result } = roomManager.advanceTurn(socket.id, payload.playerId);
+      if (result.ok && code) broadcastTabletop(code);
+      ack?.(result);
+    });
+
+    socket.on('tabletop:reverse_direction', (ack) => {
+      const { code, result } = roomManager.reverseDirection(socket.id);
+      if (result.ok && code) broadcastTabletop(code);
+      ack?.(result);
+    });
+
+    socket.on('tabletop:bet_chips', (payload, ack) => {
+      const { code, result } = roomManager.betChips(socket.id, payload.amount, payload.allIn);
+      if (result.ok && code) broadcastTabletop(code);
+      ack?.(result);
+    });
+
+    socket.on('tabletop:award_pot', (payload, ack) => {
+      const { code, result } = roomManager.awardPot(socket.id, payload.winnerPlayerId);
+      if (result.ok && code) broadcastTabletop(code);
+      ack?.(result);
+    });
+
+    socket.on('tabletop:reset_chips', (payload, ack) => {
+      const { code, result } = roomManager.resetChips(socket.id, payload.startingChips);
+      if (result.ok && code) broadcastTabletop(code);
+      ack?.(result);
+    });
+
+    socket.on('tabletop:deal_holdem_stage', (ack) => {
+      const { code, result } = roomManager.dealHoldemStage(socket.id);
+      if (result.ok && code) broadcastTabletop(code);
+      ack?.(result);
+    });
+
+    socket.on('tabletop:claim_trick', (payload, ack) => {
+      const { code, result } = roomManager.claimTrick(socket.id, payload.winnerPlayerId);
+      if (result.ok && code) broadcastTabletop(code);
+      ack?.(result);
+    });
+
+    socket.on('tabletop:set_bid', (payload, ack) => {
+      const { code, result } = roomManager.setBid(socket.id, payload.bid, payload.playerId);
+      if (result.ok && code) broadcastTabletop(code);
+      ack?.(result);
+    });
+
+    socket.on('tabletop:adjust_score', (payload, ack) => {
+      const { code, result } = roomManager.adjustScore(
+        socket.id,
+        payload.playerId,
+        payload.delta,
+      );
+      if (result.ok && code) broadcastTabletop(code);
+      ack?.(result);
+    });
+
+    socket.on('tabletop:commit_wizard_round', (ack) => {
+      const { code, result } = roomManager.commitWizardRound(socket.id);
+      if (result.ok && code) broadcastTabletop(code);
       ack?.(result);
     });
 

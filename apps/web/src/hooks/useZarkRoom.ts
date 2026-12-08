@@ -7,6 +7,7 @@ import {
   type ClientToServerEvents,
   type DeckPreset,
   type DeviceRole,
+  type GamePackId,
   type HealthResponse,
   type RoomErrorCode,
   type RoomPhase,
@@ -588,6 +589,63 @@ export function useZarkRoom() {
     socketRef.current?.emit('tabletop:sort_hand');
   }, []);
 
+  // --- Milestone 3 Game Pack & Assisted Tabletop Actions ---
+
+  const launchGame = useCallback((gameId: GamePackId) => {
+    const socket = socketRef.current;
+    if (!socket || !socket.connected) return;
+    socket.emit('room:launch_game', { gameId }, (res) => {
+      if (res.ok) {
+        setRoom(res.room);
+        setErrorCode(null);
+      }
+    });
+  }, []);
+
+  const newRound = useCallback(() => {
+    socketRef.current?.emit('tabletop:new_round');
+  }, []);
+
+  const advanceTurn = useCallback((targetPlayerId?: string) => {
+    socketRef.current?.emit('tabletop:advance_turn', { playerId: targetPlayerId });
+  }, []);
+
+  const reverseDirection = useCallback(() => {
+    socketRef.current?.emit('tabletop:reverse_direction');
+  }, []);
+
+  const betChips = useCallback((amount: number, allIn?: boolean) => {
+    socketRef.current?.emit('tabletop:bet_chips', { amount, allIn });
+  }, []);
+
+  const awardPot = useCallback((winnerPlayerId: string) => {
+    socketRef.current?.emit('tabletop:award_pot', { winnerPlayerId });
+  }, []);
+
+  const resetChips = useCallback((startingChips?: number) => {
+    socketRef.current?.emit('tabletop:reset_chips', { startingChips });
+  }, []);
+
+  const dealHoldemStage = useCallback(() => {
+    socketRef.current?.emit('tabletop:deal_holdem_stage');
+  }, []);
+
+  const claimTrick = useCallback((winnerPlayerId: string) => {
+    socketRef.current?.emit('tabletop:claim_trick', { winnerPlayerId });
+  }, []);
+
+  const setBid = useCallback((targetPlayerId: string, bid: number | null) => {
+    socketRef.current?.emit('tabletop:set_bid', { playerId: targetPlayerId, bid });
+  }, []);
+
+  const adjustScore = useCallback((targetPlayerId: string, delta: number) => {
+    socketRef.current?.emit('tabletop:adjust_score', { playerId: targetPlayerId, delta });
+  }, []);
+
+  const commitWizardRound = useCallback(() => {
+    socketRef.current?.emit('tabletop:commit_wizard_round');
+  }, []);
+
   const getJoinUrl = useCallback(
     (code: string): string => {
       const origin = window.location.origin;
@@ -630,8 +688,10 @@ export function useZarkRoom() {
     updateProfile,
     removePlayer,
     setPhase,
+    launchGame,
     leaveRoom,
     spawnDeck,
+    newRound,
     dealCards,
     shuffleDeck,
     recallAllCards,
@@ -643,6 +703,16 @@ export function useZarkRoom() {
     pullToHand,
     reorderHand,
     sortHand,
+    advanceTurn,
+    reverseDirection,
+    betChips,
+    awardPot,
+    resetChips,
+    dealHoldemStage,
+    claimTrick,
+    setBid,
+    adjustScore,
+    commitWizardRound,
     getJoinUrl,
   };
 }

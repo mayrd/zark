@@ -11,6 +11,7 @@ import {
   type CardLiveMovedEvent,
   type DeckPreset,
   type DeviceRole,
+  type GamePackId,
   type RoomActionResponse,
   type RoomCreatePayload,
   type RoomJoinPayload,
@@ -161,6 +162,7 @@ export class RoomManager {
       const player = this.createPlayerRecord(room, name, payload.accentId, false, now);
       player.socketIds.add(socketId);
       room.players.set(player.id, player);
+      room.tabletop.ensurePlayerTracked(player.id);
       this.rooms.set(code, room);
       this.socketBindings.set(socketId, { code, role: 'player', playerId: player.id });
       this.persistRoom(room);
@@ -228,6 +230,7 @@ export class RoomManager {
           existing.accentId = payload.accentId;
         }
 
+        room.tabletop.ensurePlayerTracked(existing.id);
         this.socketBindings.set(socketId, {
           code: room.code,
           role: 'player',
@@ -259,6 +262,7 @@ export class RoomManager {
     );
     player.socketIds.add(socketId);
     room.players.set(player.id, player);
+    room.tabletop.ensurePlayerTracked(player.id);
 
     this.socketBindings.set(socketId, {
       code: room.code,
@@ -413,7 +417,32 @@ export class RoomManager {
     return { ok: true, room: this.serializePublicRoom(room) };
   }
 
-  // --- Milestone 2 Tabletop Actions ---
+  launchGame(socketId: string, gameId: GamePackId): RoomActionResponse {
+    const binding = this.socketBindings.get(socketId);
+    if (!binding) return { ok: false, error: 'NOT_IN_ROOM' };
+
+    const room = this.rooms.get(binding.code);
+    if (!room) return { ok: false, error: 'ROOM_NOT_FOUND' };
+
+    const seatedPlayerIds = this.getSeatedPlayerIds(room);
+    room.phase = 'tabletop';
+    room.tabletop.setupGame(gameId, seatedPlayerIds, { resetMatchState: true });
+    room.updatedAt = Date.now();
+    this.persistRoom(room);
+    return { ok: true, room: this.serializePublicRoom(room) };
+  }
+
+  // --- Milestone 2 & 3 Tabletop Actions ---
+
+  newRound(socketId: string): { code?: string; result: TabletopActionResponse } {
+    const ctx = this.resolveRoom(socketId);
+    if (!ctx) return { result: { ok: false, error: 'NOT_IN_ROOM' } };
+
+    ctx.room.tabletop.newRound(this.getSeatedPlayerIds(ctx.room));
+    ctx.room.updatedAt = Date.now();
+    this.persistRoom(ctx.room);
+    return { code: ctx.room.code, result: { ok: true } };
+  }
 
   spawnDeck(
     socketId: string,
@@ -436,12 +465,161 @@ export class RoomManager {
     const ctx = this.resolveRoom(socketId);
     if (!ctx) return { result: { ok: false, error: 'NOT_IN_ROOM' } };
 
-    const seatedPlayerIds = Array.from(ctx.room.players.values())
-      .filter((p) => p.seat !== null)
-      .sort((a, b) => a.joinedAt - b.joinedAt)
-      .map((p) => p.id);
+    const result = ctx.room.tabletop.dealCards(this.getSeatedPlayerIds(ctx.room), countPerPlayer);
+    if (result.ok) {
+      ctx.room.updatedAt = Date.now();
+      this.persistRoom(ctx.room);
+    }
+    return { code: ctx.room.code, result };
+  }
 
-    const result = ctx.room.tabletop.dealCards(seatedPlayerIds, countPerPlayer);
+  dealHoldemStage(socketId: string): { code?: string; result: TabletopActionResponse } {
+    const ctx = this.resolveRoom(socketId);
+    if (!ctx) return { result: { ok: false, error: 'NOT_IN_ROOM' } };
+
+    const result = ctx.room.tabletop.dealHoldemStage();
+    if (result.ok) {
+      ctx.room.updatedAt = Date.now();
+      this.persistRoom(ctx.room);
+    }
+    return { code: ctx.room.code, result };
+  }
+
+  advanceTurn(
+    socketId: string,
+    playerId?: string,
+  ): { code?: string; result: TabletopActionResponse } {
+    const ctx = this.resolveRoom(socketId);
+    if (!ctx) return { result: { ok: false, error: 'NOT_IN_ROOM' } };
+
+    const result = ctx.room.tabletop.advanceTurn(this.getSeatedPlayerIds(ctx.room), playerId);
+    if (result.ok) {
+      ctx.room.updatedAt = Date.now();
+      this.persistRoom(ctx.room);
+    }
+    return { code: ctx.room.code, result };
+  }
+
+  reverseDirection(socketId: string): { code?: string; result: TabletopActionResponse } {
+    const ctx = this.resolveRoom(socketId);
+    if (!ctx) return { result: { ok: false, error: 'NOT_IN_ROOM' } };
+
+    ctx.room.tabletop.reverseDirection();
+    ctx.room.updatedAt = Date.now();
+    this.persistRoom(ctx.room);
+    return { code: ctx.room.code, result: { ok: true } };
+  }
+
+  betChips(
+    socketId: string,
+    amount: number,
+    allIn?: boolean,
+  ): { code?: string; result: TabletopActionResponse } {
+    const ctx = this.resolveRoom(socketId);
+    if (!ctx || !ctx.binding.playerId) return { result: { ok: false, error: 'PLAYER_NOT_FOUND' } };
+
+    const result = ctx.room.tabletop.betChips(ctx.binding.playerId, amount, allIn);
+    if (result.ok) {
+      ctx.room.updatedAt = Date.now();
+      this.persistRoom(ctx.room);
+    }
+    return { code: ctx.room.code, result };
+  }
+
+  awardPot(
+    socketId: string,
+    winnerPlayerId: string,
+  ): { code?: string; result: TabletopActionResponse } {
+    const ctx = this.resolveRoom(socketId);
+    if (!ctx) return { result: { ok: false, error: 'NOT_IN_ROOM' } };
+    if (!ctx.room.players.has(winnerPlayerId)) {
+      return { code: ctx.room.code, result: { ok: false, error: 'PLAYER_NOT_FOUND' } };
+    }
+
+    const result = ctx.room.tabletop.awardPot(winnerPlayerId);
+    if (result.ok) {
+      ctx.room.updatedAt = Date.now();
+      this.persistRoom(ctx.room);
+    }
+    return { code: ctx.room.code, result };
+  }
+
+  resetChips(
+    socketId: string,
+    startingChips?: number,
+  ): { code?: string; result: TabletopActionResponse } {
+    const ctx = this.resolveRoom(socketId);
+    if (!ctx) return { result: { ok: false, error: 'NOT_IN_ROOM' } };
+
+    ctx.room.tabletop.resetChips(Array.from(ctx.room.players.keys()), startingChips ?? 1000);
+    ctx.room.updatedAt = Date.now();
+    this.persistRoom(ctx.room);
+    return { code: ctx.room.code, result: { ok: true } };
+  }
+
+  claimTrick(
+    socketId: string,
+    winnerPlayerId: string,
+  ): { code?: string; result: TabletopActionResponse } {
+    const ctx = this.resolveRoom(socketId);
+    if (!ctx) return { result: { ok: false, error: 'NOT_IN_ROOM' } };
+    if (!ctx.room.players.has(winnerPlayerId)) {
+      return { code: ctx.room.code, result: { ok: false, error: 'PLAYER_NOT_FOUND' } };
+    }
+
+    const result = ctx.room.tabletop.claimTrick(winnerPlayerId);
+    if (result.ok) {
+      ctx.room.updatedAt = Date.now();
+      this.persistRoom(ctx.room);
+    }
+    return { code: ctx.room.code, result };
+  }
+
+  setBid(
+    socketId: string,
+    bid: number | null,
+    targetPlayerId?: string,
+  ): { code?: string; result: TabletopActionResponse } {
+    const ctx = this.resolveRoom(socketId);
+    if (!ctx) return { result: { ok: false, error: 'NOT_IN_ROOM' } };
+
+    const pid = targetPlayerId ?? ctx.binding.playerId;
+    if (!pid || !ctx.room.players.has(pid)) {
+      return { code: ctx.room.code, result: { ok: false, error: 'PLAYER_NOT_FOUND' } };
+    }
+
+    const result = ctx.room.tabletop.setBid(pid, bid);
+    if (result.ok) {
+      ctx.room.updatedAt = Date.now();
+      this.persistRoom(ctx.room);
+    }
+    return { code: ctx.room.code, result };
+  }
+
+  adjustScore(
+    socketId: string,
+    targetPlayerId: string,
+    delta: number,
+  ): { code?: string; result: TabletopActionResponse } {
+    const ctx = this.resolveRoom(socketId);
+    if (!ctx) return { result: { ok: false, error: 'NOT_IN_ROOM' } };
+    if (!ctx.room.players.has(targetPlayerId)) {
+      return { code: ctx.room.code, result: { ok: false, error: 'PLAYER_NOT_FOUND' } };
+    }
+
+    const result = ctx.room.tabletop.adjustScore(targetPlayerId, delta);
+    if (result.ok) {
+      ctx.room.updatedAt = Date.now();
+      this.persistRoom(ctx.room);
+    }
+    return { code: ctx.room.code, result };
+  }
+
+  commitWizardRound(socketId: string): { code?: string; result: TabletopActionResponse } {
+    const ctx = this.resolveRoom(socketId);
+    if (!ctx) return { result: { ok: false, error: 'NOT_IN_ROOM' } };
+
+    const result = ctx.room.tabletop.commitWizardRound(this.getSeatedPlayerIds(ctx.room));
     if (result.ok) {
       ctx.room.updatedAt = Date.now();
       this.persistRoom(ctx.room);
@@ -695,6 +873,19 @@ export class RoomManager {
       }
     }
     return expiredCodes;
+  }
+
+  private getSeatedPlayerIds(room: InternalRoom): string[] {
+    // Clockwise spatial order around the rectangular table: South -> West -> North -> East
+    const edgeRank: Record<TableEdge, number> = { south: 0, west: 1, north: 2, east: 3 };
+    return Array.from(room.players.values())
+      .filter((p) => p.seat !== null)
+      .sort((a, b) => {
+        const edgeDiff = edgeRank[a.seat!.edge] - edgeRank[b.seat!.edge];
+        if (edgeDiff !== 0) return edgeDiff;
+        return a.seat!.slot - b.seat!.slot;
+      })
+      .map((p) => p.id);
   }
 
   private resolveRoom(socketId: string): { binding: SocketBinding; room: InternalRoom } | null {
