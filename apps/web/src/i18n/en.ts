@@ -111,6 +111,8 @@ export const en: TranslationDict = {
     sendSelected: 'Send Up',
     emptyHandHint: 'Swipe down from the glowing bar above (or tap Draw) to pull a card.',
     emptyTableHint: 'Spawn a 52 or 32 card deck above, or swipe cards up from any phone.',
+    enterFullscreen: 'Fullscreen',
+    exitFullscreen: 'Exit Fullscreen',
   },
   qrModal: {
     title: 'Invite Players or Table Screen',

@@ -291,9 +291,9 @@ export function CommunityTableSurface({
   };
 
   return (
-    <div className="flex h-full w-full flex-1 flex-col">
+    <div className="flex h-full min-h-0 w-full flex-1 flex-col">
       {/* Democratic Floating Tabletop Toolbar (works on Center Screen AND Phones per REQ-001) */}
-      <div className="relative z-30 flex flex-wrap items-center justify-between gap-1.5 border-b border-slate-800/70 bg-slate-950/70 px-2.5 py-2 backdrop-blur-sm">
+      <div className="relative z-30 flex shrink-0 flex-wrap items-center justify-between gap-1.5 border-b border-slate-800/70 bg-slate-950/70 px-2.5 py-2 backdrop-blur-sm">
         <div className="flex flex-wrap items-center gap-1.5">
           {/* Deck Presets */}
           <button
@@ -382,8 +382,8 @@ export function CommunityTableSurface({
       {/* Interactive Multi-Touch Card Surface */}
       <div
         ref={surfaceRef}
-        className={`relative flex-1 touch-none select-none overflow-visible ${
-          compact ? 'min-h-[210px]' : 'min-h-[300px] sm:min-h-[380px]'
+        className={`relative min-h-0 flex-1 touch-none select-none overflow-visible ${
+          compact ? 'min-h-[210px]' : ''
         }`}
       >
         {/* Draw Pile Slot Guide on Left */}

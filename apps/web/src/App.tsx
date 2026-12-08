@@ -18,59 +18,74 @@ export function App() {
 
   const wakeLockActive = useWakeLock(Boolean(zark.room));
   const joinUrl = zark.room ? zark.getJoinUrl(zark.room.code) : '';
+  const isFullScreenTabletop = Boolean(
+    zark.room && zark.room.phase === 'tabletop' && zark.role === 'table',
+  );
 
   return (
-    <div className="studio-surface min-h-screen text-slate-100">
-      <div className="mx-auto flex min-h-screen max-w-6xl flex-col gap-4 px-3 py-3 sm:px-6 sm:py-4">
-        {/* Global Studio Header */}
-        <header className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-800/80 bg-slate-950/75 px-4 py-2.5 backdrop-blur-md">
-          <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-cyan-400/30 bg-slate-900 shadow-[0_0_20px_rgba(34,211,238,0.16)]">
-              <Layers className="h-4 w-4 text-cyan-300" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-base font-bold tracking-tight text-white">ZARK</h1>
-                <span className="hidden rounded-full border border-slate-800 bg-slate-900 px-2 py-0.5 text-[10px] font-medium text-slate-400 sm:inline">
-                  v{ZARK_VERSION}
-                </span>
+    <div
+      className={`studio-surface text-slate-100 ${
+        isFullScreenTabletop ? 'h-[100dvh] w-full overflow-hidden' : 'min-h-screen'
+      }`}
+    >
+      <div
+        className={`flex flex-col ${
+          isFullScreenTabletop
+            ? 'h-full w-full gap-2 p-2 sm:p-3'
+            : 'mx-auto min-h-screen max-w-6xl gap-4 px-3 py-3 sm:px-6 sm:py-4'
+        }`}
+      >
+        {/* Global Studio Header (collapsed in full-screen tabletop mode to maximize play area) */}
+        {!isFullScreenTabletop && (
+          <header className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-800/80 bg-slate-950/75 px-4 py-2.5 backdrop-blur-md">
+            <div className="flex items-center gap-3">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-cyan-400/30 bg-slate-900 shadow-[0_0_20px_rgba(34,211,238,0.16)]">
+                <Layers className="h-4 w-4 text-cyan-300" />
               </div>
-              <p className="hidden text-[11px] text-slate-400 md:block">{t.app.subtitle}</p>
+              <div>
+                <div className="flex items-center gap-2">
+                  <h1 className="text-base font-bold tracking-tight text-white">ZARK</h1>
+                  <span className="hidden rounded-full border border-slate-800 bg-slate-900 px-2 py-0.5 text-[10px] font-medium text-slate-400 sm:inline">
+                    v{ZARK_VERSION}
+                  </span>
+                </div>
+                <p className="hidden text-[11px] text-slate-400 md:block">{t.app.subtitle}</p>
+              </div>
             </div>
-          </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <LanguageSwitcher />
+            <div className="flex flex-wrap items-center gap-2">
+              <LanguageSwitcher />
 
-            <button
-              type="button"
-              onClick={() => setDiagOpen(true)}
-              className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-medium transition ${
-                zark.connState === 'connected'
-                  ? 'border-emerald-400/30 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20'
-                  : 'border-amber-400/30 bg-amber-500/10 text-amber-300 hover:bg-amber-500/20'
-              }`}
-              title={t.app.diagnosticsButton}
-            >
-              {zark.connState === 'connected' ? (
-                <Wifi className="h-3.5 w-3.5" />
-              ) : (
-                <WifiOff className="h-3.5 w-3.5" />
-              )}
-              <span className="hidden sm:inline">
-                {zark.connState === 'connected'
-                  ? t.app.connected
-                  : zark.connState === 'connecting'
-                    ? t.app.connecting
-                    : t.app.disconnected}
-              </span>
-              <Activity className="h-3 w-3 opacity-70" />
-            </button>
-          </div>
-        </header>
+              <button
+                type="button"
+                onClick={() => setDiagOpen(true)}
+                className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-medium transition ${
+                  zark.connState === 'connected'
+                    ? 'border-emerald-400/30 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20'
+                    : 'border-amber-400/30 bg-amber-500/10 text-amber-300 hover:bg-amber-500/20'
+                }`}
+                title={t.app.diagnosticsButton}
+              >
+                {zark.connState === 'connected' ? (
+                  <Wifi className="h-3.5 w-3.5" />
+                ) : (
+                  <WifiOff className="h-3.5 w-3.5" />
+                )}
+                <span className="hidden sm:inline">
+                  {zark.connState === 'connected'
+                    ? t.app.connected
+                    : zark.connState === 'connecting'
+                      ? t.app.connecting
+                      : t.app.disconnected}
+                </span>
+                <Activity className="h-3 w-3 opacity-70" />
+              </button>
+            </div>
+          </header>
+        )}
 
         {/* Main Content */}
-        <main className="flex-1">
+        <main className="flex min-h-0 flex-1 flex-col">
           {!zark.room ? (
             <StartScreen
               initialRoute={zark.initialRoute}
@@ -100,12 +115,14 @@ export function App() {
               tabletop={zark.tabletop}
               role={zark.role}
               currentPlayerId={zark.playerId}
+              connState={zark.connState}
               wakeLockActive={wakeLockActive}
               onClaimSeat={(edge) => zark.claimSeat(edge)}
               onLeaveSeat={() => zark.leaveSeat()}
               onRemovePlayer={zark.removePlayer}
               onBackToLobby={() => zark.setPhase('lobby')}
               onOpenQr={() => setQrOpen(true)}
+              onOpenDiagnostics={() => setDiagOpen(true)}
               onSpawnDeck={(preset) => zark.spawnDeck(preset)}
               onDealCards={zark.dealCards}
               onShuffleDeck={zark.shuffleDeck}

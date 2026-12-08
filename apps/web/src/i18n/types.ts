@@ -116,6 +116,8 @@ export interface TranslationDict {
     sendSelected: string;
     emptyHandHint: string;
     emptyTableHint: string;
+    enterFullscreen: string;
+    exitFullscreen: string;
   };
   qrModal: {
     title: string;

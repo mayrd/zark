@@ -112,6 +112,8 @@ export const de: TranslationDict = {
     sendSelected: 'Ausspielen',
     emptyHandHint: 'Wische oben von der leuchtenden Kante herunter (oder tippe auf Ziehen).',
     emptyTableHint: 'Starte oben ein 52er- oder 32er-Blatt oder wische Karten von Handys hoch.',
+    enterFullscreen: 'Vollbild',
+    exitFullscreen: 'Vollbild beenden',
   },
   qrModal: {
     title: 'Spieler oder Tisch-Bildschirm einladen',

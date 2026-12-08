@@ -112,6 +112,8 @@ export const es: TranslationDict = {
     sendSelected: 'Enviar',
     emptyHandHint: 'Desliza hacia abajo desde el borde luminoso superior (o toca Robar).',
     emptyTableHint: 'Crea una baraja de 52 o 32 cartas arriba, o desliza cartas desde un móvil.',
+    enterFullscreen: 'Pantalla completa',
+    exitFullscreen: 'Salir de pantalla completa',
   },
   qrModal: {
     title: 'Invitar jugadores o pantalla central',

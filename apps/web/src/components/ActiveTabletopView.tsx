@@ -1,11 +1,16 @@
 import { useEffect, useState } from 'react';
 import {
+  Activity,
   ArrowLeft,
   ChevronDown,
   ChevronUp,
+  Maximize2,
+  Minimize2,
   QrCode,
   Sun,
   Tv,
+  Wifi,
+  WifiOff,
 } from 'lucide-react';
 import type {
   DeckPreset,
@@ -14,7 +19,8 @@ import type {
   TableEdge,
   TabletopClientState,
 } from '@zark/shared';
-import { useI18n } from '../i18n';
+import type { ConnectionState } from '../hooks/useZarkRoom';
+import { LanguageSwitcher, useI18n } from '../i18n';
 import { AdaptiveTableCanvas } from './AdaptiveTableCanvas';
 import { CommunityTableSurface } from './CommunityTableSurface';
 import { PrivateHandTray } from './PrivateHandTray';
@@ -24,12 +30,14 @@ interface ActiveTabletopViewProps {
   tabletop: TabletopClientState | null;
   role: DeviceRole;
   currentPlayerId: string | null;
+  connState: ConnectionState;
   wakeLockActive: boolean;
   onClaimSeat: (edge: TableEdge) => void;
   onLeaveSeat: () => void;
   onRemovePlayer: (playerId: string) => void;
   onBackToLobby: () => void;
   onOpenQr: () => void;
+  onOpenDiagnostics: () => void;
   onSpawnDeck: (preset: DeckPreset) => void;
   onDealCards: (countPerPlayer: number) => void;
   onShuffleDeck: () => void;
@@ -52,12 +60,14 @@ export function ActiveTabletopView({
   tabletop,
   role,
   currentPlayerId,
+  connState,
   wakeLockActive,
   onClaimSeat,
   onLeaveSeat,
   onRemovePlayer,
   onBackToLobby,
   onOpenQr,
+  onOpenDiagnostics,
   onSpawnDeck,
   onDealCards,
   onShuffleDeck,
@@ -80,23 +90,49 @@ export function ActiveTabletopView({
   const [showSeatPicker, setShowSeatPicker] = useState(false);
   const [highlightedSeatPlayerId, setHighlightedSeatPlayerId] = useState<string | null>(null);
   const [flatTableRotate, setFlatTableRotate] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState<boolean>(
+    () => typeof document !== 'undefined' && Boolean(document.fullscreenElement),
+  );
+
+  const fullscreenSupported =
+    typeof document !== 'undefined' && Boolean(document.documentElement?.requestFullscreen);
 
   useEffect(() => {
     setShowPhoneTableView(isPhonesOnly);
   }, [isPhonesOnly]);
 
+  useEffect(() => {
+    const handleFullscreenChange = () => {
+      setIsFullscreen(Boolean(document.fullscreenElement));
+    };
+    document.addEventListener('fullscreenchange', handleFullscreenChange);
+    return () => document.removeEventListener('fullscreenchange', handleFullscreenChange);
+  }, []);
+
+  const toggleFullscreen = async () => {
+    try {
+      if (document.fullscreenElement) {
+        await document.exitFullscreen();
+      } else {
+        await document.documentElement.requestFullscreen();
+      }
+    } catch {
+      // Ignore fullscreen rejections (e.g., unsupported browser context)
+    }
+  };
+
   const currentPlayer = room.players.find((p) => p.id === currentPlayerId) ?? null;
 
-  // --- CENTER TABLE SCREEN VIEW ---
+  // --- CENTER TABLE SCREEN VIEW (Full-Viewport Layout) ---
   if (role === 'table') {
     return (
-      <div className="mx-auto flex w-full max-w-6xl flex-col gap-3.5">
-        <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-slate-800/80 bg-slate-950/75 px-4 py-2.5 backdrop-blur-md">
+      <div className="flex min-h-0 w-full flex-1 flex-col gap-2">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-800/80 bg-slate-950/75 px-3 py-1.5 backdrop-blur-md">
           <div className="flex items-center gap-2.5">
             <button
               type="button"
               onClick={onBackToLobby}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs font-medium text-slate-200 transition hover:border-cyan-400/50 hover:text-cyan-200"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs font-medium text-slate-200 transition hover:border-cyan-400/50 hover:text-cyan-200"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
               {t.tabletop.backToLobby}
@@ -112,20 +148,61 @@ export function ActiveTabletopView({
             )}
           </div>
 
-          <button
-            type="button"
-            onClick={onOpenQr}
-            className="inline-flex items-center gap-2 rounded-xl border border-cyan-400/35 bg-cyan-500/10 px-3 py-1.5 text-xs font-semibold text-cyan-200 transition hover:bg-cyan-500/20"
-          >
-            <QrCode className="h-3.5 w-3.5" />
-            <span className="font-mono tracking-wider">{room.code}</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <LanguageSwitcher />
+
+            <button
+              type="button"
+              onClick={onOpenDiagnostics}
+              className={`inline-flex items-center gap-1.5 rounded-xl border px-2 py-1.5 text-xs font-medium transition ${
+                connState === 'connected'
+                  ? 'border-emerald-400/30 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20'
+                  : 'border-amber-400/30 bg-amber-500/10 text-amber-300 hover:bg-amber-500/20'
+              }`}
+              title={t.app.diagnosticsButton}
+            >
+              {connState === 'connected' ? (
+                <Wifi className="h-3.5 w-3.5" />
+              ) : (
+                <WifiOff className="h-3.5 w-3.5" />
+              )}
+              <Activity className="h-3 w-3 opacity-70" />
+            </button>
+
+            {fullscreenSupported && (
+              <button
+                type="button"
+                onClick={() => void toggleFullscreen()}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs font-medium text-slate-200 transition hover:border-cyan-400/50 hover:text-cyan-200"
+                title={isFullscreen ? t.tabletop.exitFullscreen : t.tabletop.enterFullscreen}
+              >
+                {isFullscreen ? (
+                  <Minimize2 className="h-3.5 w-3.5" />
+                ) : (
+                  <Maximize2 className="h-3.5 w-3.5" />
+                )}
+                <span className="hidden md:inline">
+                  {isFullscreen ? t.tabletop.exitFullscreen : t.tabletop.enterFullscreen}
+                </span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={onOpenQr}
+              className="inline-flex items-center gap-2 rounded-xl border border-cyan-400/35 bg-cyan-500/10 px-3 py-1.5 text-xs font-semibold text-cyan-200 transition hover:bg-cyan-500/20"
+            >
+              <QrCode className="h-3.5 w-3.5" />
+              <span className="font-mono tracking-wider">{room.code}</span>
+            </button>
+          </div>
         </div>
 
         <AdaptiveTableCanvas
           room={room}
           currentPlayerId={null}
           canSelfSeat={false}
+          fullHeight={true}
           handCounts={tabletop?.handCounts ?? {}}
           highlightedPlayerId={highlightedSeatPlayerId}
           onClaimSeat={onClaimSeat}

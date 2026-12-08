@@ -15,6 +15,8 @@ interface AdaptiveTableCanvasProps {
   currentPlayerId: string | null;
   canSelfSeat: boolean;
   compact?: boolean;
+  /** Stretch the tabletop grid to fill 100% of available parent height */
+  fullHeight?: boolean;
   /** Optional card count per playerId to display live hand badges on seat docks */
   handCounts?: Record<string, number>;
   /** Highlight a player's seat dock as an active drag-and-drop card target */
@@ -29,6 +31,7 @@ export function AdaptiveTableCanvas({
   currentPlayerId,
   canSelfSeat,
   compact = false,
+  fullHeight = false,
   handCounts,
   highlightedPlayerId = null,
   onClaimSeat,
@@ -167,11 +170,15 @@ export function AdaptiveTableCanvas({
   };
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className={fullHeight ? 'flex min-h-0 flex-1 flex-col gap-2' : 'flex flex-col gap-3'}>
       {/* Rectangular 4-Edge Tabletop */}
       <div
         className={`relative grid grid-cols-[minmax(84px,128px)_1fr_minmax(84px,128px)] grid-rows-[auto_1fr_auto] gap-2 rounded-3xl border border-slate-800/90 bg-[#0b0f19] p-2.5 shadow-[inset_0_0_60px_rgba(0,0,0,0.65)] sm:p-3 ${
-          compact ? 'min-h-[300px]' : 'min-h-[440px] sm:min-h-[540px]'
+          fullHeight
+            ? 'min-h-0 flex-1'
+            : compact
+              ? 'min-h-[300px]'
+              : 'min-h-[440px] sm:min-h-[540px]'
         }`}
       >
         {/* North Edge */}
@@ -180,18 +187,26 @@ export function AdaptiveTableCanvas({
         </div>
 
         {/* West Edge */}
-        <div className="flex min-h-[160px] flex-col items-center justify-center rounded-2xl border border-slate-800/60 bg-slate-950/60 px-1.5">
+        <div
+          className={`flex flex-col items-center justify-center rounded-2xl border border-slate-800/60 bg-slate-950/60 px-1.5 ${
+            fullHeight ? 'min-h-0' : 'min-h-[160px]'
+          }`}
+        >
           {renderEdgeDock('west', 'vertical')}
         </div>
 
         {/* Center Community Mat */}
-        <div className="relative flex flex-col overflow-visible rounded-2xl border border-slate-800/90 bg-gradient-to-b from-slate-900/75 to-slate-950/90 shadow-[inset_0_0_40px_rgba(34,211,238,0.05)]">
+        <div className="relative flex min-h-0 flex-col overflow-visible rounded-2xl border border-slate-800/90 bg-gradient-to-b from-slate-900/75 to-slate-950/90 shadow-[inset_0_0_40px_rgba(34,211,238,0.05)]">
           <div className="pointer-events-none absolute inset-2.5 rounded-xl border border-dashed border-slate-800/70" />
-          <div className="relative z-10 flex h-full w-full flex-1 flex-col">{children}</div>
+          <div className="relative z-10 flex h-full min-h-0 w-full flex-1 flex-col">{children}</div>
         </div>
 
         {/* East Edge */}
-        <div className="flex min-h-[160px] flex-col items-center justify-center rounded-2xl border border-slate-800/60 bg-slate-950/60 px-1.5">
+        <div
+          className={`flex flex-col items-center justify-center rounded-2xl border border-slate-800/60 bg-slate-950/60 px-1.5 ${
+            fullHeight ? 'min-h-0' : 'min-h-[160px]'
+          }`}
+        >
           {renderEdgeDock('east', 'vertical')}
         </div>
 
@@ -203,7 +218,7 @@ export function AdaptiveTableCanvas({
 
       {/* Spectators Strip */}
       {spectators.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-slate-800/80 bg-slate-950/70 px-3.5 py-2.5 text-xs">
+        <div className="flex shrink-0 flex-wrap items-center gap-2 rounded-2xl border border-slate-800/80 bg-slate-950/70 px-3.5 py-2.5 text-xs">
           <span className="inline-flex items-center gap-1.5 font-medium text-slate-400">
             <Eye className="h-3.5 w-3.5 text-violet-400" />
             {t.lobby.spectatorsCount} ({spectators.length}):

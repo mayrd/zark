@@ -112,6 +112,8 @@ export const fr: TranslationDict = {
     sendSelected: 'Poser',
     emptyHandHint: 'Glissez vers le bas depuis le bord lumineux (ou touchez Piocher).',
     emptyTableHint: 'Créez un jeu de 52 ou 32 cartes ci-dessus, ou glissez des cartes depuis un téléphone.',
+    enterFullscreen: 'Plein écran',
+    exitFullscreen: 'Quitter le plein écran',
   },
   qrModal: {
     title: 'Inviter des joueurs ou un écran central',
