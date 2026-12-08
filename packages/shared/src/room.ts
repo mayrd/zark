@@ -1,3 +1,19 @@
+export const SUPPORTED_LOCALE_CODES = ['en', 'de', 'es', 'fr'] as const;
+export type SupportedLocale = (typeof SUPPORTED_LOCALE_CODES)[number];
+
+/**
+ * Normalizes a locale tag (e.g. "de-DE", "FR", "es_ES") to a supported Zark locale,
+ * falling back to "en" when omitted or unsupported.
+ */
+export function normalizeLocale(raw?: string | null): SupportedLocale {
+  if (!raw) return 'en';
+  const primary = raw.trim().toLowerCase().split(/[-_]/)[0];
+  if (primary === 'en' || primary === 'de' || primary === 'es' || primary === 'fr') {
+    return primary;
+  }
+  return 'en';
+}
+
 export type TableEdge = 'north' | 'south' | 'east' | 'west';
 
 export const TABLE_EDGES: readonly TableEdge[] = ['north', 'south', 'east', 'west'] as const;
@@ -42,6 +58,7 @@ export interface RoomPlayer {
 
 export interface RoomState {
   code: string;
+  locale?: SupportedLocale;
   phase: RoomPhase;
   createdAt: number;
   updatedAt: number;
@@ -53,6 +70,7 @@ export interface RoomCreatePayload {
   role: DeviceRole;
   playerName?: string;
   accentId?: string;
+  locale?: SupportedLocale;
 }
 
 export interface RoomJoinPayload {
@@ -119,14 +137,19 @@ export interface RoomLookupResponse {
 
 /**
  * Normalizes spoken word-pair codes forgivingly:
- * "neon fox", "neon_fox", "  NEON--FOX " -> "NEON-FOX"
+ * - "neon fox", "neon_fox", "  NEON--FOX " -> "NEON-FOX"
+ * - "göld fuchs", "groß-bär" -> "GOLD-FUCHS", "GROSS-BAR"
  */
 export function normalizeRoomCode(raw: string): string {
   return raw
     .trim()
+    .replace(/ß/g, 'ss')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
     .toUpperCase()
     .replace(/[\s_]+/g, '-')
     .replace(/-+/g, '-')
+    .replace(/^-+|-+$/g, '')
     .replace(/[^A-Z0-9-]/g, '');
 }
 

@@ -1,6 +1,6 @@
-import type { RoomErrorCode, TableEdge } from '@zark/shared';
+import type { RoomErrorCode, SupportedLocale, TableEdge } from '@zark/shared';
 
-export type Locale = 'en' | 'de' | 'es' | 'fr';
+export type Locale = SupportedLocale;
 
 export const SUPPORTED_LOCALES: readonly { code: Locale; shortLabel: string; nativeName: string }[] =
   [

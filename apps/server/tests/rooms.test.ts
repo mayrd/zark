@@ -1,6 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { io as createClient, type Socket } from 'socket.io-client';
 import {
+  SUPPORTED_LOCALE_CODES,
+  normalizeLocale,
   normalizeRoomCode,
   type ClientToServerEvents,
   type RoomActionResponse,
@@ -8,10 +10,12 @@ import {
   type RoomSessionResponse,
   type RoomState,
   type ServerToClientEvents,
+  type SupportedLocale,
 } from '@zark/shared';
 import { createZarkApp, type ZarkApp } from '../src/app.js';
 import { initDatabase } from '../src/db.js';
 import { RoomManager } from '../src/roomManager.js';
+import { WORD_LISTS } from '../src/wordCodes.js';
 
 type TestSocket = Socket<ServerToClientEvents, ClientToServerEvents>;
 
@@ -261,6 +265,115 @@ describe('Zark Milestone 1 — Rooms, Seating, Reconnect & Hybrid Sync', () => {
       expect(restored).toBeDefined();
       expect(restored!.players).toHaveLength(9);
       expect(restored!.players.every((p) => p.presence === 'away')).toBe(true);
+    } finally {
+      db.close();
+    }
+  });
+
+  it('validates ASCII-clean, deduplicated multilingual word lists and forgiving diacritic normalization (REQ-002)', () => {
+    for (const locale of SUPPORTED_LOCALE_CODES) {
+      const list = WORD_LISTS[locale];
+      expect(list.adjectives.length).toBeGreaterThanOrEqual(80);
+      expect(list.nouns.length).toBeGreaterThanOrEqual(80);
+
+      expect(new Set(list.adjectives).size).toBe(list.adjectives.length);
+      expect(new Set(list.nouns).size).toBe(list.nouns.length);
+
+      for (const word of [...list.adjectives, ...list.nouns]) {
+        expect(word).toMatch(/^[A-Z]+$/);
+      }
+    }
+
+    expect(normalizeLocale('de')).toBe('de');
+    expect(normalizeLocale('de-AT')).toBe('de');
+    expect(normalizeLocale('FR_CA')).toBe('fr');
+    expect(normalizeLocale('es-MX')).toBe('es');
+    expect(normalizeLocale('ja')).toBe('en');
+    expect(normalizeLocale(undefined)).toBe('en');
+
+    expect(normalizeRoomCode('  göld  fuchs ')).toBe('GOLD-FUCHS');
+    expect(normalizeRoomCode('groß_bär')).toBe('GROSS-BAR');
+    expect(normalizeRoomCode('renard--bléu')).toBe('RENARD-BLEU');
+    expect(normalizeRoomCode(' --zorro azul-- ')).toBe('ZORRO-AZUL');
+  });
+
+  it('generates room codes in the creator selected language, supports cross-language joins, and persists locale (REQ-002)', async () => {
+    const creatorSocket = await connectSocket(baseUrl);
+    const joinerSocket = await connectSocket(baseUrl);
+
+    try {
+      for (const locale of SUPPORTED_LOCALE_CODES) {
+        const created = await emitWithAck<RoomSessionResponse>((cb) =>
+          creatorSocket.emit('room:create', { role: 'table', locale }, cb),
+        );
+        expect(created.ok).toBe(true);
+        if (!created.ok) throw new Error('expected ok');
+
+        expect(created.room.locale).toBe(locale);
+        const parts = created.room.code.split('-');
+        expect(parts).toHaveLength(2);
+
+        const list = WORD_LISTS[locale];
+        if (list.order === 'adj-noun') {
+          expect(list.adjectives).toContain(parts[0]);
+          expect(list.nouns).toContain(parts[1]);
+        } else {
+          expect(list.nouns).toContain(parts[0]);
+          expect(list.adjectives).toContain(parts[1]);
+        }
+
+        // Cross-language guest joins via REST lookup + Socket with forgiving input
+        const forgiving = created.room.code.toLowerCase().replace('-', ' ');
+        const lookupRes = await fetch(`${baseUrl}/api/rooms/${encodeURIComponent(forgiving)}`);
+        const lookup = (await lookupRes.json()) as RoomLookupResponse;
+        expect(lookup.exists).toBe(true);
+        expect(lookup.code).toBe(created.room.code);
+
+        const joined = await emitWithAck<RoomSessionResponse>((cb) =>
+          joinerSocket.emit(
+            'room:join',
+            { code: forgiving, role: 'player', playerName: `Guest-${locale}` },
+            cb,
+          ),
+        );
+        expect(joined.ok).toBe(true);
+        if (joined.ok) {
+          expect(joined.room.code).toBe(created.room.code);
+          expect(joined.room.locale).toBe(locale);
+        }
+      }
+
+      // Unsupported locale falls back cleanly to English
+      const fallback = await emitWithAck<RoomSessionResponse>((cb) =>
+        creatorSocket.emit(
+          'room:create',
+          { role: 'table', locale: 'ja' as SupportedLocale },
+          cb,
+        ),
+      );
+      expect(fallback.ok).toBe(true);
+      if (fallback.ok) {
+        expect(fallback.room.locale).toBe('en');
+        const [adj, noun] = fallback.room.code.split('-');
+        expect(WORD_LISTS.en.adjectives).toContain(adj);
+        expect(WORD_LISTS.en.nouns).toContain(noun);
+      }
+    } finally {
+      creatorSocket.disconnect();
+      joinerSocket.disconnect();
+    }
+
+    // Verify room.locale survives SQLite snapshot persistence & reload
+    const db = initDatabase(':memory:');
+    try {
+      const manager = new RoomManager(db);
+      const created = manager.createRoom('sock-de', { role: 'table', locale: 'de' });
+      expect(created.ok).toBe(true);
+      if (!created.ok) throw new Error('expected ok');
+
+      const reloaded = new RoomManager(db);
+      const restored = reloaded.getPublicState(created.room.code);
+      expect(restored?.locale).toBe('de');
     } finally {
       db.close();
     }

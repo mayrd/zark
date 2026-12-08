@@ -20,7 +20,7 @@ export const es: TranslationDict = {
     createRoomAction: 'Crear sala',
     joinRoomTitle: 'Unirse a una sala',
     joinRoomDescription:
-      'Introduce un código como NEON-FOX o escanea el código QR de la mesa.',
+      'Introduce un código como ZORRO-AZUL o escanea el código QR de la mesa.',
     joinRoomAction: 'Unirse',
     joinDeepLinkTitle: 'Unirse a la mesa',
     joinDeepLinkSubtitle: 'Te invitaron por enlace QR: escribe tu nombre para entrar.',
@@ -32,7 +32,7 @@ export const es: TranslationDict = {
     useAsTableInstead: 'Conectar como pantalla central en su lugar',
     useAsPlayerInstead: 'Unirse como jugador en su lugar',
     roomCodeLabel: 'Código de sala',
-    roomCodePlaceholder: 'ej. NEON-FOX',
+    roomCodePlaceholder: 'ej. ZORRO-AZUL',
     nicknameLabel: 'Tu nombre',
     nicknamePlaceholder: 'ej. Sofía',
     accentColorLabel: 'Color del asiento',
@@ -161,7 +161,7 @@ export const es: TranslationDict = {
   },
   errors: {
     ROOM_NOT_FOUND: 'No se encontró ninguna sala con ese código. Revisa el texto e inténtalo de nuevo.',
-    INVALID_CODE: 'Introduce un código de sala válido (por ejemplo NEON-FOX).',
+    INVALID_CODE: 'Introduce un código de sala válido (por ejemplo ZORRO-AZUL).',
     INVALID_NAME: 'Escribe tu nombre para unirte como jugador.',
     ROOM_FULL: 'Los 8 asientos de la mesa están ocupados. Puedes entrar como espectador.',
     EDGE_FULL: 'Ese lado de la mesa está lleno. Elige otro borde iluminado.',

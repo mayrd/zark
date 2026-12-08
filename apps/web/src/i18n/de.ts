@@ -20,7 +20,7 @@ export const de: TranslationDict = {
     createRoomAction: 'Raum erstellen',
     joinRoomTitle: 'Raum beitreten',
     joinRoomDescription:
-      'Gib einen Raumcode wie NEON-FOX ein oder scanne den QR-Code vom Tisch.',
+      'Gib einen Raumcode wie GOLD-FUCHS ein oder scanne den QR-Code vom Tisch.',
     joinRoomAction: 'Beitreten',
     joinDeepLinkTitle: 'Tisch beitreten',
     joinDeepLinkSubtitle: 'Du wurdest per QR-Link eingeladen – gib deinen Namen ein und leg los.',
@@ -32,7 +32,7 @@ export const de: TranslationDict = {
     useAsTableInstead: 'Stattdessen als Tisch-Bildschirm verbinden',
     useAsPlayerInstead: 'Stattdessen als Spieler beitreten',
     roomCodeLabel: 'Raumcode',
-    roomCodePlaceholder: 'z. B. NEON-FOX',
+    roomCodePlaceholder: 'z. B. GOLD-FUCHS',
     nicknameLabel: 'Dein Name',
     nicknamePlaceholder: 'z. B. Lukas',
     accentColorLabel: 'Sitzplatz-Farbe',
@@ -161,7 +161,7 @@ export const de: TranslationDict = {
   },
   errors: {
     ROOM_NOT_FOUND: 'Kein Raum mit diesem Code gefunden. Bitte überprüfe die Schreibweise.',
-    INVALID_CODE: 'Bitte gib einen gültigen Raumcode ein (z. B. NEON-FOX).',
+    INVALID_CODE: 'Bitte gib einen gültigen Raumcode ein (z. B. GOLD-FUCHS).',
     INVALID_NAME: 'Bitte gib einen Namen ein, um als Spieler beizutreten.',
     ROOM_FULL: 'Alle 8 Plätze am Tisch sind belegt. Du kannst aber zuschauen.',
     EDGE_FULL: 'Diese Tischseite ist voll. Wähle eine andere leuchtende Kante.',

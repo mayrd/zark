@@ -12,6 +12,7 @@ import {
   type RoomPhase,
   type RoomState,
   type ServerToClientEvents,
+  type SupportedLocale,
   type TableEdge,
   type TabletopClientState,
 } from '@zark/shared';
@@ -346,7 +347,12 @@ export function useZarkRoom() {
   }, [attemptSessionResume, fetchHealth, initialRoute.code, sendPing]);
 
   const createRoom = useCallback(
-    (opts: { role: DeviceRole; playerName?: string; accentId?: string }) => {
+    (opts: {
+      role: DeviceRole;
+      playerName?: string;
+      accentId?: string;
+      locale?: SupportedLocale;
+    }) => {
       const socket = socketRef.current;
       if (!socket || !socket.connected) {
         setErrorCode('CONNECTION_LOST');

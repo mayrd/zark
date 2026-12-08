@@ -8,7 +8,7 @@ import {
   Sparkles,
   Tv,
 } from 'lucide-react';
-import { SEAT_ACCENTS, type DeviceRole } from '@zark/shared';
+import { SEAT_ACCENTS, type DeviceRole, type SupportedLocale } from '@zark/shared';
 import {
   loadSavedAccent,
   loadSavedNickname,
@@ -23,7 +23,12 @@ interface StartScreenProps {
   isAutoReconnecting: boolean;
   errorCode: UiErrorCode | null;
   onClearError: () => void;
-  onCreateRoom: (opts: { role: DeviceRole; playerName?: string; accentId?: string }) => void;
+  onCreateRoom: (opts: {
+    role: DeviceRole;
+    playerName?: string;
+    accentId?: string;
+    locale?: SupportedLocale;
+  }) => void;
   onJoinRoom: (opts: {
     code: string;
     role: DeviceRole;
@@ -44,7 +49,7 @@ export function StartScreen({
   onCreateRoom,
   onJoinRoom,
 }: StartScreenProps) {
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
   const isQrDeepLink = initialRoute.mode === 'join' && Boolean(initialRoute.code);
 
   const [panel, setPanel] = useState<PanelMode>(isQrDeepLink ? 'join' : 'neutral');
@@ -70,6 +75,7 @@ export function StartScreen({
       role,
       playerName: role === 'player' ? nickname : undefined,
       accentId: role === 'player' ? accentId : undefined,
+      locale,
     });
   };
 

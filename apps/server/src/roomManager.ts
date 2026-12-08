@@ -5,6 +5,7 @@ import {
   SEAT_ACCENTS,
   TABLE_EDGES,
   extractInitials,
+  normalizeLocale,
   normalizeRoomCode,
   type CardBackStyle,
   type CardLiveMovedEvent,
@@ -19,6 +20,7 @@ import {
   type RoomSessionResponse,
   type RoomState,
   type SeatPosition,
+  type SupportedLocale,
   type TableEdge,
   type TabletopActionResponse,
   type TabletopClientState,
@@ -34,6 +36,7 @@ interface InternalPlayer extends RoomPlayer {
 
 interface InternalRoom {
   code: string;
+  locale: SupportedLocale;
   phase: RoomPhase;
   createdAt: number;
   updatedAt: number;
@@ -44,6 +47,7 @@ interface InternalRoom {
 
 interface PersistedRoomPayload {
   code: string;
+  locale?: SupportedLocale;
   phase: RoomPhase;
   createdAt: number;
   updatedAt: number;
@@ -132,12 +136,14 @@ export class RoomManager {
   createRoom(socketId: string, payload: RoomCreatePayload): RoomSessionResponse {
     this.detachSocket(socketId);
 
+    const locale = normalizeLocale(payload.locale);
     const existingCodes = new Set(this.rooms.keys());
-    const code = generateWordPairCode(existingCodes);
+    const code = generateWordPairCode(existingCodes, locale);
     const now = Date.now();
 
     const room: InternalRoom = {
       code,
+      locale,
       phase: 'lobby',
       createdAt: now,
       updatedAt: now,
@@ -788,6 +794,7 @@ export class RoomManager {
 
     return {
       code: room.code,
+      locale: room.locale,
       phase: room.phase,
       createdAt: room.createdAt,
       updatedAt: room.updatedAt,
@@ -799,6 +806,7 @@ export class RoomManager {
   private persistRoom(room: InternalRoom): void {
     const payload: PersistedRoomPayload = {
       code: room.code,
+      locale: room.locale,
       phase: room.phase,
       createdAt: room.createdAt,
       updatedAt: room.updatedAt,
@@ -837,6 +845,7 @@ export class RoomManager {
         }
         this.rooms.set(parsed.code, {
           code: parsed.code,
+          locale: normalizeLocale(parsed.locale),
           phase: parsed.phase,
           createdAt: parsed.createdAt,
           updatedAt: parsed.updatedAt,
