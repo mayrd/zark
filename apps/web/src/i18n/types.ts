@@ -94,6 +94,28 @@ export interface TranslationDict {
     changeSeat: string;
     closeSeatPicker: string;
     readyForM2Badge: string;
+    deck52: string;
+    deck32: string;
+    dealLabel: string;
+    shuffle: string;
+    recallAll: string;
+    flatTableMode: string;
+    drawPile: string;
+    cardsCount: string;
+    drawCard: string;
+    pullDownToDraw: string;
+    releaseToSend: string;
+    dropToPullHand: string;
+    sortHand: string;
+    privacyShield: string;
+    privacyShieldOn: string;
+    privacyTapToReveal: string;
+    hiddenPlayBadge: string;
+    selectedCount: string;
+    clearSelection: string;
+    sendSelected: string;
+    emptyHandHint: string;
+    emptyTableHint: string;
   };
   qrModal: {
     title: string;

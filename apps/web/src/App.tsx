@@ -16,15 +16,14 @@ export function App() {
   const [diagOpen, setDiagOpen] = useState(false);
   const [qrOpen, setQrOpen] = useState(false);
 
-  // Keep phone/tablet screen awake whenever inside an active room
   const wakeLockActive = useWakeLock(Boolean(zark.room));
   const joinUrl = zark.room ? zark.getJoinUrl(zark.room.code) : '';
 
   return (
     <div className="studio-surface min-h-screen text-slate-100">
-      <div className="mx-auto flex min-h-screen max-w-6xl flex-col gap-5 px-3 py-4 sm:px-6 sm:py-5">
+      <div className="mx-auto flex min-h-screen max-w-6xl flex-col gap-4 px-3 py-3 sm:px-6 sm:py-4">
         {/* Global Studio Header */}
-        <header className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-800/80 bg-slate-950/75 px-4 py-3 backdrop-blur-md">
+        <header className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-800/80 bg-slate-950/75 px-4 py-2.5 backdrop-blur-md">
           <div className="flex items-center gap-3">
             <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-cyan-400/30 bg-slate-900 shadow-[0_0_20px_rgba(34,211,238,0.16)]">
               <Layers className="h-4 w-4 text-cyan-300" />
@@ -98,6 +97,7 @@ export function App() {
           ) : (
             <ActiveTabletopView
               room={zark.room}
+              tabletop={zark.tabletop}
               role={zark.role}
               currentPlayerId={zark.playerId}
               wakeLockActive={wakeLockActive}
@@ -106,6 +106,18 @@ export function App() {
               onRemovePlayer={zark.removePlayer}
               onBackToLobby={() => zark.setPhase('lobby')}
               onOpenQr={() => setQrOpen(true)}
+              onSpawnDeck={(preset) => zark.spawnDeck(preset)}
+              onDealCards={zark.dealCards}
+              onShuffleDeck={zark.shuffleDeck}
+              onRecallAll={zark.recallAllCards}
+              onStartCardDrag={zark.startCardDrag}
+              onMoveCardDrag={zark.moveCardDrag}
+              onEndCardDrag={zark.endCardDrag}
+              onFlipCard={zark.flipCard}
+              onSendToCommunity={zark.sendToCommunity}
+              onPullToHand={zark.pullToHand}
+              onReorderHand={zark.reorderHand}
+              onSortHand={zark.sortHand}
             />
           )}
         </main>

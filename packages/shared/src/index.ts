@@ -4,6 +4,7 @@
  */
 
 export * from './room.js';
+export * from './tabletop.js';
 
 import type {
   ClaimSeatPayload,
@@ -17,8 +18,22 @@ import type {
   SetPhasePayload,
   UpdateProfilePayload,
 } from './room.js';
+import type {
+  CardDragEndPayload,
+  CardDragMovePayload,
+  CardDragStartPayload,
+  CardLiveMovedEvent,
+  DealCardsPayload,
+  FlipCardPayload,
+  PullToHandPayload,
+  ReorderHandPayload,
+  SendToCommunityPayload,
+  SpawnDeckPayload,
+  TabletopActionResponse,
+  TabletopClientState,
+} from './tabletop.js';
 
-export const ZARK_VERSION = '0.2.0';
+export const ZARK_VERSION = '0.3.0';
 
 /**
  * Modern Dark Studio neon seat accent palette.
@@ -86,6 +101,8 @@ export interface ServerToClientEvents {
   'diagnostics:clients': (count: number) => void;
   'room:state': (room: RoomState) => void;
   'room:closed': (payload: { code: string; reason: 'expired' | 'closed' }) => void;
+  'tabletop:state': (state: TabletopClientState) => void;
+  'tabletop:card_moved': (event: CardLiveMovedEvent) => void;
 }
 
 export interface ClientToServerEvents {
@@ -122,4 +139,40 @@ export interface ClientToServerEvents {
     ack?: (response: RoomActionResponse) => void,
   ) => void;
   'room:leave': (ack?: (response: { ok: true }) => void) => void;
+  'tabletop:spawn_deck': (
+    payload: SpawnDeckPayload,
+    ack?: (response: TabletopActionResponse) => void,
+  ) => void;
+  'tabletop:deal': (
+    payload: DealCardsPayload,
+    ack?: (response: TabletopActionResponse) => void,
+  ) => void;
+  'tabletop:shuffle': (ack?: (response: TabletopActionResponse) => void) => void;
+  'tabletop:recall_all': (ack?: (response: TabletopActionResponse) => void) => void;
+  'tabletop:drag_start': (
+    payload: CardDragStartPayload,
+    ack?: (response: TabletopActionResponse) => void,
+  ) => void;
+  'tabletop:drag_move': (payload: CardDragMovePayload) => void;
+  'tabletop:drag_end': (
+    payload: CardDragEndPayload,
+    ack?: (response: TabletopActionResponse) => void,
+  ) => void;
+  'tabletop:flip_card': (
+    payload: FlipCardPayload,
+    ack?: (response: TabletopActionResponse) => void,
+  ) => void;
+  'tabletop:send_to_community': (
+    payload: SendToCommunityPayload,
+    ack?: (response: TabletopActionResponse) => void,
+  ) => void;
+  'tabletop:pull_to_hand': (
+    payload: PullToHandPayload,
+    ack?: (response: TabletopActionResponse) => void,
+  ) => void;
+  'tabletop:reorder_hand': (
+    payload: ReorderHandPayload,
+    ack?: (response: TabletopActionResponse) => void,
+  ) => void;
+  'tabletop:sort_hand': (ack?: (response: TabletopActionResponse) => void) => void;
 }

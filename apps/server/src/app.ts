@@ -46,6 +46,32 @@ export async function createZarkApp(config: ServerConfig): Promise<ZarkApp> {
     pingTimeout: 25_000,
   });
 
+  /**
+   * Emits a personalized zero-trust TabletopClientState to every socket currently
+   * in `roomCode` so private hand faces are NEVER leaked to other clients.
+   */
+  const broadcastTabletop = (roomCode: string): void => {
+    const roomSockets = io.sockets.adapter.rooms.get(roomCode);
+    if (!roomSockets) return;
+    for (const sockId of roomSockets) {
+      const targetSocket = io.sockets.sockets.get(sockId);
+      if (!targetSocket) continue;
+      const projected = roomManager.getTabletopStateForSocket(sockId);
+      if (projected) {
+        targetSocket.emit('tabletop:state', projected);
+      }
+    }
+  };
+
+  const emitTabletopToSocket = (socketId: string): void => {
+    const targetSocket = io.sockets.sockets.get(socketId);
+    if (!targetSocket) return;
+    const projected = roomManager.getTabletopStateForSocket(socketId);
+    if (projected) {
+      targetSocket.emit('tabletop:state', projected);
+    }
+  };
+
   const ttlMs = config.roomTtlMinutes * 60_000;
   const sweepTimer = setInterval(() => {
     const expired = roomManager.sweepExpiredRooms(ttlMs);
@@ -105,12 +131,14 @@ export async function createZarkApp(config: ServerConfig): Promise<ZarkApp> {
         const prevRoom = roomManager.getPublicState(previousBinding.code);
         if (prevRoom) {
           io.to(previousBinding.code).emit('room:state', prevRoom);
+          broadcastTabletop(previousBinding.code);
         }
       }
 
       if (result.ok) {
         void socket.join(result.room.code);
         io.to(result.room.code).emit('room:state', result.room);
+        emitTabletopToSocket(socket.id);
       }
       ack?.(result);
     });
@@ -130,12 +158,14 @@ export async function createZarkApp(config: ServerConfig): Promise<ZarkApp> {
         const prevRoom = roomManager.getPublicState(previousBinding.code);
         if (prevRoom) {
           io.to(previousBinding.code).emit('room:state', prevRoom);
+          broadcastTabletop(previousBinding.code);
         }
       }
 
       if (result.ok) {
         void socket.join(result.room.code);
         io.to(result.room.code).emit('room:state', result.room);
+        emitTabletopToSocket(socket.id);
       }
       ack?.(result);
     });
@@ -168,6 +198,9 @@ export async function createZarkApp(config: ServerConfig): Promise<ZarkApp> {
       const result = roomManager.removePlayer(socket.id, payload.playerId);
       if (result.ok) {
         io.to(result.room.code).emit('room:state', result.room);
+        if (result.tabletopChanged) {
+          broadcastTabletop(result.room.code);
+        }
       }
       ack?.(result);
     });
@@ -176,6 +209,7 @@ export async function createZarkApp(config: ServerConfig): Promise<ZarkApp> {
       const result = roomManager.setPhase(socket.id, payload.phase);
       if (result.ok) {
         io.to(result.room.code).emit('room:state', result.room);
+        broadcastTabletop(result.room.code);
       }
       ack?.(result);
     });
@@ -185,14 +219,133 @@ export async function createZarkApp(config: ServerConfig): Promise<ZarkApp> {
       if (left) {
         void socket.leave(left.code);
         io.to(left.code).emit('room:state', left.room);
+        if (left.tabletopChanged) {
+          broadcastTabletop(left.code);
+        }
       }
       ack?.({ ok: true });
+    });
+
+    // --- Milestone 2 Tabletop Socket.IO Events ---
+
+    socket.on('tabletop:spawn_deck', (payload, ack) => {
+      const { code, result } = roomManager.spawnDeck(socket.id, payload.preset, payload.backStyle);
+      if (result.ok && code) {
+        broadcastTabletop(code);
+      }
+      ack?.(result);
+    });
+
+    socket.on('tabletop:deal', (payload, ack) => {
+      const { code, result } = roomManager.dealCards(socket.id, payload.countPerPlayer);
+      if (result.ok && code) {
+        broadcastTabletop(code);
+      }
+      ack?.(result);
+    });
+
+    socket.on('tabletop:shuffle', (ack) => {
+      const { code, result } = roomManager.shuffleDeck(socket.id);
+      if (result.ok && code) {
+        broadcastTabletop(code);
+      }
+      ack?.(result);
+    });
+
+    socket.on('tabletop:recall_all', (ack) => {
+      const { code, result } = roomManager.recallAllCards(socket.id);
+      if (result.ok && code) {
+        broadcastTabletop(code);
+      }
+      ack?.(result);
+    });
+
+    socket.on('tabletop:drag_start', (payload, ack) => {
+      const { code, event, result } = roomManager.startCardDrag(socket.id, payload.cardId);
+      if (result.ok && code && event) {
+        socket.to(code).emit('tabletop:card_moved', event);
+      }
+      ack?.(result);
+    });
+
+    socket.on('tabletop:drag_move', (payload) => {
+      const moved = roomManager.moveCardDrag(socket.id, payload.cardId, payload.x, payload.y);
+      if (moved) {
+        socket.to(moved.code).volatile.emit('tabletop:card_moved', moved.event);
+      }
+    });
+
+    socket.on('tabletop:drag_end', (payload, ack) => {
+      const { code, result } = roomManager.endCardDrag(
+        socket.id,
+        payload.cardId,
+        payload.x,
+        payload.y,
+        payload.rotation,
+      );
+      if (result.ok && code) {
+        broadcastTabletop(code);
+      }
+      ack?.(result);
+    });
+
+    socket.on('tabletop:flip_card', (payload, ack) => {
+      const { code, result } = roomManager.flipCard(socket.id, payload.cardId);
+      if (result.ok && code) {
+        broadcastTabletop(code);
+      }
+      ack?.(result);
+    });
+
+    socket.on('tabletop:send_to_community', (payload, ack) => {
+      const { code, result } = roomManager.sendToCommunity(
+        socket.id,
+        payload.cardIds,
+        payload.xHint,
+        payload.yHint,
+        payload.rotateToSeat,
+      );
+      if (result.ok && code) {
+        broadcastTabletop(code);
+      }
+      ack?.(result);
+    });
+
+    socket.on('tabletop:pull_to_hand', (payload, ack) => {
+      const { code, result } = roomManager.pullToHand(
+        socket.id,
+        payload.cardId,
+        payload.targetPlayerId,
+      );
+      if (result.ok && code) {
+        broadcastTabletop(code);
+      }
+      ack?.(result);
+    });
+
+    socket.on('tabletop:reorder_hand', (payload, ack) => {
+      const { result } = roomManager.reorderHand(socket.id, payload.orderedCardIds);
+      if (result.ok) {
+        emitTabletopToSocket(socket.id);
+      }
+      ack?.(result);
+    });
+
+    socket.on('tabletop:sort_hand', (ack) => {
+      const { result } = roomManager.sortHand(socket.id);
+      if (result.ok) {
+        emitTabletopToSocket(socket.id);
+      }
+      ack?.(result);
     });
 
     socket.on('disconnect', () => {
       const detached = roomManager.detachSocket(socket.id);
       if (detached) {
         io.to(detached.code).emit('room:state', detached.room);
+        if (detached.tabletopChanged) {
+          broadcastTabletop(detached.code);
+        }
       }
       broadcastCount();
     });
@@ -232,7 +385,6 @@ export async function createZarkApp(config: ServerConfig): Promise<ZarkApp> {
     },
   );
 
-  // Serve built PWA frontend when present (single-origin production deployment)
   const indexHtmlPath = path.join(config.staticDir, 'index.html');
   if (fs.existsSync(indexHtmlPath)) {
     await fastify.register(fastifyStatic, {

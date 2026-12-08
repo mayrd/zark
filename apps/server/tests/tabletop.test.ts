@@ -1,0 +1,321 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { io as createClient, type Socket } from 'socket.io-client';
+import type {
+  ClientToServerEvents,
+  RoomSessionResponse,
+  ServerToClientEvents,
+  TabletopActionResponse,
+  TabletopClientState,
+} from '@zark/shared';
+import { createZarkApp, type ZarkApp } from '../src/app.js';
+import { initDatabase } from '../src/db.js';
+import { RoomManager } from '../src/roomManager.js';
+
+type TestSocket = Socket<ServerToClientEvents, ClientToServerEvents>;
+
+function connectSocket(baseUrl: string): Promise<TestSocket> {
+  const client: TestSocket = createClient(baseUrl, {
+    transports: ['websocket'],
+    forceNew: true,
+  });
+  return new Promise((resolve, reject) => {
+    client.once('connect', () => resolve(client));
+    client.once('connect_error', reject);
+  });
+}
+
+function emitWithAck<T>(fn: (cb: (res: T) => void) => void): Promise<T> {
+  return new Promise((resolve) => fn(resolve));
+}
+
+function nextTabletopState(socket: TestSocket): Promise<TabletopClientState> {
+  return new Promise((resolve) => {
+    socket.once('tabletop:state', resolve);
+  });
+}
+
+function waitForTabletopState(
+  socket: TestSocket,
+  predicate: (state: TabletopClientState) => boolean,
+  timeoutMs: number = 3000,
+): Promise<TabletopClientState> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      socket.off('tabletop:state', onState);
+      reject(new Error('Timed out waiting for matching tabletop:state'));
+    }, timeoutMs);
+
+    const onState = (state: TabletopClientState) => {
+      if (predicate(state)) {
+        clearTimeout(timer);
+        socket.off('tabletop:state', onState);
+        resolve(state);
+      }
+    };
+
+    socket.on('tabletop:state', onState);
+  });
+}
+
+describe('Zark Milestone 2 — Tabletop Engine, Zero-Trust Projection & Gestures', () => {
+  let app: ZarkApp;
+  let baseUrl: string;
+
+  beforeAll(async () => {
+    app = await createZarkApp({
+      port: 0,
+      host: '127.0.0.1',
+      publicUrl: 'https://zark.example.com',
+      trustProxy: true,
+      dataDir: ':memory:',
+      staticDir: '/nonexistent-static-dir',
+      roomTtlMinutes: 480,
+      nodeEnv: 'test',
+    });
+    baseUrl = await app.start();
+  });
+
+  afterAll(async () => {
+    await app.stop();
+  });
+
+  it('enforces zero-trust visibility on deal, supports swipe-up (normal & face-down), double-tap flip, and swipe-down pull', async () => {
+    const tableSocket = await connectSocket(baseUrl);
+    const p1Socket = await connectSocket(baseUrl);
+    const p2Socket = await connectSocket(baseUrl);
+
+    try {
+      const created = await emitWithAck<RoomSessionResponse>((cb) =>
+        tableSocket.emit('room:create', { role: 'table' }, cb),
+      );
+      if (!created.ok) throw new Error('create failed');
+      const code = created.room.code;
+
+      const p1Joined = await emitWithAck<RoomSessionResponse>((cb) =>
+        p1Socket.emit('room:join', { code, role: 'player', playerName: 'Alice' }, cb),
+      );
+      const p2Joined = await emitWithAck<RoomSessionResponse>((cb) =>
+        p2Socket.emit('room:join', { code, role: 'player', playerName: 'Bob' }, cb),
+      );
+      if (!p1Joined.ok || !p2Joined.ok || !p1Joined.playerId || !p2Joined.playerId) {
+        throw new Error('join failed');
+      }
+
+      // Launch tabletop -> auto-spawns 52 face-down cards and broadcasts to all 3 sockets
+      const tableAfterLaunchP = nextTabletopState(tableSocket);
+      const p1AfterLaunchP = nextTabletopState(p1Socket);
+      const p2AfterLaunchP = nextTabletopState(p2Socket);
+      await emitWithAck((cb) => tableSocket.emit('room:set_phase', { phase: 'tabletop' }, cb));
+      const [tableAfterLaunch, p1AfterLaunch, p2AfterLaunch] = await Promise.all([
+        tableAfterLaunchP,
+        p1AfterLaunchP,
+        p2AfterLaunchP,
+      ]);
+
+      expect(tableAfterLaunch.communityCards).toHaveLength(52);
+      expect(tableAfterLaunch.drawPileCount).toBe(52);
+      expect(p1AfterLaunch.myHand).toHaveLength(0);
+      expect(p2AfterLaunch.myHand).toHaveLength(0);
+      // Zero-trust: NO face data leaked for face-down cards
+      expect(tableAfterLaunch.communityCards.every((c) => c.face === undefined)).toBe(true);
+
+      // Deal 5 cards to each seated player
+      const tDealP = nextTabletopState(tableSocket);
+      const p1DealP = nextTabletopState(p1Socket);
+      const p2DealP = nextTabletopState(p2Socket);
+
+      const dealRes = await emitWithAck<TabletopActionResponse>((cb) =>
+        tableSocket.emit('tabletop:deal', { countPerPlayer: 5 }, cb),
+      );
+      expect(dealRes.ok).toBe(true);
+
+      const [tDeal, p1Deal, p2Deal] = await Promise.all([tDealP, p1DealP, p2DealP]);
+      expect(tDeal.communityCards).toHaveLength(42);
+      expect(tDeal.myHand).toHaveLength(0);
+      expect(tDeal.handCounts[p1Joined.playerId]).toBe(5);
+      expect(tDeal.handCounts[p2Joined.playerId]).toBe(5);
+
+      expect(p1Deal.myHand).toHaveLength(5);
+      expect(p2Deal.myHand).toHaveLength(5);
+
+      // Zero-trust: Player 1 and Player 2 hold completely disjoint cards
+      const p1Ids = new Set(p1Deal.myHand.map((c) => c.id));
+      const p2Ids = new Set(p2Deal.myHand.map((c) => c.id));
+      for (const id of p1Ids) {
+        expect(p2Ids.has(id)).toBe(false);
+      }
+
+      // Ownership check: Player 2 cannot swipe up Player 1's card
+      const p1FirstCard = p1Deal.myHand[0]!;
+      const cheatRes = await emitWithAck<TabletopActionResponse>((cb) =>
+        p2Socket.emit('tabletop:send_to_community', { cardIds: [p1FirstCard.id] }, cb),
+      );
+      expect(cheatRes.ok).toBe(false);
+      if (!cheatRes.ok) expect(cheatRes.error).toBe('NOT_CARD_OWNER');
+
+      // Player 1 swipes up their first card face-up -> Table sees its exact suit & rank!
+      const tableAfterPlayP = waitForTabletopState(tableSocket, (s) =>
+        s.communityCards.some((c) => c.id === p1FirstCard.id),
+      );
+      const playRes = await emitWithAck<TabletopActionResponse>((cb) =>
+        p1Socket.emit('tabletop:send_to_community', { cardIds: [p1FirstCard.id], xHint: 0.2 }, cb),
+      );
+      expect(playRes.ok).toBe(true);
+
+      const tableAfterPlay = await tableAfterPlayP;
+      const playedCardOnTable = tableAfterPlay.communityCards.find((c) => c.id === p1FirstCard.id);
+      expect(playedCardOnTable).toBeDefined();
+      expect(playedCardOnTable!.faceUp).toBe(true);
+      expect(playedCardOnTable!.face).toEqual(p1FirstCard.face);
+
+      // Double-tap flip on Community Table hides the card face again!
+      const tableAfterFlipP = waitForTabletopState(tableSocket, (s) => {
+        const c = s.communityCards.find((card) => card.id === p1FirstCard.id);
+        return Boolean(c && !c.faceUp);
+      });
+      const flipRes = await emitWithAck<TabletopActionResponse>((cb) =>
+        tableSocket.emit('tabletop:flip_card', { cardId: p1FirstCard.id }, cb),
+      );
+      expect(flipRes.ok).toBe(true);
+      const tableAfterFlip = await tableAfterFlipP;
+      const flippedCard = tableAfterFlip.communityCards.find((c) => c.id === p1FirstCard.id);
+      expect(flippedCard!.faceUp).toBe(false);
+      expect(flippedCard!.face).toBeUndefined();
+
+      // Player 2 double-taps a hand card to mark it face-down, then swipes it up -> lands face-down on table!
+      const p2SecretCard = p2Deal.myHand[0]!;
+      await emitWithAck((cb) => p2Socket.emit('tabletop:flip_card', { cardId: p2SecretCard.id }, cb));
+      const tableAfterHiddenPlayP = waitForTabletopState(tableSocket, (s) =>
+        s.communityCards.some((c) => c.id === p2SecretCard.id),
+      );
+      await emitWithAck((cb) =>
+        p2Socket.emit('tabletop:send_to_community', { cardIds: [p2SecretCard.id] }, cb),
+      );
+      const tableAfterHiddenPlay = await tableAfterHiddenPlayP;
+      const hiddenOnTable = tableAfterHiddenPlay.communityCards.find(
+        (c) => c.id === p2SecretCard.id,
+      );
+      expect(hiddenOnTable!.faceUp).toBe(false);
+      expect(hiddenOnTable!.face).toBeUndefined();
+
+      // Swipe Down (Draw from top of draw pile with omitted cardId) -> lands face-up in Player 1's hand
+      const p1AfterDrawP = waitForTabletopState(p1Socket, (s) => s.myHand.length === 5);
+      const drawRes = await emitWithAck<TabletopActionResponse>((cb) =>
+        p1Socket.emit('tabletop:pull_to_hand', {}, cb),
+      );
+      expect(drawRes.ok).toBe(true);
+      const p1AfterDraw = await p1AfterDrawP;
+      expect(p1AfterDraw.myHand).toHaveLength(5); // 5 - 1 played + 1 drawn
+
+      // Targeted Swipe Down from Center Table onto Player 2's dock -> transfers specific community card
+      const p2AfterPullP = waitForTabletopState(p2Socket, (s) =>
+        s.myHand.some((c) => c.id === p1FirstCard.id),
+      );
+      const pullSpecificRes = await emitWithAck<TabletopActionResponse>((cb) =>
+        tableSocket.emit(
+          'tabletop:pull_to_hand',
+          { cardId: p1FirstCard.id, targetPlayerId: p2Joined.playerId },
+          cb,
+        ),
+      );
+      expect(pullSpecificRes.ok).toBe(true);
+      const p2AfterPull = await p2AfterPullP;
+      expect(p2AfterPull.myHand.some((c) => c.id === p1FirstCard.id)).toBe(true);
+    } finally {
+      tableSocket.disconnect();
+      p1Socket.disconnect();
+      p2Socket.disconnect();
+    }
+  });
+
+  it('supports concurrent multi-pointer locks, rejects conflicting locks, and releases on disconnect', async () => {
+    const s1 = await connectSocket(baseUrl);
+    const s2 = await connectSocket(baseUrl);
+
+    try {
+      const created = await emitWithAck<RoomSessionResponse>((cb) =>
+        s1.emit('room:create', { role: 'table' }, cb),
+      );
+      if (!created.ok) throw new Error('create failed');
+      const code = created.room.code;
+
+      await emitWithAck((cb) => s2.emit('room:join', { code, role: 'table' }, cb));
+
+      const stateP = nextTabletopState(s1);
+      await emitWithAck((cb) => s1.emit('room:set_phase', { phase: 'tabletop' }, cb));
+      const state = await stateP;
+
+      const cardA = state.communityCards[0]!.id;
+      const cardB = state.communityCards[1]!.id;
+
+      // Both sockets lock two DIFFERENT cards simultaneously -> both succeed
+      const lockA = await emitWithAck<TabletopActionResponse>((cb) =>
+        s1.emit('tabletop:drag_start', { cardId: cardA }, cb),
+      );
+      const lockB = await emitWithAck<TabletopActionResponse>((cb) =>
+        s2.emit('tabletop:drag_start', { cardId: cardB }, cb),
+      );
+      expect(lockA.ok).toBe(true);
+      expect(lockB.ok).toBe(true);
+
+      // s2 tries to lock cardA while s1 holds it -> CARD_LOCKED
+      const conflict = await emitWithAck<TabletopActionResponse>((cb) =>
+        s2.emit('tabletop:drag_start', { cardId: cardA }, cb),
+      );
+      expect(conflict.ok).toBe(false);
+      if (!conflict.ok) expect(conflict.error).toBe('CARD_LOCKED');
+
+      // s1 disconnects -> lock on cardA is released automatically so s2 can grab it!
+      const disconnectNoticeP = nextTabletopState(s2);
+      s1.disconnect();
+      await disconnectNoticeP;
+
+      const lockAfterDisconnect = await emitWithAck<TabletopActionResponse>((cb) =>
+        s2.emit('tabletop:drag_start', { cardId: cardA }, cb),
+      );
+      expect(lockAfterDisconnect.ok).toBe(true);
+    } finally {
+      s1.disconnect();
+      s2.disconnect();
+    }
+  });
+
+  it('spawns skat-32 deck, sorts hand, and persists full tabletop state across SQLite restarts', () => {
+    const db = initDatabase(':memory:');
+    try {
+      const manager = new RoomManager(db);
+      const created = manager.createRoom('sock-t', { role: 'table' });
+      if (!created.ok) throw new Error('create failed');
+      const code = created.room.code;
+
+      const joined = manager.joinRoom('sock-p1', {
+        code,
+        role: 'player',
+        playerName: 'Oma',
+      });
+      if (!joined.ok || !joined.playerId) throw new Error('join failed');
+
+      manager.spawnDeck('sock-t', 'skat-32');
+      const afterSpawn = manager.getTabletopStateForClient(code, 'table')!;
+      expect(afterSpawn.deckPreset).toBe('skat-32');
+      expect(afterSpawn.communityCards).toHaveLength(32);
+
+      manager.dealCards('sock-t', 10);
+      manager.sortHand('sock-p1');
+
+      const handBefore = manager.getTabletopStateForClient(code, 'player', joined.playerId)!;
+      expect(handBefore.myHand).toHaveLength(10);
+      expect(handBefore.communityCards).toHaveLength(22);
+
+      // Simulate container restart with a fresh RoomManager reading SQLite
+      const restarted = new RoomManager(db);
+      const handAfter = restarted.getTabletopStateForClient(code, 'player', joined.playerId)!;
+      expect(handAfter.deckPreset).toBe('skat-32');
+      expect(handAfter.myHand).toHaveLength(10);
+      expect(handAfter.communityCards).toHaveLength(22);
+      expect(handAfter.myHand.map((c) => c.id)).toEqual(handBefore.myHand.map((c) => c.id));
+    } finally {
+      db.close();
+    }
+  });
+});

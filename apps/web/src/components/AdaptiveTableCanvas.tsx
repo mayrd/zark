@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Eye, Plus, UserX } from 'lucide-react';
+import { Eye, Layers, Plus, UserX } from 'lucide-react';
 import {
   EDGE_CAPACITY,
   MAX_SEATED_PLAYERS,
@@ -15,6 +15,10 @@ interface AdaptiveTableCanvasProps {
   currentPlayerId: string | null;
   canSelfSeat: boolean;
   compact?: boolean;
+  /** Optional card count per playerId to display live hand badges on seat docks */
+  handCounts?: Record<string, number>;
+  /** Highlight a player's seat dock as an active drag-and-drop card target */
+  highlightedPlayerId?: string | null;
   onClaimSeat: (edge: TableEdge) => void;
   onRemovePlayer: (playerId: string) => void;
   children?: ReactNode;
@@ -25,6 +29,8 @@ export function AdaptiveTableCanvas({
   currentPlayerId,
   canSelfSeat,
   compact = false,
+  handCounts,
+  highlightedPlayerId = null,
   onClaimSeat,
   onRemovePlayer,
   children,
@@ -51,18 +57,27 @@ export function AdaptiveTableCanvas({
     const accent = getSeatAccent(player.accentId);
     const isMe = player.id === currentPlayerId;
     const isAway = player.presence === 'away';
+    const isDropTarget = highlightedPlayerId === player.id;
+    const cardCount = handCounts?.[player.id] ?? 0;
 
     return (
       <div
         key={player.id}
-        className={`group relative flex items-center gap-2 rounded-xl border px-2.5 py-1.5 transition ${
-          isAway
-            ? 'border-slate-700/80 bg-slate-900/50 opacity-65'
-            : 'border-slate-700/90 bg-slate-900/95'
+        data-seat-player-id={player.id}
+        className={`group relative flex items-center gap-2 rounded-xl border px-2.5 py-1.5 transition-all ${
+          isDropTarget
+            ? 'scale-105 bg-slate-900 ring-2'
+            : isAway
+              ? 'border-slate-700/80 bg-slate-900/50 opacity-65'
+              : 'border-slate-700/90 bg-slate-900/95'
         } ${orientation === 'vertical' ? 'w-full justify-between' : ''}`}
         style={{
-          borderColor: isAway ? undefined : `${accent.hex}66`,
-          boxShadow: isAway ? undefined : `0 0 18px ${accent.glow}`,
+          borderColor: isDropTarget ? accent.hex : isAway ? undefined : `${accent.hex}66`,
+          boxShadow: isDropTarget
+            ? `0 0 28px ${accent.hex}, inset 0 0 16px ${accent.glow}`
+            : isAway
+              ? undefined
+              : `0 0 18px ${accent.glow}`,
         }}
       >
         <div className="flex min-w-0 items-center gap-2">
@@ -79,7 +94,7 @@ export function AdaptiveTableCanvas({
           </div>
           <div className="min-w-0 text-left">
             <div className="flex items-center gap-1.5">
-              <span className="max-w-[92px] truncate text-xs font-semibold text-white">
+              <span className="max-w-[82px] truncate text-xs font-semibold text-white">
                 {player.name}
               </span>
               {isMe && (
@@ -88,9 +103,17 @@ export function AdaptiveTableCanvas({
                 </span>
               )}
             </div>
-            {isAway && (
-              <span className="block text-[10px] text-amber-300">{t.lobby.awayBadge}</span>
-            )}
+            <div className="flex items-center gap-1.5">
+              {isAway && (
+                <span className="text-[10px] text-amber-300">{t.lobby.awayBadge}</span>
+              )}
+              {handCounts !== undefined && (
+                <span className="inline-flex items-center gap-0.5 font-mono text-[10px] text-slate-400">
+                  <Layers className="h-2.5 w-2.5" style={{ color: accent.hex }} />
+                  {cardCount}
+                </span>
+              )}
+            </div>
           </div>
         </div>
 
@@ -147,8 +170,8 @@ export function AdaptiveTableCanvas({
     <div className="flex flex-col gap-3">
       {/* Rectangular 4-Edge Tabletop */}
       <div
-        className={`relative grid grid-cols-[minmax(84px,124px)_1fr_minmax(84px,124px)] grid-rows-[auto_1fr_auto] gap-2 rounded-3xl border border-slate-800/90 bg-[#0b0f19] p-3 shadow-[inset_0_0_60px_rgba(0,0,0,0.65)] ${
-          compact ? 'min-h-[250px]' : 'min-h-[360px] sm:min-h-[430px]'
+        className={`relative grid grid-cols-[minmax(84px,128px)_1fr_minmax(84px,128px)] grid-rows-[auto_1fr_auto] gap-2 rounded-3xl border border-slate-800/90 bg-[#0b0f19] p-2.5 shadow-[inset_0_0_60px_rgba(0,0,0,0.65)] sm:p-3 ${
+          compact ? 'min-h-[300px]' : 'min-h-[440px] sm:min-h-[540px]'
         }`}
       >
         {/* North Edge */}
@@ -157,18 +180,18 @@ export function AdaptiveTableCanvas({
         </div>
 
         {/* West Edge */}
-        <div className="flex min-h-[140px] flex-col items-center justify-center rounded-2xl border border-slate-800/60 bg-slate-950/60 px-1.5">
+        <div className="flex min-h-[160px] flex-col items-center justify-center rounded-2xl border border-slate-800/60 bg-slate-950/60 px-1.5">
           {renderEdgeDock('west', 'vertical')}
         </div>
 
         {/* Center Community Mat */}
-        <div className="relative flex flex-col items-center justify-center overflow-hidden rounded-2xl border border-slate-800/90 bg-gradient-to-b from-slate-900/75 to-slate-950/90 p-4 text-center shadow-[inset_0_0_40px_rgba(34,211,238,0.05)]">
-          <div className="pointer-events-none absolute inset-3 rounded-xl border border-dashed border-slate-800/80" />
-          <div className="relative z-10 w-full">{children}</div>
+        <div className="relative flex flex-col overflow-visible rounded-2xl border border-slate-800/90 bg-gradient-to-b from-slate-900/75 to-slate-950/90 shadow-[inset_0_0_40px_rgba(34,211,238,0.05)]">
+          <div className="pointer-events-none absolute inset-2.5 rounded-xl border border-dashed border-slate-800/70" />
+          <div className="relative z-10 flex h-full w-full flex-1 flex-col">{children}</div>
         </div>
 
         {/* East Edge */}
-        <div className="flex min-h-[140px] flex-col items-center justify-center rounded-2xl border border-slate-800/60 bg-slate-950/60 px-1.5">
+        <div className="flex min-h-[160px] flex-col items-center justify-center rounded-2xl border border-slate-800/60 bg-slate-950/60 px-1.5">
           {renderEdgeDock('east', 'vertical')}
         </div>
 
