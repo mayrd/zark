@@ -164,6 +164,7 @@ export const fr: TranslationDict = {
     subtitle: 'Choisissez un jeu — tout le monde reste connecté dans la salle.',
     filterAll: 'Tous les jeux',
     categories: {
+      board: 'Jeux de plateau',
       action: 'Action',
       casino: 'Casino',
       classic: 'Classiques',
@@ -177,6 +178,11 @@ export const fr: TranslationDict = {
     seatingToggleHide: 'Voir les jeux',
   },
   games: {
+    ludo: {
+      title: 'Petits Chevaux / Ludo',
+      description:
+        'Plateau classique à 4 joueurs avec dé synchronisé, cases guidées, captures & glisser libre.',
+    },
     'color-match': {
       title: 'Color Match (style UNO)',
       description: 'Jeu de 108 cartes avec Passer, Inversion, +2, Joker et +4.',
@@ -263,6 +269,30 @@ export const fr: TranslationDict = {
     presetDefault: 'Normal',
     presetLarge: 'Grand',
     presetTv: 'TV / Très grand',
+  },
+  board: {
+    rollDie: 'Lancer le dé',
+    swipeUpToRoll: 'Touchez ou glissez vers le haut',
+    bonusRoll: '6 obtenu — Rejouez !',
+    noValidMoves: 'Aucun coup possible avec ce dé',
+    pawnLabel: 'Pion',
+    statusHome: 'Écurie',
+    statusTrack: 'Case',
+    statusFinish: 'Arrivée',
+    actionExitHome: 'Sortir',
+    actionCapture: 'Capturer !',
+    actionFinish: 'Arrivée !',
+    actionMove: 'Avancer',
+    dragHint: 'Touchez un pion lumineux pour avancer ou glissez-le librement.',
+    winnerBanner: 'Victoire !',
+    spectatingBoard: 'Vous observez ce plateau à 4 joueurs.',
+    diceTray: 'Dés',
+    rollAll: 'Lancer',
+    total: 'Total',
+    tapToHold: 'Touchez un dé pour le bloquer',
+    locked: 'Gardé',
+    showBoard: 'Voir le plateau',
+    hideBoard: 'Masquer le plateau',
   },
   errors: {
     ROOM_NOT_FOUND: 'Aucune salle trouvée avec ce code. Vérifiez l’orthographe et réessayez.',

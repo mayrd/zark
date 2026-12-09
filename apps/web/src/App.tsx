@@ -148,6 +148,11 @@ export function App() {
               onSetBid={zark.setBid}
               onAdjustScore={zark.adjustScore}
               onCommitWizardRound={zark.commitWizardRound}
+              onRollDice={zark.rollDice}
+              onToggleDieLock={zark.toggleDieLock}
+              onSetDiceCount={zark.setDiceCount}
+              onMoveLudoPawn={zark.moveLudoPawn}
+              onDragLudoPawn={zark.dragLudoPawn}
             />
           )}
         </main>

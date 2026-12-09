@@ -9,6 +9,7 @@ import {
   type DeviceRole,
   type GamePackId,
   type HealthResponse,
+  type LudoPosition,
   type RoomErrorCode,
   type RoomPhase,
   type RoomState,
@@ -646,6 +647,28 @@ export function useZarkRoom() {
     socketRef.current?.emit('tabletop:commit_wizard_round');
   }, []);
 
+  // --- Milestone 4 Dice & Ludo Board Actions ---
+
+  const rollDice = useCallback(() => {
+    socketRef.current?.emit('tabletop:roll_dice');
+  }, []);
+
+  const toggleDieLock = useCallback((dieId: string) => {
+    socketRef.current?.emit('tabletop:toggle_die_lock', { dieId });
+  }, []);
+
+  const setDiceCount = useCallback((count: number) => {
+    socketRef.current?.emit('tabletop:set_dice_count', { count });
+  }, []);
+
+  const moveLudoPawn = useCallback((pawnId: string) => {
+    socketRef.current?.emit('board:move_pawn', { pawnId });
+  }, []);
+
+  const dragLudoPawn = useCallback((pawnId: string, target: LudoPosition) => {
+    socketRef.current?.emit('board:drag_pawn', { pawnId, target });
+  }, []);
+
   const getJoinUrl = useCallback(
     (code: string): string => {
       const origin = window.location.origin;
@@ -713,6 +736,11 @@ export function useZarkRoom() {
     setBid,
     adjustScore,
     commitWizardRound,
+    rollDice,
+    toggleDieLock,
+    setDiceCount,
+    moveLudoPawn,
+    dragLudoPawn,
     getJoinUrl,
   };
 }

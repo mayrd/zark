@@ -13,8 +13,11 @@ import {
   type ColorCardValue,
   type DeckPreset,
   type DeviceRole,
+  type DiceState,
   type GamePackId,
   type HoldemStage,
+  type LudoBoardState,
+  type LudoPosition,
   type PrivateHandCard,
   type PublicCommunityCard,
   type ScoreRoundEntry,
@@ -22,6 +25,7 @@ import {
   type TabletopActionResponse,
   type TabletopClientState,
 } from '@zark/shared';
+import { DiceEngine, LudoEngine } from './boardEngine.js';
 
 export interface InternalCard {
   id: string;
@@ -56,6 +60,8 @@ export interface PersistedTabletopState {
   bids?: Record<string, number | null>;
   scores?: Record<string, number>;
   scoreHistory?: ScoreRoundEntry[];
+  dice?: DiceState;
+  ludo?: LudoBoardState | null;
   nextZIndex: number;
   updatedAt: number;
   cards: Array<Omit<InternalCard, 'lockedBySocketId' | 'lockedByPlayerId' | 'lockedByAccentId'>>;
@@ -192,6 +198,8 @@ export class TabletopEngine {
   private bids: Record<string, number | null> = {};
   private scores: Record<string, number> = {};
   private scoreHistory: ScoreRoundEntry[] = [];
+  private diceEngine = new DiceEngine();
+  private ludoEngine: LudoEngine | null = null;
   private nextZIndex = 1;
   private updatedAt = Date.now();
   private cards = new Map<string, InternalCard>();
@@ -217,6 +225,8 @@ export class TabletopEngine {
         bids: entry.bids ? { ...entry.bids } : undefined,
         tricks: entry.tricks ? { ...entry.tricks } : undefined,
       }));
+      this.diceEngine = new DiceEngine(persisted.dice);
+      this.ludoEngine = persisted.ludo ? new LudoEngine(persisted.ludo) : null;
       this.nextZIndex = persisted.nextZIndex;
       this.updatedAt = persisted.updatedAt;
       for (const card of persisted.cards) {
@@ -288,6 +298,23 @@ export class TabletopEngine {
       this.bids[pid] = null;
       this.playerBets[pid] = 0;
     }
+
+    // Ludo / Mensch ärgere dich nicht board setup
+    if (pack.modules.mode === 'ludo') {
+      this.cards.clear();
+      this.ludoEngine = new LudoEngine();
+      this.ludoEngine.setup(seatedPlayerIds);
+      this.diceEngine.resetSingleDie();
+      const ludoPlayers = this.ludoEngine.getActivePlayerIds();
+      if (resetMatch || !this.turnPlayerId || !ludoPlayers.includes(this.turnPlayerId)) {
+        this.turnPlayerId = ludoPlayers[0] ?? null;
+      }
+      this.updatedAt = Date.now();
+      return;
+    }
+
+    this.ludoEngine = null;
+    this.diceEngine.clearActiveRoll();
 
     const backStyle: CardBackStyle =
       pack.id === 'color-match'
@@ -524,26 +551,33 @@ export class TabletopEngine {
   }
 
   advanceTurn(seatedPlayerIds: string[], explicitPlayerId?: string): TabletopActionResponse {
-    if (seatedPlayerIds.length === 0) {
+    const order =
+      this.ludoEngine && this.ludoEngine.getActivePlayerIds().length > 0
+        ? this.ludoEngine.getActivePlayerIds()
+        : seatedPlayerIds;
+
+    if (order.length === 0) {
       this.turnPlayerId = null;
       return { ok: false, error: 'NO_SEATED_PLAYERS' };
     }
 
-    if (explicitPlayerId && seatedPlayerIds.includes(explicitPlayerId)) {
+    if (explicitPlayerId && order.includes(explicitPlayerId)) {
       this.turnPlayerId = explicitPlayerId;
+      this.diceEngine.clearActiveRoll();
       this.updatedAt = Date.now();
       return { ok: true };
     }
 
-    const currentIdx = this.turnPlayerId ? seatedPlayerIds.indexOf(this.turnPlayerId) : -1;
+    const currentIdx = this.turnPlayerId ? order.indexOf(this.turnPlayerId) : -1;
     if (currentIdx === -1) {
-      this.turnPlayerId = seatedPlayerIds[0]!;
+      this.turnPlayerId = order[0]!;
     } else {
-      const len = seatedPlayerIds.length;
+      const len = order.length;
       const nextIdx = (currentIdx + this.turnDirection + len) % len;
-      this.turnPlayerId = seatedPlayerIds[nextIdx]!;
+      this.turnPlayerId = order[nextIdx]!;
     }
 
+    this.diceEngine.clearActiveRoll();
     this.updatedAt = Date.now();
     return { ok: true };
   }
@@ -1018,6 +1052,60 @@ export class TabletopEngine {
     return { ok: true };
   }
 
+  rollDice(rolledByPlayerId: string | null): TabletopActionResponse {
+    this.diceEngine.roll(rolledByPlayerId);
+    this.updatedAt = Date.now();
+    return { ok: true };
+  }
+
+  toggleDieLock(dieId: string): TabletopActionResponse {
+    if (!this.diceEngine.toggleLock(dieId)) {
+      return { ok: false, error: 'INVALID_MOVE' };
+    }
+    this.updatedAt = Date.now();
+    return { ok: true };
+  }
+
+  setDiceCount(count: number): TabletopActionResponse {
+    this.diceEngine.setCount(count);
+    this.updatedAt = Date.now();
+    return { ok: true };
+  }
+
+  moveLudoPawn(pawnId: string, seatedPlayerIds: string[]): TabletopActionResponse {
+    if (!this.ludoEngine) return { ok: false, error: 'INVALID_MOVE' };
+    const activeRoll = this.diceEngine.getActiveRollValue();
+    const res = this.ludoEngine.movePawnAssisted(pawnId, this.turnPlayerId, activeRoll);
+    if (!res.ok) return { ok: false, error: 'INVALID_MOVE' };
+
+    this.diceEngine.markRollUsed();
+
+    if (!res.bonusRoll && !res.won) {
+      const ludoPlayers = this.ludoEngine.getActivePlayerIds();
+      const order = ludoPlayers.length > 0 ? ludoPlayers : seatedPlayerIds;
+      if (order.length > 0) {
+        this.advanceTurn(order);
+      }
+      this.diceEngine.clearActiveRoll();
+    }
+
+    this.updatedAt = Date.now();
+    return { ok: true };
+  }
+
+  dragLudoPawn(
+    pawnId: string,
+    target: LudoPosition,
+    actorPlayerId: string | null,
+  ): TabletopActionResponse {
+    if (!this.ludoEngine) return { ok: false, error: 'INVALID_MOVE' };
+    if (!this.ludoEngine.dragPawnToSlot(pawnId, target, actorPlayerId)) {
+      return { ok: false, error: 'INVALID_MOVE' };
+    }
+    this.updatedAt = Date.now();
+    return { ok: true };
+  }
+
   projectForClient(role: DeviceRole, viewerPlayerId?: string): TabletopClientState {
     const communityCards: PublicCommunityCard[] = [];
     const myHand: PrivateHandCard[] = [];
@@ -1066,6 +1154,11 @@ export class TabletopEngine {
     communityCards.sort((a, b) => a.zIndex - b.zIndex);
     myHand.sort((a, b) => a.handOrder - b.handOrder);
 
+    const diceState = this.diceEngine.serialize();
+    const ludoState = this.ludoEngine
+      ? this.ludoEngine.project(this.turnPlayerId, this.diceEngine.getActiveRollValue())
+      : null;
+
     return {
       activeGameId: this.activeGameId,
       deckPreset: this.deckPreset,
@@ -1089,6 +1182,8 @@ export class TabletopEngine {
         bids: entry.bids ? { ...entry.bids } : undefined,
         tricks: entry.tricks ? { ...entry.tricks } : undefined,
       })),
+      dice: diceState,
+      ludo: ludoState,
       updatedAt: this.updatedAt,
     };
   }
@@ -1109,6 +1204,8 @@ export class TabletopEngine {
       bids: { ...this.bids },
       scores: { ...this.scores },
       scoreHistory: this.scoreHistory,
+      dice: this.diceEngine.serialize(),
+      ludo: this.ludoEngine ? this.ludoEngine.project(this.turnPlayerId, null) : null,
       nextZIndex: this.nextZIndex,
       updatedAt: this.updatedAt,
       cards: Array.from(this.cards.values()).map((c) => ({

@@ -42,6 +42,7 @@ interface LobbyViewProps {
 }
 
 const CATEGORIES: readonly GameCategory[] = [
+  'board',
   'action',
   'casino',
   'classic',

@@ -1,6 +1,7 @@
 import type { DeckPreset } from './tabletop.js';
 
 export type GamePackId =
+  | 'ludo'
   | 'color-match'
   | 'texas-holdem'
   | 'mau-mau'
@@ -10,7 +11,7 @@ export type GamePackId =
   | 'wizard'
   | 'sandbox';
 
-export type GameCategory = 'action' | 'casino' | 'classic' | 'trick-taking' | 'sandbox';
+export type GameCategory = 'board' | 'action' | 'casino' | 'classic' | 'trick-taking' | 'sandbox';
 
 export type TableZoneKind =
   | 'draw'
@@ -38,11 +39,13 @@ export interface TableZoneDef {
 }
 
 export interface GamePackModules {
+  mode?: 'cards' | 'ludo';
   turnTracker?: boolean;
   reverseDirection?: boolean;
   chipsPot?: boolean;
   holdemBoard?: boolean;
   trickSweeper?: boolean;
+  diceTray?: boolean;
   scoreSheet?: 'standard' | 'wizard-bids';
 }
 
@@ -66,6 +69,21 @@ export interface GamePackDef {
 
 export const GAME_PACKS: readonly GamePackDef[] = [
   {
+    id: 'ludo',
+    category: 'board',
+    accentId: 'rose',
+    minPlayers: 2,
+    maxPlayers: 4,
+    durationMinutes: '20–40',
+    deckPreset: 'standard-52',
+    initialDealCount: 0,
+    zones: [],
+    modules: {
+      mode: 'ludo',
+      turnTracker: true,
+    },
+  },
+  {
     id: 'color-match',
     category: 'action',
     accentId: 'rose',
@@ -80,6 +98,7 @@ export const GAME_PACKS: readonly GamePackDef[] = [
       { id: 'discard', kind: 'discard', x: 0.62, y: 0.5, w: 0.22, h: 0.42 },
     ],
     modules: {
+      mode: 'cards',
       turnTracker: true,
       reverseDirection: true,
       scoreSheet: 'standard',
@@ -103,6 +122,7 @@ export const GAME_PACKS: readonly GamePackDef[] = [
       { id: 'pot', kind: 'pot', x: 0.56, y: 0.8, w: 0.42, h: 0.18 },
     ],
     modules: {
+      mode: 'cards',
       turnTracker: true,
       chipsPot: true,
       holdemBoard: true,
@@ -123,6 +143,7 @@ export const GAME_PACKS: readonly GamePackDef[] = [
       { id: 'discard', kind: 'discard', x: 0.62, y: 0.5, w: 0.22, h: 0.42 },
     ],
     modules: {
+      mode: 'cards',
       turnTracker: true,
       reverseDirection: true,
       scoreSheet: 'standard',
@@ -144,6 +165,7 @@ export const GAME_PACKS: readonly GamePackDef[] = [
       { id: 'melds', kind: 'melds', x: 0.55, y: 0.68, w: 0.82, h: 0.42 },
     ],
     modules: {
+      mode: 'cards',
       turnTracker: true,
       scoreSheet: 'standard',
     },
@@ -163,6 +185,7 @@ export const GAME_PACKS: readonly GamePackDef[] = [
       { id: 'blind', kind: 'blind', x: 0.83, y: 0.28, w: 0.2, h: 0.34 },
     ],
     modules: {
+      mode: 'cards',
       turnTracker: true,
       trickSweeper: true,
       scoreSheet: 'standard',
@@ -179,6 +202,7 @@ export const GAME_PACKS: readonly GamePackDef[] = [
     initialDealCount: 10,
     zones: [{ id: 'trick', kind: 'trick', x: 0.5, y: 0.5, w: 0.56, h: 0.62 }],
     modules: {
+      mode: 'cards',
       turnTracker: true,
       trickSweeper: true,
       scoreSheet: 'standard',
@@ -200,6 +224,7 @@ export const GAME_PACKS: readonly GamePackDef[] = [
       { id: 'trump', kind: 'trump', x: 0.83, y: 0.32, w: 0.18, h: 0.36 },
     ],
     modules: {
+      mode: 'cards',
       turnTracker: true,
       trickSweeper: true,
       scoreSheet: 'wizard-bids',
@@ -216,7 +241,9 @@ export const GAME_PACKS: readonly GamePackDef[] = [
     initialDealCount: 0,
     zones: [{ id: 'draw', kind: 'draw', x: 0.24, y: 0.5, w: 0.16, h: 0.36 }],
     modules: {
+      mode: 'cards',
       turnTracker: true,
+      diceTray: true,
       scoreSheet: 'standard',
     },
   },

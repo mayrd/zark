@@ -163,6 +163,7 @@ export const en: TranslationDict = {
     subtitle: 'Pick a game — everyone stays connected in this room.',
     filterAll: 'All Games',
     categories: {
+      board: 'Board Games',
       action: 'Action',
       casino: 'Casino',
       classic: 'Classic',
@@ -176,6 +177,11 @@ export const en: TranslationDict = {
     seatingToggleHide: 'Show Game Library',
   },
   games: {
+    ludo: {
+      title: 'Ludo',
+      description:
+        'Classic 4-player cross board with synced die, smart hop highlights, auto-captures & freeform drag.',
+    },
     'color-match': {
       title: 'Color Match',
       description: '108-card UNO-style deck with Skip, Reverse, +2, Wild & +4 action cards.',
@@ -262,6 +268,30 @@ export const en: TranslationDict = {
     presetDefault: 'Default',
     presetLarge: 'Large',
     presetTv: 'TV / Big',
+  },
+  board: {
+    rollDie: 'Roll Die',
+    swipeUpToRoll: 'Tap or swipe up to roll',
+    bonusRoll: 'Rolled 6 — Bonus Roll!',
+    noValidMoves: 'No moves for this roll',
+    pawnLabel: 'Pawn',
+    statusHome: 'Home Base',
+    statusTrack: 'Track',
+    statusFinish: 'Finish',
+    actionExitHome: 'Exit Home',
+    actionCapture: 'Capture!',
+    actionFinish: 'Enter Finish!',
+    actionMove: 'Hop',
+    dragHint: 'Tap glowing pawns to hop, or drag any pawn freely for house rules.',
+    winnerBanner: 'Winner!',
+    spectatingBoard: 'You are watching this 4-player board.',
+    diceTray: 'Dice',
+    rollAll: 'Roll',
+    total: 'Total',
+    tapToHold: 'Tap any die to hold/lock',
+    locked: 'Held',
+    showBoard: 'Show Board',
+    hideBoard: 'Hide Board',
   },
   errors: {
     ROOM_NOT_FOUND: 'No room found with that code. Check the spelling and try again.',

@@ -394,6 +394,36 @@ export async function createZarkApp(config: ServerConfig): Promise<ZarkApp> {
       ack?.(result);
     });
 
+    socket.on('tabletop:roll_dice', (ack) => {
+      const { code, result } = roomManager.rollDice(socket.id);
+      if (result.ok && code) broadcastTabletop(code);
+      ack?.(result);
+    });
+
+    socket.on('tabletop:toggle_die_lock', (payload, ack) => {
+      const { code, result } = roomManager.toggleDieLock(socket.id, payload.dieId);
+      if (result.ok && code) broadcastTabletop(code);
+      ack?.(result);
+    });
+
+    socket.on('tabletop:set_dice_count', (payload, ack) => {
+      const { code, result } = roomManager.setDiceCount(socket.id, payload.count);
+      if (result.ok && code) broadcastTabletop(code);
+      ack?.(result);
+    });
+
+    socket.on('board:move_pawn', (payload, ack) => {
+      const { code, result } = roomManager.moveLudoPawn(socket.id, payload.pawnId);
+      if (result.ok && code) broadcastTabletop(code);
+      ack?.(result);
+    });
+
+    socket.on('board:drag_pawn', (payload, ack) => {
+      const { code, result } = roomManager.dragLudoPawn(socket.id, payload.pawnId, payload.target);
+      if (result.ok && code) broadcastTabletop(code);
+      ack?.(result);
+    });
+
     socket.on('disconnect', () => {
       const detached = roomManager.detachSocket(socket.id);
       if (detached) {

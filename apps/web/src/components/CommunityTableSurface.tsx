@@ -4,6 +4,7 @@ import {
   ArrowLeftRight,
   ChevronRight,
   Coins,
+  Dices,
   Layers,
   RefreshCw,
   RotateCcw,
@@ -22,6 +23,7 @@ import {
 } from '@zark/shared';
 import { QuickItemScaleButtons, useDisplayScale } from '../hooks/useDisplayScale';
 import { useI18n } from '../i18n';
+import { DiceTrayWidget } from './DiceTrayWidget';
 import { PlayingCard } from './PlayingCard';
 
 interface CommunityTableSurfaceProps {
@@ -49,6 +51,9 @@ interface CommunityTableSurfaceProps {
   onAwardPot: (winnerPlayerId: string) => void;
   onResetChips: () => void;
   onClaimTrick: (winnerPlayerId: string) => void;
+  onRollDice?: () => void;
+  onToggleDieLock?: (dieId: string) => void;
+  onSetDiceCount?: (count: number) => void;
 }
 
 interface ActivePointerDrag {
@@ -107,6 +112,9 @@ export function CommunityTableSurface({
   onAwardPot,
   onResetChips,
   onClaimTrick,
+  onRollDice,
+  onToggleDieLock,
+  onSetDiceCount,
 }: CommunityTableSurfaceProps) {
   const { t } = useI18n();
   const { itemScale } = useDisplayScale();
@@ -118,6 +126,7 @@ export function CommunityTableSurface({
     Record<string, { x: number; y: number; pullBelow: boolean }>
   >({});
   const [pickerMode, setPickerMode] = useState<'none' | 'award_pot' | 'claim_trick'>('none');
+  const [diceTrayOpen, setDiceTrayOpen] = useState(false);
 
   const activePack = getGamePack(tabletop?.activeGameId ?? 'sandbox');
   const communityCards = tabletop?.communityCards ?? [];
@@ -476,6 +485,21 @@ export function CommunityTableSurface({
             <RotateCcw className="h-3 w-3 text-amber-400" />
           </button>
 
+          {activePack.modules.diceTray && onRollDice && (
+            <button
+              type="button"
+              onClick={() => setDiceTrayOpen((v) => !v)}
+              className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-medium transition ${
+                diceTrayOpen
+                  ? 'border-cyan-400/50 bg-cyan-500/20 text-cyan-200'
+                  : 'border-slate-800 bg-slate-900/90 text-slate-200 hover:border-cyan-400/40'
+              }`}
+            >
+              <Dices className="h-3 w-3 text-cyan-400" />
+              {t.board.diceTray}
+            </button>
+          )}
+
           <QuickItemScaleButtons />
 
           {onToggleFlatTableRotate && (
@@ -535,6 +559,17 @@ export function CommunityTableSurface({
             )}
           </div>
         </div>
+      )}
+
+      {/* Reusable 1-6 Dice Tray Widget (Freeplay Sandbox) */}
+      {diceTrayOpen && activePack.modules.diceTray && tabletop && onRollDice && onToggleDieLock && onSetDiceCount && (
+        <DiceTrayWidget
+          diceState={tabletop.dice}
+          onRoll={onRollDice}
+          onToggleLock={onToggleDieLock}
+          onSetCount={onSetDiceCount}
+          onClose={() => setDiceTrayOpen(false)}
+        />
       )}
 
       {/* Interactive Multi-Touch Card Surface */}

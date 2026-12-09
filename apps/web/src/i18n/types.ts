@@ -153,6 +153,7 @@ export interface TranslationDict {
     subtitle: string;
     filterAll: string;
     categories: {
+      board: string;
       action: string;
       casino: string;
       classic: string;
@@ -166,7 +167,15 @@ export interface TranslationDict {
     seatingToggleHide: string;
   };
   games: Record<
-    'color-match' | 'texas-holdem' | 'mau-mau' | 'rummy' | 'skat' | 'doppelkopf' | 'wizard' | 'sandbox',
+    | 'ludo'
+    | 'color-match'
+    | 'texas-holdem'
+    | 'mau-mau'
+    | 'rummy'
+    | 'skat'
+    | 'doppelkopf'
+    | 'wizard'
+    | 'sandbox',
     { title: string; description: string }
   >;
   zones: Record<
@@ -214,6 +223,30 @@ export interface TranslationDict {
     presetDefault: string;
     presetLarge: string;
     presetTv: string;
+  };
+  board: {
+    rollDie: string;
+    swipeUpToRoll: string;
+    bonusRoll: string;
+    noValidMoves: string;
+    pawnLabel: string;
+    statusHome: string;
+    statusTrack: string;
+    statusFinish: string;
+    actionExitHome: string;
+    actionCapture: string;
+    actionFinish: string;
+    actionMove: string;
+    dragHint: string;
+    winnerBanner: string;
+    spectatingBoard: string;
+    diceTray: string;
+    rollAll: string;
+    total: string;
+    tapToHold: string;
+    locked: string;
+    showBoard: string;
+    hideBoard: string;
   };
   errors: Record<RoomErrorCode, string> & {
     CONNECTION_LOST: string;

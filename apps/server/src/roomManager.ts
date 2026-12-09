@@ -12,6 +12,7 @@ import {
   type DeckPreset,
   type DeviceRole,
   type GamePackId,
+  type LudoPosition,
   type RoomActionResponse,
   type RoomCreatePayload,
   type RoomJoinPayload,
@@ -620,6 +621,70 @@ export class RoomManager {
     if (!ctx) return { result: { ok: false, error: 'NOT_IN_ROOM' } };
 
     const result = ctx.room.tabletop.commitWizardRound(this.getSeatedPlayerIds(ctx.room));
+    if (result.ok) {
+      ctx.room.updatedAt = Date.now();
+      this.persistRoom(ctx.room);
+    }
+    return { code: ctx.room.code, result };
+  }
+
+  rollDice(socketId: string): { code?: string; result: TabletopActionResponse } {
+    const ctx = this.resolveRoom(socketId);
+    if (!ctx) return { result: { ok: false, error: 'NOT_IN_ROOM' } };
+
+    const result = ctx.room.tabletop.rollDice(ctx.binding.playerId ?? null);
+    if (result.ok) {
+      ctx.room.updatedAt = Date.now();
+      this.persistRoom(ctx.room);
+    }
+    return { code: ctx.room.code, result };
+  }
+
+  toggleDieLock(socketId: string, dieId: string): { code?: string; result: TabletopActionResponse } {
+    const ctx = this.resolveRoom(socketId);
+    if (!ctx) return { result: { ok: false, error: 'NOT_IN_ROOM' } };
+
+    const result = ctx.room.tabletop.toggleDieLock(dieId);
+    if (result.ok) {
+      ctx.room.updatedAt = Date.now();
+      this.persistRoom(ctx.room);
+    }
+    return { code: ctx.room.code, result };
+  }
+
+  setDiceCount(socketId: string, count: number): { code?: string; result: TabletopActionResponse } {
+    const ctx = this.resolveRoom(socketId);
+    if (!ctx) return { result: { ok: false, error: 'NOT_IN_ROOM' } };
+
+    const result = ctx.room.tabletop.setDiceCount(count);
+    if (result.ok) {
+      ctx.room.updatedAt = Date.now();
+      this.persistRoom(ctx.room);
+    }
+    return { code: ctx.room.code, result };
+  }
+
+  moveLudoPawn(socketId: string, pawnId: string): { code?: string; result: TabletopActionResponse } {
+    const ctx = this.resolveRoom(socketId);
+    if (!ctx) return { result: { ok: false, error: 'NOT_IN_ROOM' } };
+
+    const result = ctx.room.tabletop.moveLudoPawn(pawnId, this.getSeatedPlayerIds(ctx.room));
+    if (result.ok) {
+      ctx.room.updatedAt = Date.now();
+      this.persistRoom(ctx.room);
+    }
+    return { code: ctx.room.code, result };
+  }
+
+  dragLudoPawn(
+    socketId: string,
+    pawnId: string,
+    target: LudoPosition,
+  ): { code?: string; result: TabletopActionResponse } {
+    const ctx = this.resolveRoom(socketId);
+    if (!ctx) return { result: { ok: false, error: 'NOT_IN_ROOM' } };
+
+    const result = ctx.room.tabletop.dragLudoPawn(pawnId, target, ctx.binding.playerId ?? null);
     if (result.ok) {
       ctx.room.updatedAt = Date.now();
       this.persistRoom(ctx.room);

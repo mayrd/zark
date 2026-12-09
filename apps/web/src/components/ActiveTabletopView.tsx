@@ -18,6 +18,7 @@ import {
   getGamePack,
   type DeckPreset,
   type DeviceRole,
+  type LudoPosition,
   type RoomState,
   type TableEdge,
   type TabletopClientState,
@@ -27,6 +28,8 @@ import type { ConnectionState } from '../hooks/useZarkRoom';
 import { LanguageSwitcher, useI18n } from '../i18n';
 import { AdaptiveTableCanvas } from './AdaptiveTableCanvas';
 import { CommunityTableSurface } from './CommunityTableSurface';
+import { LudoBoardSurface } from './LudoBoardSurface';
+import { LudoPhoneController } from './LudoPhoneController';
 import { PokerChipTray } from './PokerChipTray';
 import { PrivateHandTray } from './PrivateHandTray';
 import { ScoreboardDrawer } from './ScoreboardDrawer';
@@ -70,6 +73,11 @@ interface ActiveTabletopViewProps {
   onSetBid: (playerId: string, bid: number | null) => void;
   onAdjustScore: (playerId: string, delta: number) => void;
   onCommitWizardRound: () => void;
+  onRollDice: () => void;
+  onToggleDieLock: (dieId: string) => void;
+  onSetDiceCount: (count: number) => void;
+  onMoveLudoPawn: (pawnId: string) => void;
+  onDragLudoPawn: (pawnId: string, target: LudoPosition) => void;
 }
 
 const FOUR_COLOR_STORAGE_KEY = 'zark.pref.fourColorSuits';
@@ -118,11 +126,17 @@ export function ActiveTabletopView({
   onSetBid,
   onAdjustScore,
   onCommitWizardRound,
+  onRollDice,
+  onToggleDieLock,
+  onSetDiceCount,
+  onMoveLudoPawn,
+  onDragLudoPawn,
 }: ActiveTabletopViewProps) {
   const { t } = useI18n();
   const isPhonesOnly = room.tableScreenCount === 0;
   const seatedPlayers = room.players.filter((p) => p.seat !== null);
   const activePack = getGamePack(tabletop?.activeGameId ?? 'sandbox');
+  const isLudoMode = activePack.modules.mode === 'ludo' && Boolean(tabletop?.ludo);
   const gameCopy = t.games[activePack.id];
 
   const [showPhoneTableView, setShowPhoneTableView] = useState<boolean>(isPhonesOnly);
@@ -175,7 +189,7 @@ export function ActiveTabletopView({
   };
 
   const currentPlayer = room.players.find((p) => p.id === currentPlayerId) ?? null;
-  const showFrenchSuitToggle = activePack.deckPreset !== 'color-match-108';
+  const showFrenchSuitToggle = !isLudoMode && activePack.deckPreset !== 'color-match-108';
   const chipsByPlayer = activePack.modules.chipsPot ? tabletop?.chips : undefined;
   const tricksByPlayer = activePack.modules.trickSweeper ? tabletop?.tricks : undefined;
 
@@ -290,7 +304,7 @@ export function ActiveTabletopView({
           currentPlayerId={null}
           canSelfSeat={false}
           fullHeight={true}
-          handCounts={tabletop?.handCounts ?? {}}
+          handCounts={isLudoMode ? undefined : (tabletop?.handCounts ?? {})}
           turnPlayerId={activePack.modules.turnTracker ? tabletop?.turnPlayerId : null}
           chipsByPlayer={chipsByPlayer}
           tricksByPlayer={tricksByPlayer}
@@ -298,31 +312,48 @@ export function ActiveTabletopView({
           onClaimSeat={onClaimSeat}
           onRemovePlayer={onRemovePlayer}
         >
-          <CommunityTableSurface
-            tabletop={tabletop}
-            seatedPlayers={seatedPlayers}
-            fourColorSuits={fourColorSuits}
-            currentPlayerId={null}
-            flatTableRotate={flatTableRotate}
-            onToggleFlatTableRotate={() => setFlatTableRotate((v) => !v)}
-            onHighlightSeatPlayer={setHighlightedSeatPlayerId}
-            onSpawnDeck={onSpawnDeck}
-            onNewRound={onNewRound}
-            onDealCards={onDealCards}
-            onShuffleDeck={onShuffleDeck}
-            onRecallAll={onRecallAll}
-            onStartCardDrag={onStartCardDrag}
-            onMoveCardDrag={onMoveCardDrag}
-            onEndCardDrag={onEndCardDrag}
-            onFlipCard={onFlipCard}
-            onPullToHand={onPullToHand}
-            onAdvanceTurn={onAdvanceTurn}
-            onReverseDirection={onReverseDirection}
-            onDealHoldemStage={onDealHoldemStage}
-            onAwardPot={onAwardPot}
-            onResetChips={onResetChips}
-            onClaimTrick={onClaimTrick}
-          />
+          {isLudoMode && tabletop?.ludo ? (
+            <LudoBoardSurface
+              ludo={tabletop.ludo}
+              dice={tabletop.dice}
+              players={room.players}
+              turnPlayerId={tabletop.turnPlayerId}
+              onRollDice={onRollDice}
+              onMovePawn={onMoveLudoPawn}
+              onDragPawn={onDragLudoPawn}
+              onAdvanceTurn={onAdvanceTurn}
+              onNewRound={onNewRound}
+            />
+          ) : (
+            <CommunityTableSurface
+              tabletop={tabletop}
+              seatedPlayers={seatedPlayers}
+              fourColorSuits={fourColorSuits}
+              currentPlayerId={null}
+              flatTableRotate={flatTableRotate}
+              onToggleFlatTableRotate={() => setFlatTableRotate((v) => !v)}
+              onHighlightSeatPlayer={setHighlightedSeatPlayerId}
+              onSpawnDeck={onSpawnDeck}
+              onNewRound={onNewRound}
+              onDealCards={onDealCards}
+              onShuffleDeck={onShuffleDeck}
+              onRecallAll={onRecallAll}
+              onStartCardDrag={onStartCardDrag}
+              onMoveCardDrag={onMoveCardDrag}
+              onEndCardDrag={onEndCardDrag}
+              onFlipCard={onFlipCard}
+              onPullToHand={onPullToHand}
+              onAdvanceTurn={onAdvanceTurn}
+              onReverseDirection={onReverseDirection}
+              onDealHoldemStage={onDealHoldemStage}
+              onAwardPot={onAwardPot}
+              onResetChips={onResetChips}
+              onClaimTrick={onClaimTrick}
+              onRollDice={onRollDice}
+              onToggleDieLock={onToggleDieLock}
+              onSetDiceCount={onSetDiceCount}
+            />
+          )}
         </AdaptiveTableCanvas>
 
         {tabletop && activePack.modules.scoreSheet && (
@@ -365,7 +396,13 @@ export function ActiveTabletopView({
             }`}
           >
             <Tv className="h-3.5 w-3.5" />
-            {showPhoneTableView ? t.tabletop.hideTableView : t.tabletop.toggleTableView}
+            {isLudoMode
+              ? showPhoneTableView
+                ? t.board.hideBoard
+                : t.board.showBoard
+              : showPhoneTableView
+                ? t.tabletop.hideTableView
+                : t.tabletop.toggleTableView}
             {showPhoneTableView ? (
               <ChevronUp className="h-3.5 w-3.5" />
             ) : (
@@ -412,7 +449,7 @@ export function ActiveTabletopView({
         </div>
       </div>
 
-      {/* Live Community Table Drawer / Split (auto-open in Phones-Only mode per REQ-001) */}
+      {/* Live Community Board / Table Drawer (auto-open in Phones-Only mode per REQ-001) */}
       {(showPhoneTableView || showSeatPicker) && (
         <div className="space-y-2">
           {isPhonesOnly && (
@@ -432,78 +469,111 @@ export function ActiveTabletopView({
             </div>
           )}
 
-          <AdaptiveTableCanvas
-            room={room}
-            currentPlayerId={currentPlayerId}
-            canSelfSeat={showSeatPicker || !currentPlayer?.seat}
-            compact={true}
-            handCounts={tabletop?.handCounts ?? {}}
-            turnPlayerId={activePack.modules.turnTracker ? tabletop?.turnPlayerId : null}
-            chipsByPlayer={chipsByPlayer}
-            tricksByPlayer={tricksByPlayer}
-            highlightedPlayerId={highlightedSeatPlayerId}
-            onClaimSeat={(edge) => {
-              onClaimSeat(edge);
-              setShowSeatPicker(false);
-            }}
-            onRemovePlayer={onRemovePlayer}
-          >
-            <CommunityTableSurface
-              tabletop={tabletop}
-              seatedPlayers={seatedPlayers}
-              compact={true}
-              fourColorSuits={fourColorSuits}
+          {isLudoMode && tabletop?.ludo ? (
+            <div className="overflow-hidden rounded-3xl border border-slate-800/90 bg-[#0b0f19]">
+              <LudoBoardSurface
+                ludo={tabletop.ludo}
+                dice={tabletop.dice}
+                players={room.players}
+                turnPlayerId={tabletop.turnPlayerId}
+                compact={true}
+                onRollDice={onRollDice}
+                onMovePawn={onMoveLudoPawn}
+                onDragPawn={onDragLudoPawn}
+                onAdvanceTurn={onAdvanceTurn}
+                onNewRound={onNewRound}
+              />
+            </div>
+          ) : (
+            <AdaptiveTableCanvas
+              room={room}
               currentPlayerId={currentPlayerId}
-              flatTableRotate={flatTableRotate}
-              onHighlightSeatPlayer={setHighlightedSeatPlayerId}
-              onSpawnDeck={onSpawnDeck}
-              onNewRound={onNewRound}
-              onDealCards={onDealCards}
-              onShuffleDeck={onShuffleDeck}
-              onRecallAll={onRecallAll}
-              onStartCardDrag={onStartCardDrag}
-              onMoveCardDrag={onMoveCardDrag}
-              onEndCardDrag={onEndCardDrag}
-              onFlipCard={onFlipCard}
-              onPullToHand={onPullToHand}
-              onAdvanceTurn={onAdvanceTurn}
-              onReverseDirection={onReverseDirection}
-              onDealHoldemStage={onDealHoldemStage}
-              onAwardPot={onAwardPot}
-              onResetChips={onResetChips}
-              onClaimTrick={onClaimTrick}
-            />
-          </AdaptiveTableCanvas>
+              canSelfSeat={showSeatPicker || !currentPlayer?.seat}
+              compact={true}
+              handCounts={tabletop?.handCounts ?? {}}
+              turnPlayerId={activePack.modules.turnTracker ? tabletop?.turnPlayerId : null}
+              chipsByPlayer={chipsByPlayer}
+              tricksByPlayer={tricksByPlayer}
+              highlightedPlayerId={highlightedSeatPlayerId}
+              onClaimSeat={(edge) => {
+                onClaimSeat(edge);
+                setShowSeatPicker(false);
+              }}
+              onRemovePlayer={onRemovePlayer}
+            >
+              <CommunityTableSurface
+                tabletop={tabletop}
+                seatedPlayers={seatedPlayers}
+                compact={true}
+                fourColorSuits={fourColorSuits}
+                currentPlayerId={currentPlayerId}
+                flatTableRotate={flatTableRotate}
+                onHighlightSeatPlayer={setHighlightedSeatPlayerId}
+                onSpawnDeck={onSpawnDeck}
+                onNewRound={onNewRound}
+                onDealCards={onDealCards}
+                onShuffleDeck={onShuffleDeck}
+                onRecallAll={onRecallAll}
+                onStartCardDrag={onStartCardDrag}
+                onMoveCardDrag={onMoveCardDrag}
+                onEndCardDrag={onEndCardDrag}
+                onFlipCard={onFlipCard}
+                onPullToHand={onPullToHand}
+                onAdvanceTurn={onAdvanceTurn}
+                onReverseDirection={onReverseDirection}
+                onDealHoldemStage={onDealHoldemStage}
+                onAwardPot={onAwardPot}
+                onResetChips={onResetChips}
+                onClaimTrick={onClaimTrick}
+                onRollDice={onRollDice}
+                onToggleDieLock={onToggleDieLock}
+                onSetDiceCount={onSetDiceCount}
+              />
+            </AdaptiveTableCanvas>
+          )}
         </div>
       )}
 
-      {/* Tactile Poker Chip Tray on Player Phones during Texas Hold'em */}
-      {activePack.modules.chipsPot && currentPlayerId && tabletop && (
-        <PokerChipTray
-          myChips={tabletop.chips[currentPlayerId] ?? 0}
-          myBet={tabletop.playerBets[currentPlayerId] ?? 0}
-          pot={tabletop.pot}
-          onBet={onBetChips}
+      {/* Personal Ludo Controller OR Poker Chips + Private Card Hand */}
+      {isLudoMode && tabletop?.ludo ? (
+        <LudoPhoneController
+          ludo={tabletop.ludo}
+          dice={tabletop.dice}
+          currentPlayer={currentPlayer}
+          turnPlayerId={tabletop.turnPlayerId}
+          onRollDice={onRollDice}
+          onMovePawn={onMoveLudoPawn}
+          onAdvanceTurn={onAdvanceTurn}
         />
-      )}
+      ) : (
+        <>
+          {activePack.modules.chipsPot && currentPlayerId && tabletop && (
+            <PokerChipTray
+              myChips={tabletop.chips[currentPlayerId] ?? 0}
+              myBet={tabletop.playerBets[currentPlayerId] ?? 0}
+              pot={tabletop.pot}
+              onBet={onBetChips}
+            />
+          )}
 
-      {/* Personal Secret Hand Tray */}
-      <PrivateHandTray
-        currentPlayer={currentPlayer}
-        hand={tabletop?.myHand ?? []}
-        drawPileCount={tabletop?.drawPileCount ?? 0}
-        fourColorSuits={fourColorSuits}
-        wakeLockActive={wakeLockActive}
-        showSeatPicker={showSeatPicker}
-        rotateToSeat={flatTableRotate}
-        onToggleSeatPicker={() => setShowSeatPicker((v) => !v)}
-        onLeaveSeat={onLeaveSeat}
-        onSendToCommunity={onSendToCommunity}
-        onPullFromDrawPile={() => onPullToHand({})}
-        onFlipCard={onFlipCard}
-        onReorderHand={onReorderHand}
-        onSortHand={onSortHand}
-      />
+          <PrivateHandTray
+            currentPlayer={currentPlayer}
+            hand={tabletop?.myHand ?? []}
+            drawPileCount={tabletop?.drawPileCount ?? 0}
+            fourColorSuits={fourColorSuits}
+            wakeLockActive={wakeLockActive}
+            showSeatPicker={showSeatPicker}
+            rotateToSeat={flatTableRotate}
+            onToggleSeatPicker={() => setShowSeatPicker((v) => !v)}
+            onLeaveSeat={onLeaveSeat}
+            onSendToCommunity={onSendToCommunity}
+            onPullFromDrawPile={() => onPullToHand({})}
+            onFlipCard={onFlipCard}
+            onReorderHand={onReorderHand}
+            onSortHand={onSortHand}
+          />
+        </>
+      )}
 
       {tabletop && activePack.modules.scoreSheet && (
         <ScoreboardDrawer

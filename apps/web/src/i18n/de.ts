@@ -164,6 +164,7 @@ export const de: TranslationDict = {
     subtitle: 'Spiel wählen – alle bleiben im selben Raum verbunden.',
     filterAll: 'Alle Spiele',
     categories: {
+      board: 'Brettspiele',
       action: 'Action',
       casino: 'Casino',
       classic: 'Klassiker',
@@ -177,6 +178,11 @@ export const de: TranslationDict = {
     seatingToggleHide: 'Spiele-Bibliothek zeigen',
   },
   games: {
+    ludo: {
+      title: 'Mensch ärgere dich nicht',
+      description:
+        'Klassisches 4-Spieler-Brett mit Live-Würfel, Ziel-Vorschau, Rauswerfen & freiem Ziehen.',
+    },
     'color-match': {
       title: 'Farbmatch (UNO-Stil)',
       description: '108-Karten-Aktionsdeck mit Aussetzen, Richtungswechsel, +2, Wunsch & +4.',
@@ -263,6 +269,30 @@ export const de: TranslationDict = {
     presetDefault: 'Normal',
     presetLarge: 'Groß',
     presetTv: 'TV / Extra Groß',
+  },
+  board: {
+    rollDie: 'Würfeln',
+    swipeUpToRoll: 'Tippen oder hochwischen zum Würfeln',
+    bonusRoll: '6 gewürfelt – Nochmal!',
+    noValidMoves: 'Kein Zug mit diesem Wurf',
+    pawnLabel: 'Figur',
+    statusHome: 'Haus',
+    statusTrack: 'Feld',
+    statusFinish: 'Ziel',
+    actionExitHome: 'Raussetzen',
+    actionCapture: 'Rauswerfen!',
+    actionFinish: 'Ins Ziel!',
+    actionMove: 'Ziehen',
+    dragHint: 'Leuchtende Figur antippen oder für Hausregeln beliebig auf ein Feld ziehen.',
+    winnerBanner: 'Gewonnen!',
+    spectatingBoard: 'Du schaust bei diesem 4-Spieler-Brett zu.',
+    diceTray: 'Würfel',
+    rollAll: 'Würfeln',
+    total: 'Summe',
+    tapToHold: 'Würfel antippen zum Halten',
+    locked: 'Gehalten',
+    showBoard: 'Brett zeigen',
+    hideBoard: 'Brett ausblenden',
   },
   errors: {
     ROOM_NOT_FOUND: 'Kein Raum mit diesem Code gefunden. Bitte überprüfe die Schreibweise.',

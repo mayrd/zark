@@ -4,9 +4,16 @@
  */
 
 export * from './room.js';
+export * from './board.js';
 export * from './gamePacks.js';
 export * from './tabletop.js';
 
+import type {
+  DragLudoPawnPayload,
+  MoveLudoPawnPayload,
+  SetDiceCountPayload,
+  ToggleDieLockPayload,
+} from './board.js';
 import type {
   ClaimSeatPayload,
   LeaveSeatPayload,
@@ -42,7 +49,7 @@ import type {
   TabletopClientState,
 } from './tabletop.js';
 
-export const ZARK_VERSION = '0.4.0';
+export const ZARK_VERSION = '0.5.0';
 
 /**
  * Modern Dark Studio neon seat accent palette.
@@ -220,4 +227,21 @@ export interface ClientToServerEvents {
     ack?: (response: TabletopActionResponse) => void,
   ) => void;
   'tabletop:commit_wizard_round': (ack?: (response: TabletopActionResponse) => void) => void;
+  'tabletop:roll_dice': (ack?: (response: TabletopActionResponse) => void) => void;
+  'tabletop:toggle_die_lock': (
+    payload: ToggleDieLockPayload,
+    ack?: (response: TabletopActionResponse) => void,
+  ) => void;
+  'tabletop:set_dice_count': (
+    payload: SetDiceCountPayload,
+    ack?: (response: TabletopActionResponse) => void,
+  ) => void;
+  'board:move_pawn': (
+    payload: MoveLudoPawnPayload,
+    ack?: (response: TabletopActionResponse) => void,
+  ) => void;
+  'board:drag_pawn': (
+    payload: DragLudoPawnPayload,
+    ack?: (response: TabletopActionResponse) => void,
+  ) => void;
 }

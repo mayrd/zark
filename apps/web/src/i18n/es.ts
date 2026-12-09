@@ -164,6 +164,7 @@ export const es: TranslationDict = {
     subtitle: 'Elige un juego: todos siguen conectados en la misma sala.',
     filterAll: 'Todos',
     categories: {
+      board: 'Juegos de mesa',
       action: 'Acción',
       casino: 'Casino',
       classic: 'Clásicos',
@@ -177,6 +178,11 @@ export const es: TranslationDict = {
     seatingToggleHide: 'Ver biblioteca',
   },
   games: {
+    ludo: {
+      title: 'Parchís / Ludo',
+      description:
+        'Tablero clásico de 4 jugadores con dado sincronizado, saltos guiados, capturas y arrastre libre.',
+    },
     'color-match': {
       title: 'Color Match (estilo UNO)',
       description: 'Baraja de 108 cartas con Salto, Reversa, +2, Comodín y +4.',
@@ -263,6 +269,30 @@ export const es: TranslationDict = {
     presetDefault: 'Normal',
     presetLarge: 'Grande',
     presetTv: 'TV / Grande',
+  },
+  board: {
+    rollDie: 'Tirar dado',
+    swipeUpToRoll: 'Toca o desliza arriba para tirar',
+    bonusRoll: '¡Sacaste 6 — Tiras otra vez!',
+    noValidMoves: 'Sin movimientos con este dado',
+    pawnLabel: 'Ficha',
+    statusHome: 'Casa',
+    statusTrack: 'Casilla',
+    statusFinish: 'Meta',
+    actionExitHome: 'Salir de casa',
+    actionCapture: '¡Comer ficha!',
+    actionFinish: '¡A la meta!',
+    actionMove: 'Mover',
+    dragHint: 'Toca fichas iluminadas para avanzar o arrastra cualquiera libremente.',
+    winnerBanner: '¡Victoria!',
+    spectatingBoard: 'Estás viendo este tablero de 4 jugadores.',
+    diceTray: 'Dados',
+    rollAll: 'Tirar',
+    total: 'Total',
+    tapToHold: 'Toca un dado para bloquearlo',
+    locked: 'Fijo',
+    showBoard: 'Ver tablero',
+    hideBoard: 'Ocultar tablero',
   },
   errors: {
     ROOM_NOT_FOUND: 'No se encontró ninguna sala con ese código. Revisa el texto e inténtalo de nuevo.',

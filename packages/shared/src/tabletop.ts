@@ -1,3 +1,4 @@
+import type { DiceState, LudoBoardState } from './board.js';
 import type { GamePackId } from './gamePacks.js';
 import type { TableEdge } from './room.js';
 
@@ -170,6 +171,10 @@ export interface TabletopClientState {
   bids: Record<string, number | null>;
   scores: Record<string, number>;
   scoreHistory: ScoreRoundEntry[];
+  /** Reusable synced Dice primitive (Ludo + Freeplay Sandbox) */
+  dice: DiceState;
+  /** Active Ludo / Mensch ärgere dich nicht board state (when activeGameId === 'ludo') */
+  ludo: LudoBoardState | null;
   updatedAt: number;
 }
 
@@ -181,7 +186,8 @@ export type TabletopErrorCode =
   | 'PLAYER_NOT_FOUND'
   | 'NO_CARDS_AVAILABLE'
   | 'NO_SEATED_PLAYERS'
-  | 'INSUFFICIENT_CHIPS';
+  | 'INSUFFICIENT_CHIPS'
+  | 'INVALID_MOVE';
 
 export interface TabletopMutationOk {
   ok: true;
