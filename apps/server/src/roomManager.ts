@@ -2,9 +2,12 @@ import crypto from 'node:crypto';
 import {
   EDGE_CAPACITY,
   MAX_SEATED_PLAYERS,
+  PLAYER_AVATARS,
+  PLAYER_AVATAR_IDS,
   SEAT_ACCENTS,
   TABLE_EDGES,
   extractInitials,
+  normalizeAvatarId,
   normalizeLocale,
   normalizeRoomCode,
   type CardBackStyle,
@@ -13,6 +16,7 @@ import {
   type DeviceRole,
   type GamePackId,
   type LudoPosition,
+  type PlayerAvatarId,
   type RoomActionResponse,
   type RoomCreatePayload,
   type RoomJoinPayload,
@@ -59,6 +63,7 @@ interface PersistedRoomPayload {
     name: string;
     initials: string;
     accentId: string;
+    avatarId?: PlayerAvatarId;
     seat: SeatPosition | null;
     joinedAt: number;
   }>;
@@ -72,6 +77,7 @@ export interface SocketBinding {
 }
 
 const VALID_ACCENT_IDS = new Set(SEAT_ACCENTS.map((a) => a.id));
+const VALID_AVATAR_IDS = new Set<string>(PLAYER_AVATAR_IDS);
 
 function sanitizePlayerName(raw?: string): string {
   const cleaned = (raw ?? '').trim().replace(/\s+/g, ' ').slice(0, 24);
@@ -160,7 +166,14 @@ export class RoomManager {
         return { ok: false, error: 'INVALID_NAME' };
       }
 
-      const player = this.createPlayerRecord(room, name, payload.accentId, false, now);
+      const player = this.createPlayerRecord(
+        room,
+        name,
+        payload.accentId,
+        payload.avatarId,
+        false,
+        now,
+      );
       player.socketIds.add(socketId);
       room.players.set(player.id, player);
       room.tabletop.ensurePlayerTracked(player.id);
@@ -230,6 +243,9 @@ export class RoomManager {
         if (payload.accentId && VALID_ACCENT_IDS.has(payload.accentId)) {
           existing.accentId = payload.accentId;
         }
+        if (payload.avatarId && VALID_AVATAR_IDS.has(payload.avatarId)) {
+          existing.avatarId = payload.avatarId;
+        }
 
         room.tabletop.ensurePlayerTracked(existing.id);
         this.socketBindings.set(socketId, {
@@ -258,6 +274,7 @@ export class RoomManager {
       room,
       name,
       payload.accentId,
+      payload.avatarId,
       Boolean(payload.spectate),
       now,
     );
@@ -346,7 +363,7 @@ export class RoomManager {
 
   updateProfile(
     socketId: string,
-    updates: { name?: string; accentId?: string },
+    updates: { name?: string; accentId?: string; avatarId?: PlayerAvatarId },
   ): RoomActionResponse {
     const binding = this.socketBindings.get(socketId);
     if (!binding || !binding.playerId) return { ok: false, error: 'NOT_IN_ROOM' };
@@ -366,6 +383,10 @@ export class RoomManager {
 
     if (updates.accentId !== undefined && VALID_ACCENT_IDS.has(updates.accentId)) {
       player.accentId = updates.accentId;
+    }
+
+    if (updates.avatarId !== undefined && VALID_AVATAR_IDS.has(updates.avatarId)) {
+      player.avatarId = updates.avatarId;
     }
 
     room.updatedAt = Date.now();
@@ -965,12 +986,14 @@ export class RoomManager {
     room: InternalRoom,
     name: string,
     requestedAccentId: string | undefined,
+    requestedAvatarId: PlayerAvatarId | undefined,
     spectate: boolean,
     now: number,
   ): InternalPlayer {
     const id = crypto.randomUUID();
     const token = crypto.randomBytes(16).toString('hex');
     const accentId = this.pickAccentId(room, requestedAccentId);
+    const avatarId = this.pickAvatarId(room, requestedAvatarId);
     const seat = spectate ? null : this.findAutoSeat(room);
 
     return {
@@ -979,6 +1002,7 @@ export class RoomManager {
       name,
       initials: extractInitials(name),
       accentId,
+      avatarId,
       seat,
       presence: 'online',
       joinedAt: now,
@@ -994,6 +1018,16 @@ export class RoomManager {
     const unused = SEAT_ACCENTS.find((a) => !used.has(a.id));
     if (unused) return unused.id;
     return SEAT_ACCENTS[room.players.size % SEAT_ACCENTS.length]!.id;
+  }
+
+  private pickAvatarId(room: InternalRoom, requested?: PlayerAvatarId): PlayerAvatarId {
+    if (requested && VALID_AVATAR_IDS.has(requested)) {
+      return requested;
+    }
+    const used = new Set(Array.from(room.players.values()).map((p) => p.avatarId));
+    const unused = PLAYER_AVATARS.find((a) => !used.has(a.id));
+    if (unused) return unused.id;
+    return PLAYER_AVATARS[room.players.size % PLAYER_AVATARS.length]!.id;
   }
 
   private findAutoSeat(room: InternalRoom): SeatPosition | null {
@@ -1043,6 +1077,7 @@ export class RoomManager {
         name: p.name,
         initials: p.initials,
         accentId: p.accentId,
+        avatarId: p.avatarId ?? 'fox',
         seat: p.seat ? { ...p.seat } : null,
         presence: p.presence,
         joinedAt: p.joinedAt,
@@ -1072,6 +1107,7 @@ export class RoomManager {
         name: p.name,
         initials: p.initials,
         accentId: p.accentId,
+        avatarId: p.avatarId,
         seat: p.seat,
         joinedAt: p.joinedAt,
       })),
@@ -1093,6 +1129,7 @@ export class RoomManager {
             name: p.name,
             initials: p.initials,
             accentId: p.accentId,
+            avatarId: normalizeAvatarId(p.avatarId),
             seat: p.seat,
             presence: 'away',
             joinedAt: p.joinedAt,

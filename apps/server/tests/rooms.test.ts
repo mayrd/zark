@@ -378,4 +378,44 @@ describe('Zark Milestone 1 — Rooms, Seating, Reconnect & Hybrid Sync', () => {
       db.close();
     }
   });
+
+  it('assigns, updates, and persists family player avatars across SQLite reloads', () => {
+    const db = initDatabase(':memory:');
+    try {
+      const manager = new RoomManager(db);
+      const created = manager.createRoom('sock-p1', {
+        role: 'player',
+        playerName: 'Oma',
+        accentId: 'emerald',
+        avatarId: 'owl',
+      });
+      expect(created.ok).toBe(true);
+      if (!created.ok) throw new Error('expected ok');
+      expect(created.room.players[0]!.avatarId).toBe('owl');
+
+      const joined = manager.joinRoom('sock-p2', {
+        code: created.room.code,
+        role: 'player',
+        playerName: 'Leo',
+      });
+      expect(joined.ok).toBe(true);
+      if (!joined.ok) throw new Error('expected ok');
+      // Auto-picks an unused avatar distinct from 'owl'
+      expect(joined.room.players[1]!.avatarId).not.toBe('owl');
+
+      const updated = manager.updateProfile('sock-p2', { avatarId: 'rocket' });
+      expect(updated.ok).toBe(true);
+      if (updated.ok) {
+        const leo = updated.room.players.find((p) => p.name === 'Leo');
+        expect(leo?.avatarId).toBe('rocket');
+      }
+
+      const reloaded = new RoomManager(db);
+      const restored = reloaded.getPublicState(created.room.code);
+      expect(restored?.players.find((p) => p.name === 'Oma')?.avatarId).toBe('owl');
+      expect(restored?.players.find((p) => p.name === 'Leo')?.avatarId).toBe('rocket');
+    } finally {
+      db.close();
+    }
+  });
 });

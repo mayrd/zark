@@ -12,8 +12,10 @@ import {
 } from 'lucide-react';
 import { getSeatAccent, type PrivateHandCard, type RoomPlayer } from '@zark/shared';
 import { useDisplayScale } from '../hooks/useDisplayScale';
+import { useSound } from '../hooks/useSound';
 import { useI18n } from '../i18n';
 import { PlayingCard } from './PlayingCard';
+import { PlayerAvatarIcon } from './art/PlayerAvatarIcon';
 
 interface PrivateHandTrayProps {
   currentPlayer: RoomPlayer | null;
@@ -72,8 +74,9 @@ export function PrivateHandTray({
 }: PrivateHandTrayProps) {
   const { t } = useI18n();
   const { itemScale } = useDisplayScale();
+  const { play } = useSound();
   const handCardScale = Math.min(1.5, itemScale);
-  const accent = getSeatAccent(currentPlayer?.accentId ?? 'cyan');
+  const accent = getSeatAccent(currentPlayer?.accentId ?? 'amber');
 
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [privacyShield, setPrivacyShield] = useState(false);
@@ -252,6 +255,7 @@ export function PrivateHandTray({
   const handleSendSelectedButton = () => {
     if (validSelectedIds.length === 0) return;
     vibrate(18);
+    play('card');
     onSendToCommunity(validSelectedIds, { rotateToSeat });
     setSelectedIds([]);
   };
@@ -260,76 +264,76 @@ export function PrivateHandTray({
 
   return (
     <section
-      className="relative flex min-h-[300px] flex-col justify-between overflow-hidden rounded-3xl border bg-slate-950/95 shadow-2xl"
+      className="zark-panel relative flex min-h-[330px] flex-col justify-between overflow-hidden rounded-3xl border-[3px]"
       style={{
         borderColor: isLaunchingUp
           ? accent.hex
           : currentPlayer?.seat
-            ? `${accent.hex}66`
-            : 'rgba(148,163,184,0.25)',
+            ? `${accent.hex}aa`
+            : 'var(--zark-border)',
         boxShadow: isLaunchingUp
-          ? `0 0 48px ${accent.hex}`
+          ? `0 0 42px ${accent.hex}`
           : currentPlayer?.seat
-            ? `0 0 36px ${accent.glow}`
+            ? `0 12px 32px ${accent.glow}`
             : undefined,
       }}
     >
-      {/* Top Glowing Community Transfer Edge Bar (Swipe Down to Draw / Release Zone for Swipe Up) */}
+      {/* Top Tactile Community Transfer Edge Bar (Swipe Down or Tap to Draw) */}
       <div
         onPointerDown={handleEdgePointerDown}
         onPointerMove={handleEdgePointerMove}
         onPointerUp={handleEdgePointerUp}
         onPointerCancel={handleEdgePointerUp}
-        className="relative flex cursor-pointer touch-none select-none items-center justify-between gap-2 border-b border-slate-800/80 px-4 py-2.5 transition-all"
+        className="relative flex min-h-[58px] cursor-pointer touch-none select-none items-center justify-between gap-2 border-b-2 border-[var(--zark-border)] px-4 py-3 transition-all"
         style={{
           background: isLaunchingUp
-            ? `linear-gradient(180deg, ${accent.glow}, rgba(8,11,18,0.85))`
-            : `linear-gradient(180deg, ${accent.hex}22, rgba(8,11,18,0.65))`,
-          paddingTop: `${10 + edgePullDy * 0.25}px`,
+            ? `linear-gradient(180deg, ${accent.glow}, transparent)`
+            : `linear-gradient(180deg, ${accent.hex}24, transparent)`,
+          paddingTop: `${12 + edgePullDy * 0.25}px`,
         }}
       >
         <div
-          className="pointer-events-none absolute inset-x-0 top-0 h-1"
-          style={{
-            background: `linear-gradient(90deg, transparent, ${accent.hex}, transparent)`,
-          }}
+          className="pointer-events-none absolute inset-x-0 top-0 h-1.5"
+          style={{ backgroundColor: accent.hex }}
         />
 
         {isLaunchingUp ? (
-          <div className="flex w-full items-center justify-center gap-2 text-xs font-bold text-white">
-            <ArrowUp className="h-4 w-4 animate-bounce" style={{ color: accent.hex }} />
+          <div className="font-display flex w-full items-center justify-center gap-2 text-base font-bold text-[var(--zark-text)]">
+            <ArrowUp className="h-5 w-5 animate-bounce" style={{ color: accent.hex }} />
             <span>{t.tabletop.releaseToSend}</span>
           </div>
         ) : (
           <>
-            <div className="flex items-center gap-2 text-xs font-medium text-slate-200">
-              <ArrowDown className="h-3.5 w-3.5" style={{ color: accent.hex }} />
+            <div className="flex items-center gap-2 text-sm font-bold text-[var(--zark-text)]">
+              <ArrowDown className="h-5 w-5" style={{ color: accent.hex }} />
               <span>{t.tabletop.pullDownToDraw}</span>
             </div>
-            <span className="rounded-full border border-slate-700 bg-slate-900/90 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-cyan-200">
+            <span className="btn-tactile-gold rounded-2xl px-3.5 py-1.5 font-mono text-sm font-extrabold">
               {t.tabletop.drawCard} ({drawPileCount})
             </span>
           </>
         )}
       </div>
 
-      {/* Player Header & Hand Controls */}
-      <div className="flex flex-wrap items-center justify-between gap-2 px-4 pt-3">
-        <div className="flex items-center gap-2.5">
+      {/* Player Header & Generous Hand Controls */}
+      <div className="flex flex-wrap items-center justify-between gap-3 px-4 pt-3.5">
+        <div className="flex items-center gap-3">
           <div
-            className="flex h-8 w-8 items-center justify-center rounded-xl text-xs font-bold text-slate-950"
+            className="flex h-11 w-11 items-center justify-center rounded-2xl border-2 border-white/80 shadow"
             style={{ backgroundColor: accent.hex }}
           >
-            {currentPlayer?.initials ?? '??'}
+            <PlayerAvatarIcon avatarId={currentPlayer?.avatarId} className="h-8 w-8" />
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <h2 className="text-sm font-semibold text-white">{t.tabletop.secretHandTitle}</h2>
-              <span className="rounded-full border border-slate-800 bg-slate-900 px-2 py-0.5 font-mono text-[10px] text-slate-300">
+              <h2 className="font-display text-lg font-bold text-[var(--zark-text)]">
+                {t.tabletop.secretHandTitle}
+              </h2>
+              <span className="rounded-xl border border-[var(--zark-border)] bg-[var(--zark-panel-alt)] px-2.5 py-0.5 font-mono text-xs font-extrabold text-[var(--zark-text)]">
                 {hand.length} {t.tabletop.cardsCount}
               </span>
             </div>
-            <p className="text-[11px] text-slate-400">
+            <p className="text-sm font-medium text-[var(--zark-text-muted)]">
               {currentPlayer?.seat
                 ? `${t.tabletop.seatedAt}: ${t.edges[currentPlayer.seat.edge]}`
                 : t.tabletop.spectatorBanner}
@@ -337,41 +341,48 @@ export function PrivateHandTray({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-2">
           {wakeLockActive && (
-            <span className="hidden items-center gap-1 rounded-full border border-emerald-400/25 bg-emerald-500/10 px-2 py-0.5 text-[10px] text-emerald-300 sm:inline-flex">
-              <Sun className="h-3 w-3" />
+            <span className="hidden items-center gap-1.5 rounded-2xl border border-emerald-400/40 bg-emerald-500/15 px-3 py-1.5 text-xs font-bold text-emerald-400 sm:inline-flex">
+              <Sun className="h-4 w-4" />
               {t.tabletop.wakeLockOn}
             </span>
           )}
 
           <button
             type="button"
-            onClick={onSortHand}
+            onClick={() => {
+              play('shuffle');
+              onSortHand();
+            }}
             disabled={hand.length < 2}
-            className="inline-flex items-center gap-1 rounded-lg border border-slate-800 bg-slate-900 px-2.5 py-1 text-[11px] font-medium text-slate-300 transition hover:border-cyan-400/40 hover:text-white disabled:opacity-35"
+            className="btn-tactile btn-tactile-surface inline-flex min-h-[46px] items-center gap-1.5 rounded-2xl px-3.5 py-2 text-sm font-bold disabled:opacity-35"
           >
-            <ArrowUpDown className="h-3 w-3 text-cyan-400" />
+            <ArrowUpDown className="h-4 w-4 text-[var(--zark-accent)]" />
             {t.tabletop.sortHand}
           </button>
 
           <button
             type="button"
-            onClick={() => setPrivacyShield((v) => !v)}
-            className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-medium transition ${
-              privacyShield
-                ? 'border-violet-400/50 bg-violet-500/20 text-violet-200'
-                : 'border-slate-800 bg-slate-900 text-slate-300 hover:text-white'
+            onClick={() => {
+              play('tap');
+              setPrivacyShield((v) => !v);
+            }}
+            className={`btn-tactile inline-flex min-h-[46px] items-center gap-1.5 rounded-2xl px-3.5 py-2 text-sm font-bold ${
+              privacyShield ? 'btn-tactile-gold' : 'btn-tactile-surface'
             }`}
           >
-            {privacyShield ? <Eye className="h-3 w-3" /> : <EyeOff className="h-3 w-3" />}
+            {privacyShield ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
             {privacyShield ? t.tabletop.privacyShieldOn : t.tabletop.privacyShield}
           </button>
 
           <button
             type="button"
-            onClick={onToggleSeatPicker}
-            className="rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1 text-[11px] font-medium text-slate-300 hover:border-cyan-400/50 hover:text-white"
+            onClick={() => {
+              play('tap');
+              onToggleSeatPicker();
+            }}
+            className="btn-tactile btn-tactile-surface min-h-[46px] rounded-2xl px-3.5 py-2 text-sm font-bold"
           >
             {showSeatPicker ? t.tabletop.closeSeatPicker : t.tabletop.changeSeat}
           </button>
@@ -381,9 +392,9 @@ export function PrivateHandTray({
               type="button"
               onClick={onLeaveSeat}
               title={t.lobby.moveToSpectator}
-              className="rounded-lg border border-slate-800 bg-slate-900 p-1 text-slate-400 hover:text-violet-300"
+              className="btn-tactile btn-tactile-surface flex h-12 w-12 items-center justify-center rounded-2xl"
             >
-              <Eye className="h-3.5 w-3.5" />
+              <Eye className="h-5 w-5" />
             </button>
           )}
         </div>
@@ -391,25 +402,25 @@ export function PrivateHandTray({
 
       {/* Multi-Select Action Strip */}
       {validSelectedIds.length > 0 && !privacyShield && (
-        <div className="mx-4 mt-2.5 flex items-center justify-between gap-2 rounded-xl border border-cyan-400/35 bg-cyan-500/10 px-3 py-1.5 text-xs">
-          <span className="font-medium text-cyan-200">
+        <div className="mx-4 mt-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border-2 border-[var(--zark-accent)] bg-[var(--zark-accent-soft)] px-4 py-2.5 text-sm">
+          <span className="font-display text-base font-bold text-[var(--zark-text)]">
             {validSelectedIds.length} {t.tabletop.selectedCount}
           </span>
           <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={() => setSelectedIds([])}
-              className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-900 px-2 py-1 text-[11px] text-slate-300 hover:text-white"
+              className="btn-tactile btn-tactile-surface inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-sm font-bold"
             >
-              <X className="h-3 w-3" />
+              <X className="h-4 w-4" />
               {t.tabletop.clearSelection}
             </button>
             <button
               type="button"
               onClick={handleSendSelectedButton}
-              className="inline-flex items-center gap-1 rounded-lg bg-cyan-400 px-2.5 py-1 text-[11px] font-bold text-slate-950 transition hover:brightness-110"
+              className="btn-tactile btn-tactile-gold inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-4 py-1.5 text-sm font-extrabold"
             >
-              <Send className="h-3 w-3" />
+              <Send className="h-4 w-4" />
               {t.tabletop.sendSelected}
             </button>
           </div>
@@ -417,11 +428,13 @@ export function PrivateHandTray({
       )}
 
       {/* Fanned Card Hand Area */}
-      <div className="relative my-3 flex min-h-[168px] flex-1 items-center justify-center px-3 py-2">
+      <div className="relative my-3 flex min-h-[190px] flex-1 items-center justify-center px-3 py-2">
         {hand.length === 0 ? (
-          <div className="flex w-full flex-col items-center justify-center rounded-2xl border border-dashed border-slate-800 bg-slate-900/40 px-4 py-8 text-center">
-            <ArrowDown className="h-6 w-6 text-slate-500" />
-            <p className="mt-2 max-w-xs text-xs text-slate-400">{t.tabletop.emptyHandHint}</p>
+          <div className="flex w-full flex-col items-center justify-center rounded-2xl border-2 border-dashed border-[var(--zark-border)] bg-[var(--zark-panel-alt)]/50 px-5 py-9 text-center">
+            <ArrowDown className="h-7 w-7 text-[var(--zark-accent)]" />
+            <p className="mt-2 max-w-xs text-base font-semibold text-[var(--zark-text-muted)]">
+              {t.tabletop.emptyHandHint}
+            </p>
           </div>
         ) : (
           <div className="flex max-w-full items-end justify-center overflow-x-auto px-6 pb-3 pt-8">
@@ -436,7 +449,7 @@ export function PrivateHandTray({
                 const tx = isDraggingThis ? activeCardDrag.dx : 0;
                 const ty = isDraggingThis
                   ? activeCardDrag.dy - 14
-                  : (isSelected ? -16 : 0) + fanLiftY;
+                  : (isSelected ? -18 : 0) + fanLiftY;
                 const rot = isDraggingThis ? activeCardDrag.dx * 0.08 : fanAngle;
 
                 return (
@@ -469,7 +482,7 @@ export function PrivateHandTray({
                       size="md"
                       selected={isSelected}
                       dragging={isDraggingThis}
-                      dragAccentId={currentPlayer?.accentId ?? 'cyan'}
+                      dragAccentId={currentPlayer?.accentId ?? 'amber'}
                     />
                   </div>
                 );
@@ -483,28 +496,28 @@ export function PrivateHandTray({
           <button
             type="button"
             onClick={() => setPrivacyShield(false)}
-            className="absolute inset-2 z-50 flex flex-col items-center justify-center gap-2 rounded-2xl border border-violet-400/40 bg-slate-950/90 backdrop-blur-md transition hover:bg-slate-950/80"
+            className="absolute inset-2 z-50 flex flex-col items-center justify-center gap-3 rounded-2xl border-2 border-[var(--zark-accent)] bg-[var(--zark-panel-solid)]/95 backdrop-blur-md transition hover:brightness-105"
           >
-            <EyeOff className="h-6 w-6 text-violet-300" />
-            <span className="text-xs font-medium text-violet-200">
+            <EyeOff className="h-9 w-9 text-[var(--zark-accent)]" />
+            <span className="font-display text-lg font-bold text-[var(--zark-text)]">
               {t.tabletop.privacyTapToReveal}
             </span>
           </button>
         )}
       </div>
 
-      {/* Compact Gesture Legend */}
-      <div className="flex flex-wrap items-center justify-center gap-2 border-t border-slate-800/70 bg-slate-950/70 px-3 py-2 text-[10px] text-slate-400">
-        <span className="inline-flex items-center gap-1">
-          <ArrowUp className="h-3 w-3 text-cyan-400" />
+      {/* Readable All-Ages Gesture Legend */}
+      <div className="flex flex-wrap items-center justify-center gap-3 border-t-2 border-[var(--zark-border)] bg-[var(--zark-panel-alt)]/70 px-4 py-2.5 text-sm font-semibold text-[var(--zark-text-muted)]">
+        <span className="inline-flex items-center gap-1.5">
+          <ArrowUp className="h-4 w-4 text-[var(--zark-accent)]" />
           {t.tabletop.swipeUpHint}
         </span>
-        <span className="inline-flex items-center gap-1">
-          <ArrowDown className="h-3 w-3 text-violet-400" />
+        <span className="inline-flex items-center gap-1.5">
+          <ArrowDown className="h-4 w-4 text-[var(--zark-secondary)]" />
           {t.tabletop.swipeDownHint}
         </span>
-        <span className="inline-flex items-center gap-1">
-          <Repeat className="h-3 w-3 text-emerald-400" />
+        <span className="inline-flex items-center gap-1.5">
+          <Repeat className="h-4 w-4 text-rose-400" />
           {t.tabletop.doubleTapHint}
         </span>
       </div>

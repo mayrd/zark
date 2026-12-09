@@ -31,3 +31,11 @@ On any connected device (Center Community Screen, tablet, laptop, or mobile phon
 - **Per-device preference:** Scaling is stored locally per device so each player's phone and the shared Community Screen can be sized independently without affecting other devices.
 - **Community screen readability:** Especially on the shared Community Screen (e.g., a living-room TV or large monitor viewed from across the room), users must have quick, direct controls to make cards, items, and text significantly larger (up to 200% for tabletop items).
 - **Independent or preset controls:** Support both quick presets (e.g., Compact, Default, Large, Living-Room TV) and fine-grained smaller/bigger (`-` / `+`) controls for text and tabletop items.
+
+### REQ-004: All-Ages Family Graphics & Generous Touch Ergonomics
+
+Zark's visual craft and controls must feel welcoming, joyful, and effortlessly usable for all generations—children, parents, and elders alike.
+
+- **Generous touch targets:** Every interactive control must use comfortable, forgiving touch sizing (`>= 48px` standard toolbar controls, `56px–60px` primary actions) with clear tactile button depth and plain-language labels paired with icons.
+- **High-contrast, switchable themes:** Provide warm, all-ages tabletop themes (**Walnut & Emerald Felt** default, **Sunlit Maple & Cream** high-contrast daylight mode, and **Midnight Velvet & Gold**) with offline-bundled rounded display typography.
+- **Handcrafted game pieces & player avatars:** Render authentic, joyful game pieces (jumbo-index playing cards with pip layouts and royal medallions, 3D ivory dice, striped clay poker chips, carved wooden Ludo board with 3D pawns, illustrated game box covers, and 8 playful family player avatars so color is never the sole identifier).

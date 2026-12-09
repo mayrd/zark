@@ -1,0 +1,350 @@
+import type { GamePackId } from '@zark/shared';
+
+interface GameCoverArtProps {
+  gameId: GamePackId;
+  className?: string;
+}
+
+/**
+ * Bespoke illustrated box-art banners for every game in the Zark family library.
+ */
+export function GameCoverArt({ gameId, className = 'h-32 w-full' }: GameCoverArtProps) {
+  switch (gameId) {
+    case 'ludo':
+      return (
+        <svg viewBox="0 0 320 140" className={className} aria-hidden="true" preserveAspectRatio="xMidYMid slice">
+          <defs>
+            <linearGradient id="ludoBg" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stopColor="#fde68a" />
+              <stop offset="55%" stopColor="#f59e0b" />
+              <stop offset="100%" stopColor="#b45309" />
+            </linearGradient>
+          </defs>
+          <rect width="320" height="140" fill="url(#ludoBg)" />
+          {/* Wooden cross board motif */}
+          <rect x="115" y="-10" width="90" height="160" rx="12" fill="#fffbeb" opacity="0.92" />
+          <rect x="40" y="34" width="240" height="72" rx="12" fill="#fffbeb" opacity="0.92" />
+          {/* Track wells */}
+          {[70, 100, 130, 190, 220, 250].map((cx) => (
+            <circle key={cx} cx={cx} cy="70" r="10" fill="#fef3c7" stroke="#d97706" strokeWidth="2.5" />
+          ))}
+          {/* Colored finish dots */}
+          <circle cx="160" cy="70" r="15" fill="#fbbf24" stroke="#92400e" strokeWidth="3" />
+          <path d="M160 60 L163 67 L170 67 L164.5 71.5 L166.5 78.5 L160 74 L153.5 78.5 L155.5 71.5 L150 67 L157 67 Z" fill="#fffbeb" />
+          {/* 4 Glossy 3D Wooden Pawns */}
+          {[
+            { cx: 70, cy: 36, body: '#e11d48', top: '#fda4af' },
+            { cx: 250, cy: 36, body: '#0284c7', top: '#7dd3fc' },
+            { cx: 250, cy: 106, body: '#059669', top: '#6ee7b7' },
+            { cx: 70, cy: 106, body: '#d97706', top: '#fde68a' },
+          ].map((p, idx) => (
+            <g key={idx} transform={`translate(${p.cx}, ${p.cy})`}>
+              <ellipse cx="0" cy="14" rx="14" ry="5" fill="rgba(0,0,0,0.22)" />
+              <path d="M-11 12 L-5 -7 L5 -7 L11 12 Z" fill={p.body} stroke="#1f140d" strokeWidth="2" />
+              <circle cx="0" cy="-10" r="9" fill={p.body} stroke="#1f140d" strokeWidth="2" />
+              <circle cx="-3" cy="-13" r="3" fill={p.top} opacity="0.85" />
+            </g>
+          ))}
+          {/* Ivory Die */}
+          <g transform="translate(198, 22) rotate(14)">
+            <rect width="34" height="34" rx="8" fill="#fffdf7" stroke="#78350f" strokeWidth="2.5" />
+            <circle cx="10" cy="10" r="3" fill="#e11d48" />
+            <circle cx="24" cy="10" r="3" fill="#e11d48" />
+            <circle cx="10" cy="17" r="3" fill="#e11d48" />
+            <circle cx="24" cy="17" r="3" fill="#e11d48" />
+            <circle cx="10" cy="24" r="3" fill="#e11d48" />
+            <circle cx="24" cy="24" r="3" fill="#e11d48" />
+          </g>
+        </svg>
+      );
+
+    case 'color-match':
+      return (
+        <svg viewBox="0 0 320 140" className={className} aria-hidden="true" preserveAspectRatio="xMidYMid slice">
+          <defs>
+            <linearGradient id="unoBg" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stopColor="#fb7185" />
+              <stop offset="50%" stopColor="#f59e0b" />
+              <stop offset="100%" stopColor="#0ea5e9" />
+            </linearGradient>
+          </defs>
+          <rect width="320" height="140" fill="url(#unoBg)" />
+          <circle cx="280" cy="20" r="55" fill="rgba(255,255,255,0.14)" />
+          {/* Fanned UNO-style Cards */}
+          {[
+            { x: 75, y: 24, rot: -18, bg: '#e11d48', label: '7' },
+            { x: 118, y: 18, rot: -6, bg: '#10b981', label: '⇄' },
+            { x: 162, y: 18, rot: 7, bg: '#0284c7', label: '+2' },
+            { x: 204, y: 26, rot: 20, bg: '#1e293b', label: '+4' },
+          ].map((c, idx) => (
+            <g key={idx} transform={`translate(${c.x}, ${c.y}) rotate(${c.rot})`}>
+              <rect width="62" height="92" rx="10" fill={c.bg} stroke="#ffffff" strokeWidth="3.5" />
+              <ellipse cx="31" cy="46" rx="22" ry="32" transform="rotate(-14 31 46)" fill="rgba(255,255,255,0.22)" stroke="#ffffff" strokeWidth="2" />
+              <text x="31" y="56" textAnchor="middle" fill="#ffffff" fontSize="26" fontWeight="900" fontFamily="Fredoka, sans-serif">
+                {c.label}
+              </text>
+            </g>
+          ))}
+        </svg>
+      );
+
+    case 'texas-holdem':
+      return (
+        <svg viewBox="0 0 320 140" className={className} aria-hidden="true" preserveAspectRatio="xMidYMid slice">
+          <defs>
+            <radialGradient id="pokerBg" cx="50%" cy="45%" r="70%">
+              <stop offset="0%" stopColor="#1e7a56" />
+              <stop offset="100%" stopColor="#0a3323" />
+            </radialGradient>
+          </defs>
+          <rect width="320" height="140" fill="url(#pokerBg)" />
+          <ellipse cx="160" cy="70" rx="135" ry="52" fill="none" stroke="#fbbf24" strokeOpacity="0.35" strokeWidth="2.5" strokeDasharray="6 6" />
+          {/* Two Aces */}
+          <g transform="translate(96, 18) rotate(-10)">
+            <rect width="64" height="94" rx="10" fill="#fffdf7" stroke="#e2d4bc" strokeWidth="2.5" />
+            <text x="12" y="24" fill="#0f172a" fontSize="18" fontWeight="900">A</text>
+            <text x="32" y="64" textAnchor="middle" fill="#0f172a" fontSize="36">♠</text>
+          </g>
+          <g transform="translate(148, 20) rotate(9)">
+            <rect width="64" height="94" rx="10" fill="#fffdf7" stroke="#e2d4bc" strokeWidth="2.5" />
+            <text x="12" y="24" fill="#dc2626" fontSize="18" fontWeight="900">A</text>
+            <text x="32" y="64" textAnchor="middle" fill="#dc2626" fontSize="36">♥</text>
+          </g>
+          {/* Stacked Striped Clay Chips */}
+          {[
+            { cx: 245, cy: 96, fill: '#e11d48' },
+            { cx: 245, cy: 84, fill: '#0284c7' },
+            { cx: 245, cy: 72, fill: '#f59e0b' },
+          ].map((ch, idx) => (
+            <g key={idx} transform={`translate(${ch.cx}, ${ch.cy})`}>
+              <ellipse cx="0" cy="0" rx="24" ry="13" fill={ch.fill} stroke="#ffffff" strokeWidth="3" strokeDasharray="7 5" />
+              <ellipse cx="0" cy="0" rx="13" ry="7" fill="#fffdf7" />
+            </g>
+          ))}
+        </svg>
+      );
+
+    case 'wizard':
+      return (
+        <svg viewBox="0 0 320 140" className={className} aria-hidden="true" preserveAspectRatio="xMidYMid slice">
+          <defs>
+            <linearGradient id="wizBg" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stopColor="#312e81" />
+              <stop offset="55%" stopColor="#5b21b6" />
+              <stop offset="100%" stopColor="#1e1b4b" />
+            </linearGradient>
+          </defs>
+          <rect width="320" height="140" fill="url(#wizBg)" />
+          {/* Twinkling Stars */}
+          {[
+            [45, 28, 3],
+            [92, 42, 2.5],
+            [250, 26, 3.5],
+            [280, 62, 2.5],
+            [58, 102, 2.5],
+          ].map(([cx, cy, r], i) => (
+            <circle key={i} cx={cx} cy={cy} r={r} fill="#fde68a" />
+          ))}
+          {/* Wizard Hat */}
+          <path d="M110 96 L156 18 L194 96 Z" fill="#4338ca" stroke="#fbbf24" strokeWidth="3" strokeLinejoin="round" />
+          <ellipse cx="152" cy="98" rx="64" ry="15" fill="#3730a3" stroke="#fbbf24" strokeWidth="3" />
+          <path d="M133 78 Q154 84 176 78" fill="none" stroke="#fbbf24" strokeWidth="5" strokeLinecap="round" />
+          {/* Glowing Crystal Orb */}
+          <circle cx="228" cy="86" r="24" fill="#38bdf8" stroke="#bae6fd" strokeWidth="3" />
+          <circle cx="220" cy="78" r="7" fill="#ffffff" opacity="0.65" />
+        </svg>
+      );
+
+    case 'mau-mau':
+      return (
+        <svg viewBox="0 0 320 140" className={className} aria-hidden="true" preserveAspectRatio="xMidYMid slice">
+          <defs>
+            <linearGradient id="mauBg" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stopColor="#f97316" />
+              <stop offset="100%" stopColor="#be123c" />
+            </linearGradient>
+          </defs>
+          <rect width="320" height="140" fill="url(#mauBg)" />
+          <g transform="translate(82, 20) rotate(-14)">
+            <rect width="62" height="90" rx="10" fill="#fffdf7" stroke="#fed7aa" strokeWidth="2.5" />
+            <text x="12" y="24" fill="#0f172a" fontSize="18" fontWeight="900">7</text>
+            <text x="31" y="62" textAnchor="middle" fill="#0f172a" fontSize="34">♣</text>
+          </g>
+          <g transform="translate(132, 16) rotate(2)">
+            <rect width="62" height="90" rx="10" fill="#fffdf7" stroke="#fed7aa" strokeWidth="2.5" />
+            <text x="12" y="24" fill="#dc2626" fontSize="18" fontWeight="900">J</text>
+            <text x="31" y="62" textAnchor="middle" fill="#dc2626" fontSize="34">♥</text>
+          </g>
+          <g transform="translate(184, 24) rotate(16)">
+            <rect width="62" height="90" rx="10" fill="#fffdf7" stroke="#fed7aa" strokeWidth="2.5" />
+            <text x="12" y="24" fill="#0284c7" fontSize="18" fontWeight="900">8</text>
+            <text x="31" y="62" textAnchor="middle" fill="#0284c7" fontSize="34">♦</text>
+          </g>
+        </svg>
+      );
+
+    case 'rummy':
+      return (
+        <svg viewBox="0 0 320 140" className={className} aria-hidden="true" preserveAspectRatio="xMidYMid slice">
+          <defs>
+            <linearGradient id="rumBg" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stopColor="#0f766e" />
+              <stop offset="100%" stopColor="#0e7490" />
+            </linearGradient>
+          </defs>
+          <rect width="320" height="140" fill="url(#rumBg)" />
+          {/* Meld Run: 7-8-9 + Golden Joker */}
+          {[
+            { x: 56, rank: '7', suit: '♥', color: '#dc2626' },
+            { x: 112, rank: '8', suit: '♥', color: '#dc2626' },
+            { x: 168, rank: '9', suit: '♥', color: '#dc2626' },
+          ].map((c) => (
+            <g key={c.rank} transform={`translate(${c.x}, 24)`}>
+              <rect width="58" height="86" rx="9" fill="#fffdf7" stroke="#cbd5e1" strokeWidth="2.5" />
+              <text x="11" y="22" fill={c.color} fontSize="16" fontWeight="900">{c.rank}</text>
+              <text x="29" y="58" textAnchor="middle" fill={c.color} fontSize="30">{c.suit}</text>
+            </g>
+          ))}
+          <g transform="translate(222, 18) rotate(8)">
+            <rect width="58" height="86" rx="9" fill="#fbbf24" stroke="#fffbeb" strokeWidth="3" />
+            <text x="29" y="54" textAnchor="middle" fill="#78350f" fontSize="32" fontWeight="900">★</text>
+          </g>
+        </svg>
+      );
+
+    case 'skat':
+      return (
+        <svg viewBox="0 0 320 140" className={className} aria-hidden="true" preserveAspectRatio="xMidYMid slice">
+          <defs>
+            <linearGradient id="skatBg" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stopColor="#78350f" />
+              <stop offset="100%" stopColor="#14532d" />
+            </linearGradient>
+          </defs>
+          <rect width="320" height="140" fill="url(#skatBg)" />
+          {/* Four Jacks Fan */}
+          {[
+            { x: 76, rot: -15, suit: '♣', color: '#0f172a' },
+            { x: 118, rot: -5, suit: '♠', color: '#0f172a' },
+            { x: 160, rot: 5, suit: '♥', color: '#dc2626' },
+            { x: 202, rot: 15, suit: '♦', color: '#dc2626' },
+          ].map((c, idx) => (
+            <g key={idx} transform={`translate(${c.x}, 22) rotate(${c.rot})`}>
+              <rect width="56" height="84" rx="9" fill="#fffdf7" stroke="#fbbf24" strokeWidth="2.5" />
+              <text x="10" y="21" fill={c.color} fontSize="15" fontWeight="900">J</text>
+              <text x="28" y="56" textAnchor="middle" fill={c.color} fontSize="28">{c.suit}</text>
+            </g>
+          ))}
+        </svg>
+      );
+
+    case 'doppelkopf':
+      return (
+        <svg viewBox="0 0 320 140" className={className} aria-hidden="true" preserveAspectRatio="xMidYMid slice">
+          <defs>
+            <linearGradient id="dokoBg" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stopColor="#881337" />
+              <stop offset="100%" stopColor="#4c1d95" />
+            </linearGradient>
+          </defs>
+          <rect width="320" height="140" fill="url(#dokoBg)" />
+          {/* Twin Queens & Heart 10 */}
+          <g transform="translate(84, 22) rotate(-12)">
+            <rect width="60" height="88" rx="9" fill="#fffdf7" stroke="#fde68a" strokeWidth="2.5" />
+            <text x="11" y="22" fill="#0f172a" fontSize="16" fontWeight="900">Q</text>
+            <text x="30" y="60" textAnchor="middle" fill="#0f172a" fontSize="32">♣</text>
+          </g>
+          <g transform="translate(132, 16)">
+            <rect width="60" height="88" rx="9" fill="#fffdf7" stroke="#fbbf24" strokeWidth="3" />
+            <text x="9" y="22" fill="#dc2626" fontSize="16" fontWeight="900">10</text>
+            <text x="30" y="60" textAnchor="middle" fill="#dc2626" fontSize="32">♥</text>
+          </g>
+          <g transform="translate(182, 22) rotate(12)">
+            <rect width="60" height="88" rx="9" fill="#fffdf7" stroke="#fde68a" strokeWidth="2.5" />
+            <text x="11" y="22" fill="#0f172a" fontSize="16" fontWeight="900">Q</text>
+            <text x="30" y="60" textAnchor="middle" fill="#0f172a" fontSize="32">♣</text>
+          </g>
+        </svg>
+      );
+
+    case 'sandbox':
+    default:
+      return (
+        <svg viewBox="0 0 320 140" className={className} aria-hidden="true" preserveAspectRatio="xMidYMid slice">
+          <defs>
+            <linearGradient id="sandBg" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stopColor="#166534" />
+              <stop offset="100%" stopColor="#0f766e" />
+            </linearGradient>
+          </defs>
+          <rect width="320" height="140" fill="url(#sandBg)" />
+          <g transform="translate(88, 22) rotate(-12)">
+            <rect width="58" height="84" rx="9" fill="#fffdf7" stroke="#fbbf24" strokeWidth="2.5" />
+            <text x="29" y="55" textAnchor="middle" fill="#dc2626" fontSize="32">♥</text>
+          </g>
+          <g transform="translate(142, 20) rotate(8)">
+            <rect width="58" height="84" rx="9" fill="#fffdf7" stroke="#fbbf24" strokeWidth="2.5" />
+            <text x="29" y="55" textAnchor="middle" fill="#0f172a" fontSize="32">♠</text>
+          </g>
+          {/* Twin Dice */}
+          <g transform="translate(212, 48) rotate(-10)">
+            <rect width="36" height="36" rx="8" fill="#fffdf7" stroke="#92400e" strokeWidth="2.5" />
+            <circle cx="11" cy="11" r="3" fill="#0f172a" />
+            <circle cx="25" cy="11" r="3" fill="#0f172a" />
+            <circle cx="18" cy="18" r="3" fill="#0f172a" />
+            <circle cx="11" cy="25" r="3" fill="#0f172a" />
+            <circle cx="25" cy="25" r="3" fill="#0f172a" />
+          </g>
+        </svg>
+      );
+  }
+}
+
+/**
+ * Playful animated tabletop centerpiece for the Start Screen welcoming all ages.
+ */
+export function FamilyHeroArt() {
+  return (
+    <svg viewBox="0 0 360 120" className="mx-auto h-24 w-auto sm:h-28" aria-hidden="true">
+      {/* Soft Glow */}
+      <ellipse cx="180" cy="96" rx="135" ry="18" fill="rgba(245, 158, 11, 0.22)" />
+      {/* Left Red & Blue Wooden Pawns */}
+      <g transform="translate(64, 72)">
+        <ellipse cx="0" cy="18" rx="15" ry="6" fill="rgba(0,0,0,0.28)" />
+        <path d="M-12 16 L-5 -9 L5 -9 L12 16 Z" fill="#e11d48" stroke="#1f140d" strokeWidth="2.5" />
+        <circle cx="0" cy="-13" r="10" fill="#e11d48" stroke="#1f140d" strokeWidth="2.5" />
+        <circle cx="-3" cy="-16" r="3.2" fill="#fda4af" />
+      </g>
+      {/* Fanned Cards in Center */}
+      <g transform="translate(114, 24) rotate(-14)">
+        <rect width="58" height="82" rx="10" fill="#0284c7" stroke="#ffffff" strokeWidth="3" />
+        <text x="29" y="52" textAnchor="middle" fill="#ffffff" fontSize="26" fontWeight="900" fontFamily="Fredoka, sans-serif">
+          +2
+        </text>
+      </g>
+      <g transform="translate(152, 14) rotate(2)">
+        <rect width="60" height="86" rx="10" fill="#fffdf7" stroke="#f59e0b" strokeWidth="3" />
+        <text x="11" y="23" fill="#dc2626" fontSize="16" fontWeight="900">A</text>
+        <text x="30" y="59" textAnchor="middle" fill="#dc2626" fontSize="34">♥</text>
+      </g>
+      <g transform="translate(194, 24) rotate(16)">
+        <rect width="58" height="82" rx="10" fill="#fffdf7" stroke="#cbd5e1" strokeWidth="3" />
+        <text x="11" y="22" fill="#0f172a" fontSize="16" fontWeight="900">K</text>
+        <text x="29" y="56" textAnchor="middle" fill="#0f172a" fontSize="32">♠</text>
+      </g>
+      {/* Right Ivory Die */}
+      <g transform="translate(274, 48) rotate(12)">
+        <rect width="42" height="42" rx="10" fill="#fffdf7" stroke="#92400e" strokeWidth="2.8" />
+        <circle cx="12" cy="12" r="3.6" fill="#e11d48" />
+        <circle cx="30" cy="12" r="3.6" fill="#e11d48" />
+        <circle cx="12" cy="21" r="3.6" fill="#e11d48" />
+        <circle cx="30" cy="21" r="3.6" fill="#e11d48" />
+        <circle cx="12" cy="30" r="3.6" fill="#e11d48" />
+        <circle cx="30" cy="30" r="3.6" fill="#e11d48" />
+      </g>
+      {/* Sparkling Accent Stars */}
+      <path d="M98 18 L101 25 L108 28 L101 31 L98 38 L95 31 L88 28 L95 25 Z" fill="#fbbf24" />
+      <path d="M262 14 L264 19 L269 21 L264 23 L262 28 L260 23 L255 21 L260 19 Z" fill="#34d399" />
+    </svg>
+  );
+}

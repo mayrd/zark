@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Check, Copy, QrCode, X } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
+import { useSound } from '../hooks/useSound';
 import { useI18n } from '../i18n';
 
 interface QrModalProps {
@@ -12,6 +13,7 @@ interface QrModalProps {
 
 export function QrModal({ open, code, joinUrl, onClose }: QrModalProps) {
   const { t } = useI18n();
+  const { play } = useSound();
   const [copied, setCopied] = useState(false);
 
   if (!open) return null;
@@ -19,6 +21,7 @@ export function QrModal({ open, code, joinUrl, onClose }: QrModalProps) {
   const handleCopy = async () => {
     try {
       await navigator.clipboard.writeText(joinUrl);
+      play('tap');
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
@@ -28,50 +31,54 @@ export function QrModal({ open, code, joinUrl, onClose }: QrModalProps) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-md"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-md"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-md rounded-3xl border border-slate-800 bg-slate-950 p-6 text-center shadow-[0_0_60px_rgba(34,211,238,0.14)]"
+        className="zark-panel w-full max-w-md rounded-3xl border-2 p-6 text-center"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2 text-sm font-semibold text-white">
-            <QrCode className="h-4 w-4 text-cyan-400" />
+          <div className="font-display flex items-center gap-2 text-lg font-bold text-[var(--zark-text)]">
+            <QrCode className="h-5 w-5 text-[var(--zark-accent)]" />
             {t.qrModal.title}
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg border border-slate-800 bg-slate-900 p-1.5 text-slate-400 transition hover:text-white"
+            className="btn-tactile btn-tactile-surface flex h-12 w-12 items-center justify-center rounded-2xl"
             aria-label={t.qrModal.close}
           >
-            <X className="h-4 w-4" />
+            <X className="h-6 w-6" />
           </button>
         </div>
 
-        <p className="mt-2 text-left text-xs text-slate-400">{t.qrModal.subtitle}</p>
+        <p className="mt-2 text-left text-sm font-medium text-[var(--zark-text-muted)]">
+          {t.qrModal.subtitle}
+        </p>
 
-        <div className="mx-auto mt-5 inline-flex rounded-2xl border border-cyan-400/30 bg-white p-4 shadow-[0_0_32px_rgba(34,211,238,0.2)]">
-          <QRCodeSVG value={joinUrl} size={210} level="M" bgColor="#ffffff" fgColor="#080b12" />
+        <div className="mx-auto mt-5 inline-flex rounded-3xl border-4 border-[var(--zark-accent)] bg-white p-4 shadow-xl">
+          <QRCodeSVG value={joinUrl} size={220} level="M" bgColor="#ffffff" fgColor="#1c140f" />
         </div>
 
-        <div className="mt-5 rounded-2xl border border-slate-800 bg-slate-900/80 px-4 py-3">
-          <div className="text-[11px] uppercase tracking-widest text-slate-400">
+        <div className="mt-5 rounded-2xl border-2 border-[var(--zark-border)] bg-[var(--zark-panel-alt)] px-4 py-3.5">
+          <div className="text-xs font-extrabold uppercase tracking-widest text-[var(--zark-text-muted)]">
             {t.lobby.roomCodeLabel}
           </div>
-          <div className="mt-1 font-mono text-2xl font-bold tracking-[0.16em] text-cyan-300">
+          <div className="font-display mt-1 text-3xl font-bold tracking-[0.14em] text-[var(--zark-accent)]">
             {code}
           </div>
-          <div className="mt-1 truncate font-mono text-[11px] text-slate-500">{joinUrl}</div>
+          <div className="mt-1 truncate font-mono text-xs text-[var(--zark-text-muted)]">
+            {joinUrl}
+          </div>
         </div>
 
         <button
           type="button"
           onClick={() => void handleCopy()}
-          className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-cyan-400/40 bg-cyan-500/15 px-4 py-2.5 text-sm font-medium text-cyan-200 transition hover:bg-cyan-500/25"
+          className="btn-tactile btn-tactile-gold mt-4 inline-flex min-h-[54px] w-full items-center justify-center gap-2 rounded-2xl px-5 py-3 text-base font-extrabold"
         >
-          {copied ? <Check className="h-4 w-4 text-emerald-300" /> : <Copy className="h-4 w-4" />}
+          {copied ? <Check className="h-5 w-5" /> : <Copy className="h-5 w-5" />}
           {copied ? t.qrModal.copied : t.qrModal.copyLink}
         </button>
       </div>

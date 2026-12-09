@@ -1,20 +1,24 @@
 import { useState } from 'react';
-import { Activity, Layers, Wifi, WifiOff } from 'lucide-react';
+import { SlidersHorizontal, Volume2, VolumeX } from 'lucide-react';
 import { ZARK_VERSION } from '@zark/shared';
 import { ActiveTabletopView } from './components/ActiveTabletopView';
 import { DiagnosticsDrawer } from './components/DiagnosticsDrawer';
 import { LobbyView } from './components/LobbyView';
 import { QrModal } from './components/QrModal';
 import { StartScreen } from './components/StartScreen';
+import { TableOptionsDrawer } from './components/TableOptionsDrawer';
 import { DisplayScaleControl } from './hooks/useDisplayScale';
+import { useSound } from './hooks/useSound';
 import { useWakeLock } from './hooks/useWakeLock';
 import { useZarkRoom } from './hooks/useZarkRoom';
 import { LanguageSwitcher, useI18n } from './i18n';
 
 export function App() {
   const { t } = useI18n();
+  const { enabled: soundEnabled, toggleSound, play } = useSound();
   const zark = useZarkRoom();
   const [diagOpen, setDiagOpen] = useState(false);
+  const [optionsOpen, setOptionsOpen] = useState(false);
   const [qrOpen, setQrOpen] = useState(false);
 
   const wakeLockActive = useWakeLock(Boolean(zark.room));
@@ -25,7 +29,7 @@ export function App() {
 
   return (
     <div
-      className={`studio-surface text-slate-100 ${
+      className={`studio-surface ${
         isFullScreenTabletop ? 'h-[100dvh] w-full overflow-hidden' : 'min-h-screen'
       }`}
     >
@@ -33,54 +37,96 @@ export function App() {
         className={`flex flex-col ${
           isFullScreenTabletop
             ? 'h-full w-full gap-2 p-2 sm:p-3'
-            : 'mx-auto min-h-screen max-w-6xl gap-4 px-3 py-3 sm:px-6 sm:py-4'
+            : 'mx-auto min-h-screen max-w-6xl gap-4 px-3 py-3 sm:px-6 sm:py-5'
         }`}
       >
-        {/* Global Studio Header (collapsed in full-screen tabletop mode to maximize play area) */}
+        {/* Warm Family Studio Header (collapsed in full-screen tabletop mode to maximize play area) */}
         {!isFullScreenTabletop && (
-          <header className="relative z-40 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-800/80 bg-slate-950/75 px-4 py-2.5 backdrop-blur-md">
+          <header className="zark-panel relative z-40 flex flex-wrap items-center justify-between gap-3 rounded-3xl border-2 px-4 py-3 backdrop-blur-md">
             <div className="flex items-center gap-3">
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-cyan-400/30 bg-slate-900 shadow-[0_0_20px_rgba(34,211,238,0.16)]">
-                <Layers className="h-4 w-4 text-cyan-300" />
+              {/* Handcrafted Zark Tabletop Emblem */}
+              <div className="flex h-12 w-12 items-center justify-center rounded-2xl border-2 border-amber-300 bg-gradient-to-br from-amber-400 via-orange-500 to-rose-500 shadow-lg">
+                <svg viewBox="0 0 36 36" className="h-8 w-8" aria-hidden="true">
+                  <rect
+                    x="5"
+                    y="7"
+                    width="15"
+                    height="21"
+                    rx="3"
+                    transform="rotate(-10 12 18)"
+                    fill="#fffdf7"
+                    stroke="#78350f"
+                    strokeWidth="2"
+                  />
+                  <rect
+                    x="15"
+                    y="7"
+                    width="15"
+                    height="21"
+                    rx="3"
+                    transform="rotate(10 22 18)"
+                    fill="#fffdf7"
+                    stroke="#78350f"
+                    strokeWidth="2"
+                  />
+                  <text
+                    x="22"
+                    y="22"
+                    textAnchor="middle"
+                    fill="#dc2626"
+                    fontSize="11"
+                    fontWeight="900"
+                  >
+                    ♥
+                  </text>
+                </svg>
               </div>
+
               <div>
                 <div className="flex items-center gap-2">
-                  <h1 className="text-base font-bold tracking-tight text-white">ZARK</h1>
-                  <span className="hidden rounded-full border border-slate-800 bg-slate-900 px-2 py-0.5 text-[10px] font-medium text-slate-400 sm:inline">
+                  <h1 className="font-display text-2xl font-bold tracking-tight text-[var(--zark-text)]">
+                    ZARK
+                  </h1>
+                  <span className="hidden rounded-xl border border-[var(--zark-border)] bg-[var(--zark-panel-alt)] px-2.5 py-0.5 text-xs font-bold text-[var(--zark-text-muted)] sm:inline">
                     v{ZARK_VERSION}
                   </span>
                 </div>
-                <p className="hidden text-[11px] text-slate-400 md:block">{t.app.subtitle}</p>
+                <p className="hidden text-sm font-medium text-[var(--zark-text-muted)] md:block">
+                  {t.app.subtitle}
+                </p>
               </div>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
               <DisplayScaleControl />
-              <LanguageSwitcher />
+              <div className="hidden sm:block">
+                <LanguageSwitcher />
+              </div>
 
               <button
                 type="button"
-                onClick={() => setDiagOpen(true)}
-                className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-medium transition ${
-                  zark.connState === 'connected'
-                    ? 'border-emerald-400/30 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20'
-                    : 'border-amber-400/30 bg-amber-500/10 text-amber-300 hover:bg-amber-500/20'
-                }`}
-                title={t.app.diagnosticsButton}
+                onClick={toggleSound}
+                title={soundEnabled ? t.options.soundOn : t.options.soundOff}
+                aria-label={soundEnabled ? t.options.soundOn : t.options.soundOff}
+                className="btn-tactile btn-tactile-surface flex h-12 w-12 items-center justify-center rounded-2xl"
               >
-                {zark.connState === 'connected' ? (
-                  <Wifi className="h-3.5 w-3.5" />
+                {soundEnabled ? (
+                  <Volume2 className="h-5 w-5 text-[var(--zark-secondary)]" />
                 ) : (
-                  <WifiOff className="h-3.5 w-3.5" />
+                  <VolumeX className="h-5 w-5 text-[var(--zark-text-muted)]" />
                 )}
-                <span className="hidden sm:inline">
-                  {zark.connState === 'connected'
-                    ? t.app.connected
-                    : zark.connState === 'connecting'
-                      ? t.app.connecting
-                      : t.app.disconnected}
-                </span>
-                <Activity className="h-3 w-3 opacity-70" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  play('tap');
+                  setOptionsOpen(true);
+                }}
+                className="btn-tactile btn-tactile-surface inline-flex min-h-[48px] items-center gap-2 rounded-2xl px-4 py-2 text-sm font-extrabold"
+              >
+                <SlidersHorizontal className="h-5 w-5 text-[var(--zark-accent)]" />
+                <span>{t.options.buttonLabel}</span>
               </button>
             </div>
           </header>
@@ -107,6 +153,7 @@ export function App() {
               onClaimSeat={(edge) => zark.claimSeat(edge)}
               onLeaveSeat={() => zark.leaveSeat()}
               onUpdateAccent={(accentId) => zark.updateProfile({ accentId })}
+              onUpdateAvatar={(avatarId) => zark.updateProfile({ avatarId })}
               onRemovePlayer={zark.removePlayer}
               onLaunchGame={zark.launchGame}
               onLeaveRoom={zark.leaveRoom}
@@ -167,6 +214,14 @@ export function App() {
           onClose={() => setQrOpen(false)}
         />
       )}
+
+      {/* Global Table & Comfort Settings Drawer (Theme, Scale, Language, Sound, Diagnostics) */}
+      <TableOptionsDrawer
+        open={optionsOpen}
+        onClose={() => setOptionsOpen(false)}
+        connState={zark.connState}
+        onOpenDiagnostics={() => setDiagOpen(true)}
+      />
 
       {/* M0 Diagnostics Drawer */}
       <DiagnosticsDrawer

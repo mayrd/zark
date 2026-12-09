@@ -22,9 +22,12 @@ import {
   type TabletopClientState,
 } from '@zark/shared';
 import { QuickItemScaleButtons, useDisplayScale } from '../hooks/useDisplayScale';
+import { useSound } from '../hooks/useSound';
 import { useI18n } from '../i18n';
 import { DiceTrayWidget } from './DiceTrayWidget';
 import { PlayingCard } from './PlayingCard';
+import { PlayerAvatarIcon } from './art/PlayerAvatarIcon';
+import { PokerChipSvg } from './art/PokerChipSvg';
 
 interface CommunityTableSurfaceProps {
   tabletop: TabletopClientState | null;
@@ -118,6 +121,7 @@ export function CommunityTableSurface({
 }: CommunityTableSurfaceProps) {
   const { t } = useI18n();
   const { itemScale } = useDisplayScale();
+  const { play } = useSound();
   const surfaceRef = useRef<HTMLDivElement | null>(null);
   const dragsRef = useRef<Map<number, ActivePointerDrag>>(new Map());
   const lastTapRef = useRef<{ cardId: string; time: number } | null>(null);
@@ -335,32 +339,35 @@ export function CommunityTableSurface({
   return (
     <div className="flex h-full min-h-0 w-full flex-1 flex-col">
       {/* Democratic Game-Aware Tabletop Toolbar (works on Center Screen AND Phones per REQ-001) */}
-      <div className="relative z-30 flex shrink-0 flex-wrap items-center justify-between gap-1.5 border-b border-slate-800/70 bg-slate-950/75 px-2.5 py-2 backdrop-blur-sm">
-        <div className="flex flex-wrap items-center gap-1.5">
+      <div className="zark-panel relative z-30 flex shrink-0 flex-wrap items-center justify-between gap-2 border-b-2 px-3 py-2.5 backdrop-blur-md">
+        {/* Left Controls: Game Actions + Deal */}
+        <div className="flex flex-wrap items-center gap-2">
           {activePack.id === 'sandbox' || activePack.id === 'mau-mau' ? (
             <>
               <button
                 type="button"
-                onClick={() => onSpawnDeck('standard-52')}
-                className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-medium transition ${
-                  tabletop?.deckPreset === 'standard-52'
-                    ? 'border-cyan-400/45 bg-cyan-500/15 text-cyan-200'
-                    : 'border-slate-800 bg-slate-900/90 text-slate-300 hover:border-slate-700'
+                onClick={() => {
+                  play('shuffle');
+                  onSpawnDeck('standard-52');
+                }}
+                className={`btn-tactile inline-flex min-h-[48px] items-center gap-1.5 rounded-2xl px-3.5 py-2 text-sm font-extrabold ${
+                  tabletop?.deckPreset === 'standard-52' ? 'btn-tactile-gold' : 'btn-tactile-surface'
                 }`}
               >
-                <Layers className="h-3 w-3" />
+                <Layers className="h-4 w-4" />
                 {t.tabletop.deck52}
               </button>
               <button
                 type="button"
-                onClick={() => onSpawnDeck('skat-32')}
-                className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-medium transition ${
-                  tabletop?.deckPreset === 'skat-32'
-                    ? 'border-violet-400/45 bg-violet-500/15 text-violet-200'
-                    : 'border-slate-800 bg-slate-900/90 text-slate-300 hover:border-slate-700'
+                onClick={() => {
+                  play('shuffle');
+                  onSpawnDeck('skat-32');
+                }}
+                className={`btn-tactile inline-flex min-h-[48px] items-center gap-1.5 rounded-2xl px-3.5 py-2 text-sm font-extrabold ${
+                  tabletop?.deckPreset === 'skat-32' ? 'btn-tactile-gold' : 'btn-tactile-surface'
                 }`}
               >
-                <Layers className="h-3 w-3" />
+                <Layers className="h-4 w-4" />
                 {t.tabletop.deck32}
               </button>
             </>
@@ -369,10 +376,13 @@ export function CommunityTableSurface({
           {activePack.id !== 'sandbox' && (
             <button
               type="button"
-              onClick={onNewRound}
-              className="inline-flex items-center gap-1 rounded-lg border border-cyan-400/40 bg-cyan-500/15 px-2.5 py-1 text-[11px] font-semibold text-cyan-200 transition hover:bg-cyan-500/25"
+              onClick={() => {
+                play('shuffle');
+                onNewRound();
+              }}
+              className="btn-tactile btn-tactile-gold inline-flex min-h-[48px] items-center gap-1.5 rounded-2xl px-4 py-2 text-sm font-extrabold"
             >
-              <RefreshCw className="h-3 w-3" />
+              <RefreshCw className="h-4 w-4" />
               {t.assisted.newRound}
             </button>
           )}
@@ -381,10 +391,13 @@ export function CommunityTableSurface({
             <button
               type="button"
               disabled={tabletop?.holdemStage === 'river'}
-              onClick={onDealHoldemStage}
-              className="inline-flex items-center gap-1 rounded-lg border border-amber-400/45 bg-amber-500/20 px-2.5 py-1 text-[11px] font-semibold text-amber-200 transition hover:bg-amber-500/30 disabled:opacity-40"
+              onClick={() => {
+                play('card');
+                onDealHoldemStage();
+              }}
+              className="btn-tactile btn-tactile-emerald inline-flex min-h-[48px] items-center gap-1.5 rounded-2xl px-4 py-2 text-sm font-extrabold disabled:opacity-40"
             >
-              <Sparkles className="h-3 w-3" />
+              <Sparkles className="h-4 w-4" />
               {holdemStageLabel}
             </button>
           )}
@@ -393,14 +406,15 @@ export function CommunityTableSurface({
             <button
               type="button"
               disabled={!hasSeatedPlayers}
-              onClick={() => setPickerMode((m) => (m === 'award_pot' ? 'none' : 'award_pot'))}
-              className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition disabled:opacity-40 ${
-                pickerMode === 'award_pot'
-                  ? 'border-amber-300 bg-amber-400 text-slate-950'
-                  : 'border-amber-400/35 bg-amber-500/10 text-amber-200 hover:bg-amber-500/20'
+              onClick={() => {
+                play('tap');
+                setPickerMode((m) => (m === 'award_pot' ? 'none' : 'award_pot'));
+              }}
+              className={`btn-tactile inline-flex min-h-[48px] items-center gap-1.5 rounded-2xl px-4 py-2 text-sm font-extrabold disabled:opacity-40 ${
+                pickerMode === 'award_pot' ? 'btn-tactile-gold' : 'btn-tactile-surface'
               }`}
             >
-              <Coins className="h-3 w-3" />
+              <Coins className="h-4 w-4 text-[var(--zark-accent)]" />
               {t.assisted.awardPot}
             </button>
           )}
@@ -409,20 +423,21 @@ export function CommunityTableSurface({
             <button
               type="button"
               disabled={!hasSeatedPlayers}
-              onClick={() => setPickerMode((m) => (m === 'claim_trick' ? 'none' : 'claim_trick'))}
-              className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition disabled:opacity-40 ${
-                pickerMode === 'claim_trick'
-                  ? 'border-violet-300 bg-violet-400 text-slate-950'
-                  : 'border-violet-400/40 bg-violet-500/15 text-violet-200 hover:bg-violet-500/25'
+              onClick={() => {
+                play('tap');
+                setPickerMode((m) => (m === 'claim_trick' ? 'none' : 'claim_trick'));
+              }}
+              className={`btn-tactile inline-flex min-h-[48px] items-center gap-1.5 rounded-2xl px-4 py-2 text-sm font-extrabold disabled:opacity-40 ${
+                pickerMode === 'claim_trick' ? 'btn-tactile-gold' : 'btn-tactile-surface'
               }`}
             >
-              <Trophy className="h-3 w-3" />
+              <Trophy className="h-4 w-4 text-[var(--zark-accent)]" />
               {t.assisted.claimTrick}
             </button>
           )}
 
-          <div className="inline-flex items-center overflow-hidden rounded-lg border border-slate-800 bg-slate-900/90">
-            <span className="px-1.5 text-[10px] font-medium text-slate-400">
+          <div className="inline-flex min-h-[48px] items-center overflow-hidden rounded-2xl border-2 border-[var(--zark-border)] bg-[var(--zark-panel-alt)]">
+            <span className="px-3 text-sm font-bold text-[var(--zark-text-muted)]">
               {t.tabletop.dealLabel}
             </span>
             {[1, 5].map((count) => (
@@ -430,8 +445,11 @@ export function CommunityTableSurface({
                 key={count}
                 type="button"
                 disabled={!hasSeatedPlayers || communityCards.length === 0}
-                onClick={() => onDealCards(count)}
-                className="border-l border-slate-800 px-1.5 py-1 font-mono text-[11px] font-semibold text-emerald-300 transition hover:bg-emerald-500/15 disabled:opacity-35"
+                onClick={() => {
+                  play('card');
+                  onDealCards(count);
+                }}
+                className="flex h-11 min-w-[44px] items-center justify-center border-l border-[var(--zark-border)] px-3 font-mono text-sm font-extrabold text-[var(--zark-secondary)] transition hover:bg-black/15 disabled:opacity-35"
               >
                 +{count}
               </button>
@@ -439,28 +457,34 @@ export function CommunityTableSurface({
           </div>
         </div>
 
-        {/* Right Controls: Turn + Reverse + Shuffle + Recall + Item Zoom + Flat Rotate */}
-        <div className="flex flex-wrap items-center gap-1.5">
+        {/* Right Controls: Turn + Reverse + Shuffle + Recall + Dice + Item Zoom */}
+        <div className="flex flex-wrap items-center gap-2">
           {activePack.modules.turnTracker && hasSeatedPlayers && (
             <button
               type="button"
-              onClick={onAdvanceTurn}
-              className="inline-flex items-center gap-1 rounded-lg border border-emerald-400/35 bg-emerald-500/10 px-2 py-1 text-[11px] font-medium text-emerald-200 transition hover:bg-emerald-500/20"
+              onClick={() => {
+                play('tap');
+                onAdvanceTurn();
+              }}
+              className="btn-tactile btn-tactile-emerald inline-flex min-h-[48px] items-center gap-1.5 rounded-2xl px-4 py-2 text-sm font-extrabold"
             >
               <span>{t.assisted.nextTurn}</span>
-              <ChevronRight className="h-3 w-3" />
+              <ChevronRight className="h-4 w-4" />
             </button>
           )}
 
           {activePack.modules.reverseDirection && (
             <button
               type="button"
-              onClick={onReverseDirection}
-              className="inline-flex items-center gap-1 rounded-lg border border-slate-800 bg-slate-900/90 px-2 py-1 text-[11px] font-medium text-slate-200 transition hover:border-rose-400/40 hover:text-rose-200"
+              onClick={() => {
+                play('tap');
+                onReverseDirection();
+              }}
+              className="btn-tactile btn-tactile-surface inline-flex min-h-[48px] items-center gap-1.5 rounded-2xl px-3.5 py-2 text-sm font-bold"
               title={t.assisted.reverse}
             >
-              <ArrowLeftRight className="h-3 w-3 text-rose-400" />
-              <span className="font-mono text-[10px]">
+              <ArrowLeftRight className="h-4 w-4 text-rose-400" />
+              <span className="font-mono text-base font-extrabold">
                 {tabletop?.turnDirection === -1 ? '↺' : '↻'}
               </span>
             </button>
@@ -468,34 +492,41 @@ export function CommunityTableSurface({
 
           <button
             type="button"
-            onClick={onShuffleDeck}
+            onClick={() => {
+              play('shuffle');
+              onShuffleDeck();
+            }}
             disabled={communityCards.length === 0}
-            className="inline-flex items-center gap-1 rounded-lg border border-slate-800 bg-slate-900/90 px-2 py-1 text-[11px] font-medium text-slate-200 transition hover:border-cyan-400/40 hover:text-cyan-200 disabled:opacity-35"
+            className="btn-tactile btn-tactile-surface inline-flex min-h-[48px] items-center gap-1.5 rounded-2xl px-3.5 py-2 text-sm font-bold disabled:opacity-35"
           >
-            <Shuffle className="h-3 w-3 text-cyan-400" />
+            <Shuffle className="h-4 w-4 text-[var(--zark-accent)]" />
             <span className="hidden sm:inline">{t.tabletop.shuffle}</span>
           </button>
 
           <button
             type="button"
-            onClick={onRecallAll}
-            className="inline-flex items-center gap-1 rounded-lg border border-slate-800 bg-slate-900/90 px-2 py-1 text-[11px] font-medium text-slate-200 transition hover:border-amber-400/40 hover:text-amber-200"
+            onClick={() => {
+              play('shuffle');
+              onRecallAll();
+            }}
+            className="btn-tactile btn-tactile-surface flex h-12 w-12 items-center justify-center rounded-2xl"
             title={t.tabletop.recallAll}
           >
-            <RotateCcw className="h-3 w-3 text-amber-400" />
+            <RotateCcw className="h-5 w-5 text-[var(--zark-accent)]" />
           </button>
 
           {activePack.modules.diceTray && onRollDice && (
             <button
               type="button"
-              onClick={() => setDiceTrayOpen((v) => !v)}
-              className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-medium transition ${
-                diceTrayOpen
-                  ? 'border-cyan-400/50 bg-cyan-500/20 text-cyan-200'
-                  : 'border-slate-800 bg-slate-900/90 text-slate-200 hover:border-cyan-400/40'
+              onClick={() => {
+                play('tap');
+                setDiceTrayOpen((v) => !v);
+              }}
+              className={`btn-tactile inline-flex min-h-[48px] items-center gap-1.5 rounded-2xl px-3.5 py-2 text-sm font-extrabold ${
+                diceTrayOpen ? 'btn-tactile-gold' : 'btn-tactile-surface'
               }`}
             >
-              <Dices className="h-3 w-3 text-cyan-400" />
+              <Dices className="h-5 w-5" />
               {t.board.diceTray}
             </button>
           )}
@@ -506,14 +537,12 @@ export function CommunityTableSurface({
             <button
               type="button"
               onClick={onToggleFlatTableRotate}
-              className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-medium transition ${
-                flatTableRotate
-                  ? 'border-emerald-400/45 bg-emerald-500/15 text-emerald-200'
-                  : 'border-slate-800 bg-slate-900/90 text-slate-400 hover:text-slate-200'
+              className={`btn-tactile flex h-12 w-12 items-center justify-center rounded-2xl ${
+                flatTableRotate ? 'btn-tactile-emerald' : 'btn-tactile-surface'
               }`}
               title={t.tabletop.flatTableMode}
             >
-              <RotateCw className="h-3 w-3" />
+              <RotateCw className="h-5 w-5" />
             </button>
           )}
         </div>
@@ -521,11 +550,11 @@ export function CommunityTableSurface({
 
       {/* Inline Quick Player Picker Bar for Award Pot or Claim Trick */}
       {pickerMode !== 'none' && (
-        <div className="relative z-30 flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-slate-800 bg-slate-900/95 px-3 py-2 text-xs">
-          <span className="font-medium text-slate-300">
+        <div className="zark-panel relative z-30 flex shrink-0 flex-wrap items-center justify-between gap-2.5 border-b-2 px-4 py-3 text-sm">
+          <span className="font-display text-base font-bold text-[var(--zark-text)]">
             {pickerMode === 'award_pot' ? t.assisted.awardPotTo : t.assisted.claimTrickFor}:
           </span>
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-2">
             {seatedPlayers.map((p) => {
               const accent = getSeatAccent(p.accentId);
               return (
@@ -533,14 +562,15 @@ export function CommunityTableSurface({
                   key={p.id}
                   type="button"
                   onClick={() => {
+                    play('win');
                     if (pickerMode === 'award_pot') onAwardPot(p.id);
                     if (pickerMode === 'claim_trick') onClaimTrick(p.id);
                     setPickerMode('none');
                   }}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-slate-700 bg-slate-950 px-2.5 py-1 text-xs font-semibold text-white transition hover:scale-105"
-                  style={{ borderColor: accent.hex, boxShadow: `0 0 12px ${accent.glow}` }}
+                  className="btn-tactile inline-flex min-h-[46px] items-center gap-2 rounded-2xl border-2 bg-[var(--zark-panel-alt)] px-3.5 py-1.5 text-sm font-extrabold text-[var(--zark-text)] hover:scale-105"
+                  style={{ borderColor: accent.hex }}
                 >
-                  <span className="h-2 w-2 rounded-full" style={{ backgroundColor: accent.hex }} />
+                  <PlayerAvatarIcon avatarId={p.avatarId} className="h-6 w-6" />
                   {p.name}
                 </button>
               );
@@ -552,7 +582,7 @@ export function CommunityTableSurface({
                   onResetChips();
                   setPickerMode('none');
                 }}
-                className="rounded-full border border-slate-700 bg-slate-800 px-2.5 py-1 text-[11px] text-slate-300 hover:text-white"
+                className="btn-tactile btn-tactile-surface min-h-[46px] rounded-2xl px-3.5 py-1.5 text-sm font-bold"
               >
                 {t.assisted.resetChips}
               </button>
@@ -572,25 +602,25 @@ export function CommunityTableSurface({
         />
       )}
 
-      {/* Interactive Multi-Touch Card Surface */}
+      {/* Interactive Multi-Touch Card Felt Surface */}
       <div
         ref={surfaceRef}
         className={`relative min-h-0 flex-1 touch-none select-none overflow-visible ${
-          compact ? 'min-h-[210px]' : ''
+          compact ? 'min-h-[240px]' : ''
         }`}
       >
-        {/* Declarative Glowing Table Mat Zones for the active Game Pack */}
+        {/* Declarative Gold-Trimmed Felt Mat Zones */}
         {activePack.zones.map((zone) => {
           const isPot = zone.kind === 'pot';
           return (
             <div
               key={zone.id}
-              className={`pointer-events-none absolute flex flex-col items-center justify-center rounded-2xl border border-dashed ${
+              className={`pointer-events-none absolute flex flex-col items-center rounded-2xl border-2 border-dashed ${
                 isPot
-                  ? 'border-amber-400/45 bg-amber-500/8 shadow-[inset_0_0_24px_rgba(251,191,36,0.1)]'
+                  ? 'justify-center border-amber-300/75 bg-amber-400/15 shadow-[inset_0_0_24px_rgba(251,191,36,0.2)]'
                   : zone.kind === 'trump' || zone.kind === 'blind'
-                    ? 'border-violet-400/35 bg-violet-500/5'
-                    : 'border-slate-700/70 bg-slate-950/30'
+                    ? 'justify-start border-amber-200/50 bg-black/15 pt-1.5'
+                    : 'justify-start border-white/25 bg-black/15 pt-1.5'
               }`}
               style={{
                 left: `${zone.x * 100}%`,
@@ -601,17 +631,19 @@ export function CommunityTableSurface({
               }}
             >
               {isPot ? (
-                <div className="flex items-center gap-2 text-amber-300">
-                  <Coins className="h-4 w-4" />
-                  <span className="text-[10px] font-semibold uppercase tracking-widest">
-                    {t.zones.pot}
-                  </span>
-                  <span className="font-mono text-base font-extrabold text-amber-200">
-                    {(tabletop?.pot ?? 0).toLocaleString()}
-                  </span>
+                <div className="flex items-center gap-2.5 text-amber-100">
+                  <PokerChipSvg label="$" color="amber" size={34} />
+                  <div className="text-left">
+                    <div className="text-xs font-extrabold uppercase tracking-widest text-amber-200">
+                      {t.zones.pot}
+                    </div>
+                    <div className="font-display text-xl font-bold leading-none text-white">
+                      {(tabletop?.pot ?? 0).toLocaleString()}
+                    </div>
+                  </div>
                 </div>
               ) : (
-                <span className="text-[9px] font-semibold uppercase tracking-widest text-slate-500/90">
+                <span className="font-display text-xs font-bold uppercase tracking-widest text-white/65">
                   {t.zones[zone.kind]}
                 </span>
               )}
@@ -622,12 +654,14 @@ export function CommunityTableSurface({
         {/* Empty table prompt */}
         {communityCards.length === 0 && (
           <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-6 text-center">
-            <Sparkles className="h-5 w-5 text-cyan-400/60" />
-            <p className="mt-2 max-w-xs text-xs text-slate-500">{t.tabletop.emptyTableHint}</p>
+            <Sparkles className="h-7 w-7 text-amber-300/80" />
+            <p className="mt-2 max-w-sm text-base font-bold text-white/80">
+              {t.tabletop.emptyTableHint}
+            </p>
           </div>
         )}
 
-        {/* Rendered Community Cards */}
+        {/* Rendered Handcrafted Community Cards */}
         {visibleCards.map((card) => {
           const override = localOverrides[card.id];
           const x = override ? override.x : card.x;
@@ -664,7 +698,7 @@ export function CommunityTableSurface({
                 fourColorSuits={fourColorSuits}
                 size={compact ? 'sm' : 'md'}
                 dragging={isLocalDrag || isRemoteDrag}
-                dragAccentId={card.lockedBy?.accentId ?? (isLocalDrag ? 'cyan' : undefined)}
+                dragAccentId={card.lockedBy?.accentId ?? (isLocalDrag ? 'amber' : undefined)}
                 stackBadge={card.id === topDrawCardId ? drawPileCount : undefined}
               />
             </div>
@@ -673,8 +707,8 @@ export function CommunityTableSurface({
 
         {/* Split-Mode Pull-Down Target Banner (Phones-Only REQ-001) */}
         {anyPullBelow && (
-          <div className="pointer-events-none absolute inset-x-3 bottom-2 z-50 flex items-center justify-center gap-1.5 rounded-xl border border-violet-400/70 bg-violet-500/25 px-3 py-1.5 text-xs font-semibold text-violet-100 shadow-[0_0_24px_rgba(167,139,250,0.45)] backdrop-blur-md">
-            <ArrowDown className="h-3.5 w-3.5 animate-bounce" />
+          <div className="pointer-events-none absolute inset-x-3 bottom-3 z-50 flex items-center justify-center gap-2 rounded-2xl border-2 border-amber-300 bg-amber-500/90 px-4 py-2.5 text-sm font-extrabold text-[#1f1408] shadow-xl">
+            <ArrowDown className="h-5 w-5 animate-bounce" />
             {t.tabletop.dropToPullHand}
           </div>
         )}

@@ -5,10 +5,13 @@ import {
   getSeatAccent,
   type DiceState,
   type LudoBoardState,
+  type LudoCorner,
   type RoomPlayer,
 } from '@zark/shared';
+import { useSound } from '../hooks/useSound';
 import { useI18n } from '../i18n';
 import { DieFace } from './DieFace';
+import { PlayerAvatarIcon } from './art/PlayerAvatarIcon';
 
 interface LudoPhoneControllerProps {
   ludo: LudoBoardState;
@@ -20,6 +23,13 @@ interface LudoPhoneControllerProps {
   onAdvanceTurn: () => void;
 }
 
+const CORNER_HEX: Record<LudoCorner, string> = {
+  0: '#e11d48',
+  1: '#0284c7',
+  2: '#059669',
+  3: '#d97706',
+};
+
 export function LudoPhoneController({
   ludo,
   dice,
@@ -30,13 +40,15 @@ export function LudoPhoneController({
   onAdvanceTurn,
 }: LudoPhoneControllerProps) {
   const { t } = useI18n();
+  const { play } = useSound();
   const swipeStartYRef = useRef<number | null>(null);
   const [swipeDy, setSwipeDy] = useState(0);
 
   const myCornerMeta = currentPlayer
     ? LUDO_CORNER_META.find((m) => ludo.corners[m.corner] === currentPlayer.id) ?? null
     : null;
-  const accent = getSeatAccent(myCornerMeta?.accentId ?? currentPlayer?.accentId ?? 'cyan');
+  const fallbackAccent = getSeatAccent(currentPlayer?.accentId ?? 'amber');
+  const teamHex = myCornerMeta ? CORNER_HEX[myCornerMeta.corner] : fallbackAccent.hex;
 
   const myPawns = myCornerMeta
     ? ludo.pawns.filter((p) => p.corner === myCornerMeta.corner)
@@ -48,13 +60,13 @@ export function LudoPhoneController({
   const isMyTurn = Boolean(currentPlayer && turnPlayerId === currentPlayer.id);
 
   const triggerRoll = () => {
+    play('dice');
     if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
       navigator.vibrate?.(18);
     }
     onRollDice();
   };
 
-  // Swipe up OR tap on the giant Die Pad to toss the die onto the shared board!
   const handleDiePadPointerDown = (e: PointerEvent<HTMLDivElement>) => {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     swipeStartYRef.current = e.clientY;
@@ -78,7 +90,6 @@ export function LudoPhoneController({
     swipeStartYRef.current = null;
     setSwipeDy(0);
 
-    // Either a clean tap (|dy| < 12) or an upward swipe (dy < -36) rolls the die!
     if (Math.abs(dy) < 12 || dy < -36) {
       triggerRoll();
     }
@@ -86,43 +97,43 @@ export function LudoPhoneController({
 
   return (
     <section
-      className="relative overflow-hidden rounded-3xl border bg-slate-950/95 p-4 shadow-2xl"
+      className="zark-panel relative overflow-hidden rounded-3xl border-[3px] p-5"
       style={{
-        borderColor: isMyTurn ? accent.hex : `${accent.hex}55`,
-        boxShadow: isMyTurn ? `0 0 36px ${accent.glow}` : undefined,
+        borderColor: isMyTurn ? teamHex : `${teamHex}88`,
+        boxShadow: isMyTurn ? `0 0 32px ${teamHex}44` : undefined,
       }}
     >
-      {/* Top Team Glow Bar */}
+      {/* Top Team Ribbon */}
       <div
-        className="pointer-events-none absolute inset-x-0 top-0 h-1"
-        style={{ background: `linear-gradient(90deg, transparent, ${accent.hex}, transparent)` }}
+        className="pointer-events-none absolute inset-x-0 top-0 h-2"
+        style={{ backgroundColor: teamHex }}
       />
 
-      {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2.5">
+      {/* Header with Avatar & Big Next Turn Button */}
+      <div className="mt-1 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
           <div
-            className="flex h-8 w-8 items-center justify-center rounded-xl text-xs font-bold text-slate-950"
-            style={{ backgroundColor: accent.hex }}
+            className="flex h-12 w-12 items-center justify-center rounded-2xl border-2 border-white/80 shadow-md"
+            style={{ backgroundColor: teamHex }}
           >
-            {currentPlayer?.initials ?? '??'}
+            <PlayerAvatarIcon avatarId={currentPlayer?.avatarId} className="h-9 w-9" />
           </div>
           <div>
-            <div className="flex items-center gap-1.5">
-              <h2 className="text-sm font-semibold text-white">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="font-display text-lg font-bold text-[var(--zark-text)]">
                 {currentPlayer?.name ?? t.games.ludo.title}
               </h2>
               {isMyTurn && (
                 <span
-                  className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold text-slate-950"
-                  style={{ backgroundColor: accent.hex }}
+                  className="inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-extrabold text-white shadow"
+                  style={{ backgroundColor: teamHex }}
                 >
-                  <Sparkles className="h-2.5 w-2.5" />
+                  <Sparkles className="h-3.5 w-3.5" />
                   {t.assisted.turn}
                 </span>
               )}
             </div>
-            <p className="text-[11px] text-slate-400">
+            <p className="text-sm font-medium text-[var(--zark-text-muted)]">
               {myCornerMeta ? t.board.swipeUpToRoll : t.board.spectatingBoard}
             </p>
           </div>
@@ -130,11 +141,14 @@ export function LudoPhoneController({
 
         <button
           type="button"
-          onClick={onAdvanceTurn}
-          className="inline-flex items-center gap-1 rounded-xl border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs font-medium text-slate-200 hover:border-cyan-400/40"
+          onClick={() => {
+            play('tap');
+            onAdvanceTurn();
+          }}
+          className="btn-tactile btn-tactile-emerald inline-flex min-h-[48px] items-center gap-1.5 rounded-2xl px-4 py-2 text-sm font-extrabold"
         >
           {t.assisted.nextTurn}
-          <ChevronRight className="h-3.5 w-3.5" />
+          <ChevronRight className="h-4 w-4" />
         </button>
       </div>
 
@@ -147,7 +161,7 @@ export function LudoPhoneController({
           swipeStartYRef.current = null;
           setSwipeDy(0);
         }}
-        className="mt-4 flex cursor-pointer touch-none select-none flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-slate-700/80 bg-slate-900/55 py-5 transition hover:border-cyan-400/50"
+        className="mt-4 flex cursor-pointer touch-none select-none flex-col items-center justify-center gap-3.5 rounded-3xl border-[3px] border-dashed border-[var(--zark-border-strong)] bg-[var(--zark-panel-alt)] py-6 transition hover:border-[var(--zark-accent)]"
       >
         <div
           style={{
@@ -155,33 +169,28 @@ export function LudoPhoneController({
             transition: swipeDy === 0 ? 'transform 180ms ease-out' : 'none',
           }}
         >
-          <DieFace
-            value={dieValue}
-            size="lg"
-            accentHex={accent.hex}
-            rollKey={dice.rollNonce}
-          />
+          <DieFace value={dieValue} size="lg" accentHex={teamHex} rollKey={dice.rollNonce} />
         </div>
 
-        <div className="flex flex-col items-center gap-1 text-center">
-          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-white">
-            <ArrowUp className="h-3.5 w-3.5 text-cyan-400" />
+        <div className="flex flex-col items-center gap-1.5 text-center">
+          <span className="font-display inline-flex items-center gap-2 text-base font-bold text-[var(--zark-text)]">
+            <ArrowUp className="h-5 w-5 text-[var(--zark-accent)]" />
             {t.board.swipeUpToRoll}
           </span>
           {activeRoll === 6 && (
-            <span className="rounded-full border border-emerald-400/40 bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-bold text-emerald-200">
+            <span className="rounded-full bg-emerald-500 px-3.5 py-1 text-sm font-extrabold text-white shadow">
               {t.board.bonusRoll}
             </span>
           )}
           {activeRoll !== null && ludo.validMoves.length === 0 && isMyTurn && (
-            <span className="text-[11px] text-amber-300">{t.board.noValidMoves}</span>
+            <span className="text-sm font-bold text-amber-500">{t.board.noValidMoves}</span>
           )}
         </div>
       </div>
 
-      {/* 4 Pawn Quick-Action Cards */}
+      {/* 4 Giant Kid- & Elder-Friendly Pawn Action Cards */}
       {myPawns.length > 0 && (
-        <div className="mt-4 grid grid-cols-2 gap-2.5">
+        <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
           {myPawns.map((pawn) => {
             const move = validMoveMap.get(pawn.id);
             const statusText =
@@ -208,51 +217,54 @@ export function LudoPhoneController({
                 disabled={!move}
                 onClick={() => {
                   if (!move) return;
+                  play(move.willCapture ? 'capture' : 'pawn');
                   if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
                     navigator.vibrate?.(16);
                   }
                   onMovePawn(pawn.id);
                 }}
-                className={`flex items-center justify-between gap-2 rounded-2xl border px-3 py-2.5 text-left transition ${
+                className={`btn-tactile flex min-h-[64px] items-center justify-between gap-2.5 rounded-2xl border-2 border-b-4 px-4 py-3 text-left transition ${
                   move
-                    ? 'cursor-pointer bg-slate-900 hover:brightness-110 active:scale-[0.98]'
-                    : 'cursor-default border-slate-800/80 bg-slate-900/40 opacity-55'
+                    ? 'cursor-pointer bg-[var(--zark-panel-solid)] hover:brightness-105'
+                    : 'cursor-default border-[var(--zark-border)] bg-[var(--zark-panel-alt)]/55 opacity-60'
                 }`}
                 style={
                   move
                     ? {
-                        borderColor: accent.hex,
-                        boxShadow: `0 0 18px ${accent.glow}`,
+                        borderColor: teamHex,
+                        boxShadow: `0 6px 18px ${teamHex}33`,
                       }
                     : undefined
                 }
               >
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-3">
                   <span
-                    className="flex h-7 w-7 items-center justify-center rounded-full font-mono text-xs font-black text-slate-950"
-                    style={{ backgroundColor: accent.hex }}
+                    className="font-display flex h-10 w-10 items-center justify-center rounded-full border-2 border-white text-base font-black text-white shadow"
+                    style={{ backgroundColor: teamHex }}
                   >
                     {pawn.pawnIndex + 1}
                   </span>
                   <div>
-                    <div className="text-xs font-semibold text-white">
+                    <div className="text-base font-extrabold text-[var(--zark-text)]">
                       {t.board.pawnLabel} {pawn.pawnIndex + 1}
                     </div>
-                    <div className="text-[10px] text-slate-400">{statusText}</div>
+                    <div className="text-sm font-medium text-[var(--zark-text-muted)]">
+                      {statusText}
+                    </div>
                   </div>
                 </div>
 
                 {move && actionLabel && (
                   <span
-                    className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[10px] font-bold text-slate-950"
-                    style={{ backgroundColor: move.willCapture ? '#fb7185' : accent.hex }}
+                    className="inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-sm font-extrabold text-white shadow"
+                    style={{ backgroundColor: move.willCapture ? '#e11d48' : teamHex }}
                   >
                     {move.willCapture ? (
-                      <Swords className="h-3 w-3" />
+                      <Swords className="h-4 w-4" />
                     ) : move.isEnterFinish ? (
-                      <Trophy className="h-3 w-3" />
+                      <Trophy className="h-4 w-4" />
                     ) : (
-                      <Dices className="h-3 w-3" />
+                      <Dices className="h-4 w-4" />
                     )}
                     {actionLabel}
                   </span>

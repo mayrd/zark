@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type PointerEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
 import { ChevronRight, Dices, RefreshCw, Sparkles, Trophy } from 'lucide-react';
 import {
   LUDO_CORNER_META,
@@ -6,7 +6,6 @@ import {
   LUDO_HOME_COORDS,
   LUDO_TRACK_COORDS,
   getLudoCoord,
-  getSeatAccent,
   ludoPositionsEqual,
   type DiceState,
   type LudoBoardState,
@@ -16,8 +15,11 @@ import {
   type RoomPlayer,
 } from '@zark/shared';
 import { QuickItemScaleButtons, useDisplayScale } from '../hooks/useDisplayScale';
+import { useSound } from '../hooks/useSound';
 import { useI18n } from '../i18n';
+import { ConfettiBurst } from './ConfettiBurst';
 import { DieFace } from './DieFace';
+import { PlayerAvatarIcon } from './art/PlayerAvatarIcon';
 
 interface LudoBoardSurfaceProps {
   ludo: LudoBoardState;
@@ -43,12 +45,49 @@ interface PawnDragState {
   nearestSlot: LudoPosition | null;
 }
 
+/** Rich classic wooden board-game team colors with high contrast in all 3 themes */
+const CORNER_STYLE: Record<
+  LudoCorner,
+  { fill: string; dark: string; light: string; glow: string; softBg: string }
+> = {
+  0: {
+    fill: '#e11d48',
+    dark: '#881337',
+    light: '#fda4af',
+    glow: 'rgba(225, 29, 72, 0.45)',
+    softBg: 'rgba(225, 29, 72, 0.16)',
+  },
+  1: {
+    fill: '#0284c7',
+    dark: '#0c4a6e',
+    light: '#7dd3fc',
+    glow: 'rgba(2, 132, 199, 0.45)',
+    softBg: 'rgba(2, 132, 199, 0.16)',
+  },
+  2: {
+    fill: '#059669',
+    dark: '#064e3b',
+    light: '#6ee7b7',
+    glow: 'rgba(5, 150, 105, 0.45)',
+    softBg: 'rgba(5, 150, 105, 0.16)',
+  },
+  3: {
+    fill: '#d97706',
+    dark: '#78350f',
+    light: '#fde68a',
+    glow: 'rgba(217, 119, 6, 0.45)',
+    softBg: 'rgba(217, 119, 6, 0.18)',
+  },
+};
+
 const GRID_SIZE = 11;
+const BOARD_PAD_PCT = 3.5;
+const BOARD_SPAN_PCT = 100 - BOARD_PAD_PCT * 2;
 
 function cellCenterPct(col: number, row: number): { x: number; y: number } {
   return {
-    x: ((col + 0.5) / GRID_SIZE) * 100,
-    y: ((row + 0.5) / GRID_SIZE) * 100,
+    x: BOARD_PAD_PCT + ((col + 0.5) / GRID_SIZE) * BOARD_SPAN_PCT,
+    y: BOARD_PAD_PCT + ((row + 0.5) / GRID_SIZE) * BOARD_SPAN_PCT,
   };
 }
 
@@ -57,13 +96,12 @@ function findNearestBoardSlot(
   normY: number,
   pawnCorner: LudoCorner,
 ): LudoPosition | null {
-  const col = normX * GRID_SIZE - 0.5;
-  const row = normY * GRID_SIZE - 0.5;
+  const col = ((normX * 100 - BOARD_PAD_PCT) / BOARD_SPAN_PCT) * GRID_SIZE - 0.5;
+  const row = ((normY * 100 - BOARD_PAD_PCT) / BOARD_SPAN_PCT) * GRID_SIZE - 0.5;
 
   let bestPos: LudoPosition | null = null;
   let bestDist = 1.15;
 
-  // Check outer 40 track slots
   LUDO_TRACK_COORDS.forEach((coord, index) => {
     const dist = Math.hypot(coord.col - col, coord.row - row);
     if (dist < bestDist) {
@@ -72,7 +110,6 @@ function findNearestBoardSlot(
     }
   });
 
-  // Check this pawn's own Home slots
   LUDO_HOME_COORDS[pawnCorner].forEach((coord, slot) => {
     const dist = Math.hypot(coord.col - col, coord.row - row);
     if (dist < bestDist) {
@@ -81,7 +118,6 @@ function findNearestBoardSlot(
     }
   });
 
-  // Check this pawn's own Finish lane slots
   LUDO_FINISH_COORDS[pawnCorner].forEach((coord, slot) => {
     const dist = Math.hypot(coord.col - col, coord.row - row);
     if (dist < bestDist) {
@@ -94,10 +130,10 @@ function findNearestBoardSlot(
 }
 
 const START_ARROW_ROTATION: Record<LudoCorner, number> = {
-  0: 0, // right
-  1: 90, // down
-  2: 180, // left
-  3: 270, // up
+  0: 0,
+  1: 90,
+  2: 180,
+  3: 270,
 };
 
 export function LudoBoardSurface({
@@ -114,9 +150,18 @@ export function LudoBoardSurface({
 }: LudoBoardSurfaceProps) {
   const { t } = useI18n();
   const { itemScale } = useDisplayScale();
+  const { play } = useSound();
   const boardRef = useRef<HTMLDivElement | null>(null);
   const dragRef = useRef<PawnDragState | null>(null);
+  const prevWinnerRef = useRef<string | null>(ludo.winnerPlayerId);
   const [activeDrag, setActiveDrag] = useState<PawnDragState | null>(null);
+
+  useEffect(() => {
+    if (ludo.winnerPlayerId && ludo.winnerPlayerId !== prevWinnerRef.current) {
+      play('win');
+    }
+    prevWinnerRef.current = ludo.winnerPlayerId;
+  }, [ludo.winnerPlayerId, play]);
 
   const playerMap = useMemo(() => new Map(players.map((p) => [p.id, p])), [players]);
   const validMoveByPawn = useMemo(
@@ -126,17 +171,17 @@ export function LudoBoardSurface({
 
   const dieValue = dice.dice[0]?.value ?? 1;
   const activeRoll = dice.rollUsed ? null : dice.activeRollValue;
-  const pawnScale = Math.max(0.8, Math.min(1.55, itemScale));
+  const pawnScale = Math.max(0.85, Math.min(1.55, itemScale));
 
   const activeTurnPlayer = turnPlayerId ? playerMap.get(turnPlayerId) : null;
   const activeCornerMeta = LUDO_CORNER_META.find(
     (c) => ludo.corners[c.corner] === turnPlayerId,
   );
-  const activeAccent = getSeatAccent(activeCornerMeta?.accentId ?? 'cyan');
-
+  const activeCornerColors = CORNER_STYLE[activeCornerMeta?.corner ?? 0];
   const winnerPlayer = ludo.winnerPlayerId ? playerMap.get(ludo.winnerPlayerId) : null;
 
   const handleRoll = () => {
+    play('dice');
     if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
       navigator.vibrate?.(16);
     }
@@ -212,19 +257,20 @@ export function LudoBoardSurface({
 
     if (cancelled) return;
 
-    // 1. Tap on a valid pawn -> Assisted 1-tap hop!
     if (!drag.moved) {
-      if (validMoveByPawn.has(drag.pawn.id)) {
+      const move = validMoveByPawn.get(drag.pawn.id);
+      if (move) {
+        play(move.willCapture ? 'capture' : 'pawn');
         if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
-          navigator.vibrate?.(14);
+          navigator.vibrate?.(16);
         }
         onMovePawn(drag.pawn.id);
       }
       return;
     }
 
-    // 2. Dragged and dropped -> Freeform house-rules snap to nearest slot!
     if (drag.nearestSlot) {
+      play('pawn');
       if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
         navigator.vibrate?.(14);
       }
@@ -232,7 +278,6 @@ export function LudoBoardSurface({
     }
   };
 
-  // Tapping a glowing valid target square moves the pawn that targets it
   const handleTargetSlotTap = (targetPos: LudoPosition, corner?: LudoCorner) => {
     const matching = ludo.validMoves.find((m) => {
       if (!ludoPositionsEqual(m.target, targetPos)) return false;
@@ -242,8 +287,9 @@ export function LudoBoardSurface({
       return true;
     });
     if (matching) {
+      play(matching.willCapture ? 'capture' : 'pawn');
       if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
-        navigator.vibrate?.(14);
+        navigator.vibrate?.(16);
       }
       onMovePawn(matching.pawnId);
     }
@@ -251,57 +297,64 @@ export function LudoBoardSurface({
 
   return (
     <div className="flex h-full min-h-0 w-full flex-1 flex-col">
-      {/* Democratic Ludo Control Toolbar */}
-      <div className="relative z-30 flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-slate-800/70 bg-slate-950/75 px-3 py-2 backdrop-blur-sm">
-        <div className="flex flex-wrap items-center gap-2">
+      <ConfettiBurst active={Boolean(ludo.winnerPlayerId)} />
+
+      {/* Big All-Ages Ludo Control Toolbar */}
+      <div className="zark-panel relative z-30 flex shrink-0 flex-wrap items-center justify-between gap-2.5 border-b-2 px-3.5 py-2.5 backdrop-blur-md">
+        <div className="flex flex-wrap items-center gap-2.5">
           <button
             type="button"
             onClick={handleRoll}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-cyan-400 to-violet-400 px-3 py-1.5 text-xs font-bold text-slate-950 shadow-[0_0_20px_rgba(34,211,238,0.28)] transition hover:brightness-110 active:scale-95"
+            className="btn-tactile btn-tactile-gold inline-flex min-h-[50px] items-center gap-2 rounded-2xl px-5 py-2 text-base font-extrabold"
           >
-            <Dices className="h-3.5 w-3.5" />
+            <Dices className="h-5 w-5" />
             {t.board.rollDie}
           </button>
 
           {activeTurnPlayer && (
             <span
-              className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold text-white"
+              className="inline-flex min-h-[48px] items-center gap-2 rounded-2xl border-2 px-3.5 py-1.5 text-sm font-extrabold text-white shadow-md"
               style={{
-                borderColor: activeAccent.hex,
-                backgroundColor: `${activeAccent.hex}20`,
+                borderColor: activeCornerColors.light,
+                backgroundColor: activeCornerColors.fill,
               }}
             >
-              <span
-                className="h-2 w-2 animate-pulse rounded-full"
-                style={{ backgroundColor: activeAccent.hex }}
-              />
-              {t.assisted.turn}: {activeTurnPlayer.name}
+              <PlayerAvatarIcon avatarId={activeTurnPlayer.avatarId} className="h-7 w-7 shrink-0" />
+              <span>
+                {t.assisted.turn}: {activeTurnPlayer.name}
+              </span>
             </span>
           )}
 
           {activeRoll !== null && ludo.validMoves.length === 0 && !ludo.winnerPlayerId && (
-            <span className="rounded-full border border-amber-400/35 bg-amber-500/10 px-2.5 py-1 text-[11px] text-amber-200">
+            <span className="rounded-2xl border-2 border-amber-400 bg-amber-500/20 px-3.5 py-2 text-sm font-bold text-[var(--zark-text)]">
               {t.board.noValidMoves}
             </span>
           )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={onAdvanceTurn}
-            className="inline-flex items-center gap-1 rounded-lg border border-emerald-400/35 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-medium text-emerald-200 transition hover:bg-emerald-500/20"
+            onClick={() => {
+              play('tap');
+              onAdvanceTurn();
+            }}
+            className="btn-tactile btn-tactile-emerald inline-flex min-h-[48px] items-center gap-1.5 rounded-2xl px-4 py-2 text-sm font-extrabold"
           >
             {t.assisted.nextTurn}
-            <ChevronRight className="h-3 w-3" />
+            <ChevronRight className="h-4 w-4" />
           </button>
 
           <button
             type="button"
-            onClick={onNewRound}
-            className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1 text-[11px] font-medium text-slate-200 transition hover:border-cyan-400/40"
+            onClick={() => {
+              play('shuffle');
+              onNewRound();
+            }}
+            className="btn-tactile btn-tactile-surface inline-flex min-h-[48px] items-center gap-1.5 rounded-2xl px-4 py-2 text-sm font-bold"
           >
-            <RefreshCw className="h-3 w-3 text-cyan-400" />
+            <RefreshCw className="h-4 w-4 text-[var(--zark-accent)]" />
             {t.assisted.newRound}
           </button>
 
@@ -311,9 +364,10 @@ export function LudoBoardSurface({
 
       {/* Winner Celebration Banner */}
       {ludo.winnerPlayerId && (
-        <div className="relative z-30 flex shrink-0 items-center justify-between gap-3 border-b border-amber-400/40 bg-gradient-to-r from-amber-500/20 via-emerald-500/20 to-cyan-500/20 px-4 py-2.5">
-          <div className="flex items-center gap-2 text-sm font-bold text-amber-200">
-            <Trophy className="h-5 w-5 text-amber-300" />
+        <div className="relative z-30 flex shrink-0 flex-wrap items-center justify-between gap-3 border-b-2 border-amber-400 bg-gradient-to-r from-amber-400 via-yellow-300 to-emerald-300 px-5 py-3 text-[#1e150b] shadow-lg">
+          <div className="flex items-center gap-3 font-display text-lg font-bold">
+            <Trophy className="h-7 w-7 text-amber-800" />
+            {winnerPlayer && <PlayerAvatarIcon avatarId={winnerPlayer.avatarId} className="h-9 w-9" />}
             <span>
               {winnerPlayer?.name ?? ludo.winnerPlayerId} — {t.board.winnerBanner}
             </span>
@@ -321,248 +375,270 @@ export function LudoBoardSurface({
           <button
             type="button"
             onClick={onNewRound}
-            className="rounded-xl bg-amber-400 px-3 py-1 text-xs font-bold text-slate-950 hover:brightness-110"
+            className="btn-tactile btn-tactile-emerald min-h-[48px] rounded-2xl px-5 py-2 text-base font-extrabold"
           >
             {t.assisted.newRound}
           </button>
         </div>
       )}
 
-      {/* Centered Responsive Square 11x11 Ludo Board */}
-      <div className="relative flex min-h-0 flex-1 items-center justify-center p-2 sm:p-4">
+      {/* Centered Carved Wooden 11x11 Ludo Board (Guaranteed 1:1 Square via Container Queries) */}
+      <div className="relative flex min-h-0 flex-1 items-center justify-center p-2 sm:p-3">
         <div
-          ref={boardRef}
-          className={`relative aspect-square touch-none select-none rounded-3xl border border-slate-800/90 bg-[#0d1322] shadow-[0_0_50px_rgba(0,0,0,0.6),inset_0_0_50px_rgba(34,211,238,0.06)] ${
-            compact ? 'w-full max-w-[360px]' : 'h-full max-h-full max-w-full'
-          }`}
-          style={!compact ? { width: 'min(100%, 72vh)' } : undefined}
+          className={
+            compact
+              ? 'flex w-full items-center justify-center'
+              : 'flex h-full w-full items-center justify-center'
+          }
+          style={!compact ? { containerType: 'size' } : undefined}
         >
-          {/* Corner Base Plates & Player Name Badges */}
-          {LUDO_CORNER_META.map((meta) => {
-            const accent = getSeatAccent(meta.accentId);
-            const ownerId = ludo.corners[meta.corner];
-            const owner = ownerId ? playerMap.get(ownerId) : null;
-            const isCornerTurn = Boolean(ownerId && ownerId === turnPlayerId);
+          <div
+            ref={boardRef}
+            className={`relative aspect-square touch-none select-none rounded-[1.75rem] border-4 border-[var(--zark-wood-border)] shadow-[0_18px_48px_rgba(0,0,0,0.48),inset_0_2px_4px_rgba(255,255,255,0.4)] ${
+              compact ? 'w-full max-w-[380px]' : ''
+            }`}
+            style={{
+              background: 'var(--zark-board-bg)',
+              width: !compact ? 'min(100cqw, 100cqh)' : undefined,
+              height: !compact ? 'min(100cqw, 100cqh)' : undefined,
+            }}
+          >
+            {/* Decorative Inner Wooden Groove Frame */}
+            <div className="pointer-events-none absolute inset-1.5 rounded-[1.35rem] border-2 border-[var(--zark-board-well-border)]/45" />
 
-            const boxPos = {
-              0: 'left-[1.5%] top-[1.5%]',
-              1: 'right-[1.5%] top-[1.5%]',
-              2: 'right-[1.5%] bottom-[1.5%]',
-              3: 'left-[1.5%] bottom-[1.5%]',
-            }[meta.corner];
+            {/* Corner Home Yard Plates with Player Avatar + Nameplate */}
+            {LUDO_CORNER_META.map((meta) => {
+              const cStyle = CORNER_STYLE[meta.corner];
+              const ownerId = ludo.corners[meta.corner];
+              const owner = ownerId ? playerMap.get(ownerId) : null;
+              const isCornerTurn = Boolean(ownerId && ownerId === turnPlayerId);
 
-            return (
-              <div
-                key={meta.corner}
-                className={`pointer-events-none absolute h-[24%] w-[24%] rounded-2xl border transition-all ${boxPos}`}
-                style={{
-                  borderColor: isCornerTurn ? accent.hex : `${accent.hex}44`,
-                  backgroundColor: `${accent.hex}10`,
-                  boxShadow: isCornerTurn ? `0 0 24px ${accent.glow}` : undefined,
-                }}
-              >
-                {owner && (
-                  <span
-                    className="absolute -bottom-2.5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full border bg-slate-950 px-2 py-0.5 text-[9px] font-bold text-white shadow"
-                    style={{ borderColor: accent.hex }}
-                  >
-                    {owner.name}
-                  </span>
-                )}
-              </div>
-            );
-          })}
+              const boxPos = {
+                0: 'left-[2.2%] top-[2.2%]',
+                1: 'right-[2.2%] top-[2.2%]',
+                2: 'right-[2.2%] bottom-[2.2%]',
+                3: 'left-[2.2%] bottom-[2.2%]',
+              }[meta.corner];
 
-          {/* 40 Outer Track Spaces */}
-          {LUDO_TRACK_COORDS.map((coord, index) => {
-            const { x, y } = cellCenterPct(coord.col, coord.row);
-            const startMeta = LUDO_CORNER_META.find((m) => m.startTrackIndex === index);
-            const startAccent = startMeta ? getSeatAccent(startMeta.accentId) : null;
-            const targetPos: LudoPosition = { kind: 'track', index };
-            const isValidTarget = ludo.validMoves.some((m) =>
-              ludoPositionsEqual(m.target, targetPos),
-            );
-            const isDragTarget = Boolean(
-              activeDrag?.nearestSlot && ludoPositionsEqual(activeDrag.nearestSlot, targetPos),
-            );
-
-            return (
-              <button
-                key={`track_${index}`}
-                type="button"
-                onClick={() => handleTargetSlotTap(targetPos)}
-                className={`absolute flex h-[7.2%] w-[7.2%] -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border transition-all ${
-                  isValidTarget ? 'cursor-pointer animate-pulse' : 'cursor-default'
-                }`}
-                style={{
-                  left: `${x}%`,
-                  top: `${y}%`,
-                  borderColor:
-                    isDragTarget || isValidTarget
-                      ? activeAccent.hex
-                      : startAccent
-                        ? startAccent.hex
-                        : 'rgba(148,163,184,0.35)',
-                  backgroundColor:
-                    isDragTarget || isValidTarget
-                      ? `${activeAccent.hex}35`
-                      : startAccent
-                        ? `${startAccent.hex}25`
-                        : 'rgba(15,23,42,0.85)',
-                  boxShadow:
-                    isDragTarget || isValidTarget ? `0 0 16px ${activeAccent.hex}` : undefined,
-                }}
-              >
-                {startMeta && (
-                  <span
-                    className="text-[10px] font-black leading-none"
-                    style={{
-                      color: startAccent!.hex,
-                      transform: `rotate(${START_ARROW_ROTATION[startMeta.corner]}deg)`,
-                    }}
-                  >
-                    ➜
-                  </span>
-                )}
-              </button>
-            );
-          })}
-
-          {/* Home Base Slots (4 per corner) */}
-          {LUDO_CORNER_META.map((meta) => {
-            const accent = getSeatAccent(meta.accentId);
-            return LUDO_HOME_COORDS[meta.corner].map((coord, slot) => {
-              const { x, y } = cellCenterPct(coord.col, coord.row);
-              const pos: LudoPosition = { kind: 'home', slot };
-              const isDragTarget = Boolean(
-                activeDrag?.pawn.corner === meta.corner &&
-                  activeDrag.nearestSlot &&
-                  ludoPositionsEqual(activeDrag.nearestSlot, pos),
-              );
               return (
                 <div
-                  key={`home_${meta.corner}_${slot}`}
-                  className="pointer-events-none absolute h-[6.8%] w-[6.8%] -translate-x-1/2 -translate-y-1/2 rounded-full border-2"
+                  key={meta.corner}
+                  className={`pointer-events-none absolute h-[20.5%] w-[20.5%] rounded-2xl border-[3px] transition-all ${boxPos}`}
                   style={{
-                    left: `${x}%`,
-                    top: `${y}%`,
-                    borderColor: isDragTarget ? '#ffffff' : `${accent.hex}66`,
-                    backgroundColor: `${accent.hex}18`,
+                    borderColor: isCornerTurn ? cStyle.fill : `${cStyle.fill}88`,
+                    backgroundColor: cStyle.softBg,
+                    boxShadow: isCornerTurn ? `0 0 28px ${cStyle.glow}` : undefined,
                   }}
-                />
+                >
+                  {owner && (
+                    <div
+                      className="absolute -bottom-3 left-1/2 flex -translate-x-1/2 items-center gap-1 whitespace-nowrap rounded-full border-2 border-white px-2 py-0.5 text-[11px] font-extrabold text-white shadow-md"
+                      style={{ backgroundColor: cStyle.fill }}
+                    >
+                      <PlayerAvatarIcon avatarId={owner.avatarId} className="h-3.5 w-3.5 shrink-0" />
+                      <span className="max-w-[74px] truncate">{owner.name}</span>
+                    </div>
+                  )}
+                </div>
               );
-            });
-          })}
+            })}
 
-          {/* Colored Finish Lanes (4 slots per corner) */}
-          {LUDO_CORNER_META.map((meta) => {
-            const accent = getSeatAccent(meta.accentId);
-            return LUDO_FINISH_COORDS[meta.corner].map((coord, slot) => {
+            {/* 40 Outer Track Recessed Wells */}
+            {LUDO_TRACK_COORDS.map((coord, index) => {
               const { x, y } = cellCenterPct(coord.col, coord.row);
-              const targetPos: LudoPosition = { kind: 'finish', slot };
-              const isValidTarget = ludo.validMoves.some(
-                (m) =>
-                  ludoPositionsEqual(m.target, targetPos) &&
-                  ludo.pawns.find((p) => p.id === m.pawnId)?.corner === meta.corner,
+              const startMeta = LUDO_CORNER_META.find((m) => m.startTrackIndex === index);
+              const startColors = startMeta ? CORNER_STYLE[startMeta.corner] : null;
+              const targetPos: LudoPosition = { kind: 'track', index };
+              const isValidTarget = ludo.validMoves.some((m) =>
+                ludoPositionsEqual(m.target, targetPos),
               );
               const isDragTarget = Boolean(
-                activeDrag?.pawn.corner === meta.corner &&
-                  activeDrag.nearestSlot &&
-                  ludoPositionsEqual(activeDrag.nearestSlot, targetPos),
+                activeDrag?.nearestSlot && ludoPositionsEqual(activeDrag.nearestSlot, targetPos),
               );
 
               return (
                 <button
-                  key={`finish_${meta.corner}_${slot}`}
+                  key={`track_${index}`}
                   type="button"
-                  onClick={() => handleTargetSlotTap(targetPos, meta.corner)}
+                  onClick={() => handleTargetSlotTap(targetPos)}
                   className={`absolute flex h-[6.8%] w-[6.8%] -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 transition-all ${
                     isValidTarget ? 'cursor-pointer animate-pulse' : 'cursor-default'
                   }`}
                   style={{
                     left: `${x}%`,
                     top: `${y}%`,
-                    borderColor: isDragTarget || isValidTarget ? '#ffffff' : accent.hex,
+                    borderColor:
+                      isDragTarget || isValidTarget
+                        ? activeCornerColors.fill
+                        : startColors
+                          ? startColors.fill
+                          : 'var(--zark-board-well-border)',
                     backgroundColor:
-                      isDragTarget || isValidTarget ? `${accent.hex}66` : `${accent.hex}22`,
-                    boxShadow: isValidTarget ? `0 0 18px ${accent.hex}` : undefined,
+                      isDragTarget || isValidTarget
+                        ? `${activeCornerColors.fill}44`
+                        : startColors
+                          ? startColors.fill
+                          : 'var(--zark-board-well)',
+                    boxShadow:
+                      isDragTarget || isValidTarget
+                        ? `0 0 18px ${activeCornerColors.glow}, inset 0 1px 3px rgba(255,255,255,0.5)`
+                        : 'inset 0 2px 4px rgba(0,0,0,0.16)',
                   }}
                 >
-                  <span className="font-mono text-[8px] font-bold text-white/60">{slot + 1}</span>
+                  {startMeta && (
+                    <span
+                      className="text-[11px] font-black leading-none text-white drop-shadow"
+                      style={{
+                        transform: `rotate(${START_ARROW_ROTATION[startMeta.corner]}deg)`,
+                      }}
+                    >
+                      ➜
+                    </span>
+                  )}
                 </button>
               );
-            });
-          })}
+            })}
 
-          {/* Center Synced Interactive Die Hub */}
-          <div
-            className="absolute left-1/2 top-1/2 z-20 flex flex-col items-center justify-center"
-            style={{ transform: `translate(-50%, -50%) scale(${Math.min(1.25, itemScale)})` }}
-          >
-            <DieFace
-              value={dieValue}
-              size={compact ? 'sm' : 'md'}
-              accentHex={activeAccent.hex}
-              rollKey={dice.rollNonce}
-              onClick={handleRoll}
-            />
+            {/* Home Yard Wells (4 per corner) */}
+            {LUDO_CORNER_META.map((meta) => {
+              const cStyle = CORNER_STYLE[meta.corner];
+              return LUDO_HOME_COORDS[meta.corner].map((coord, slot) => {
+                const { x, y } = cellCenterPct(coord.col, coord.row);
+                const pos: LudoPosition = { kind: 'home', slot };
+                const isDragTarget = Boolean(
+                  activeDrag?.pawn.corner === meta.corner &&
+                    activeDrag.nearestSlot &&
+                    ludoPositionsEqual(activeDrag.nearestSlot, pos),
+                );
+                return (
+                  <div
+                    key={`home_${meta.corner}_${slot}`}
+                    className="pointer-events-none absolute h-[6.5%] w-[6.5%] -translate-x-1/2 -translate-y-1/2 rounded-full border-2 shadow-inner"
+                    style={{
+                      left: `${x}%`,
+                      top: `${y}%`,
+                      borderColor: isDragTarget ? '#ffffff' : cStyle.fill,
+                      backgroundColor: 'var(--zark-board-well)',
+                    }}
+                  />
+                );
+              });
+            })}
+
+            {/* Colored Numbered Finish Lanes */}
+            {LUDO_CORNER_META.map((meta) => {
+              const cStyle = CORNER_STYLE[meta.corner];
+              return LUDO_FINISH_COORDS[meta.corner].map((coord, slot) => {
+                const { x, y } = cellCenterPct(coord.col, coord.row);
+                const targetPos: LudoPosition = { kind: 'finish', slot };
+                const isValidTarget = ludo.validMoves.some(
+                  (m) =>
+                    ludoPositionsEqual(m.target, targetPos) &&
+                    ludo.pawns.find((p) => p.id === m.pawnId)?.corner === meta.corner,
+                );
+                const isDragTarget = Boolean(
+                  activeDrag?.pawn.corner === meta.corner &&
+                    activeDrag.nearestSlot &&
+                    ludoPositionsEqual(activeDrag.nearestSlot, targetPos),
+                );
+
+                return (
+                  <button
+                    key={`finish_${meta.corner}_${slot}`}
+                    type="button"
+                    onClick={() => handleTargetSlotTap(targetPos, meta.corner)}
+                    className={`absolute flex h-[6.5%] w-[6.5%] -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 font-display text-[11px] font-black transition-all ${
+                      isValidTarget ? 'cursor-pointer animate-pulse' : 'cursor-default'
+                    }`}
+                    style={{
+                      left: `${x}%`,
+                      top: `${y}%`,
+                      borderColor: isDragTarget || isValidTarget ? '#ffffff' : cStyle.dark,
+                      backgroundColor:
+                        isDragTarget || isValidTarget ? cStyle.fill : `${cStyle.fill}cc`,
+                      color: '#ffffff',
+                      boxShadow: isValidTarget ? `0 0 18px ${cStyle.glow}` : undefined,
+                    }}
+                  >
+                    {slot + 1}
+                  </button>
+                );
+              });
+            })}
+
+            {/* Center Synced Interactive Ivory Die Hub (Proportionally sized to fit inside center cell) */}
+            <div
+              className="absolute left-1/2 top-1/2 z-20 flex h-[10.5%] w-[10.5%] items-center justify-center"
+              style={{ transform: 'translate(-50%, -50%)' }}
+            >
+              <div style={{ transform: 'scale(0.68)' }}>
+                <DieFace
+                  value={dieValue}
+                  size="sm"
+                  accentHex={activeCornerColors.fill}
+                  rollKey={dice.rollNonce}
+                  onClick={handleRoll}
+                />
+              </div>
+            </div>
+
+            {/* 3D Sculpted Wooden-Toy Ludo Pawns */}
+            {ludo.pawns.map((pawn) => {
+              const cStyle = CORNER_STYLE[pawn.corner];
+              const isDraggingThis = activeDrag?.pawn.id === pawn.id && activeDrag.moved;
+              const validMove = validMoveByPawn.get(pawn.id);
+
+              const coord = getLudoCoord(pawn.corner, pawn.pos);
+              const posPct = isDraggingThis
+                ? { x: activeDrag.currentXNorm * 100, y: activeDrag.currentYNorm * 100 }
+                : cellCenterPct(coord.col, coord.row);
+
+              return (
+                <button
+                  key={pawn.id}
+                  type="button"
+                  onPointerDown={(e) => handlePawnPointerDown(e, pawn)}
+                  onPointerMove={handlePawnPointerMove}
+                  onPointerUp={(e) => finishPawnPointer(e, false)}
+                  onPointerCancel={(e) => finishPawnPointer(e, true)}
+                  className={`absolute flex h-[7.6%] w-[7.6%] touch-none items-center justify-center rounded-full border-2 font-display text-xs font-black text-white ${
+                    isDraggingThis
+                      ? 'z-50 cursor-grabbing'
+                      : validMove
+                        ? 'pawn-ready z-30 cursor-pointer'
+                        : 'z-20 cursor-grab'
+                  }`}
+                  style={{
+                    left: `${posPct.x}%`,
+                    top: `${posPct.y}%`,
+                    background: `radial-gradient(circle at 32% 28%, ${cStyle.light} 0%, ${cStyle.fill} 48%, ${cStyle.dark} 100%)`,
+                    borderColor: validMove || isDraggingThis ? '#fffbeb' : '#1c140f',
+                    boxShadow:
+                      validMove || isDraggingThis
+                        ? `0 6px 14px rgba(0,0,0,0.45), 0 0 0 3px ${cStyle.light}, 0 0 20px ${cStyle.glow}`
+                        : '0 5px 9px rgba(0,0,0,0.45), inset 0 2px 3px rgba(255,255,255,0.45)',
+                    transform: `translate(-50%, -50%) scale(${
+                      (isDraggingThis ? 1.28 : validMove ? 1.14 : 1) * pawnScale
+                    })`,
+                    transition: isDraggingThis
+                      ? 'none'
+                      : 'left 240ms cubic-bezier(0.22, 1, 0.36, 1), top 240ms cubic-bezier(0.22, 1, 0.36, 1), transform 180ms ease-out',
+                  }}
+                >
+                  <span className="drop-shadow-[0_1px_2px_rgba(0,0,0,0.75)]">
+                    {pawn.pawnIndex + 1}
+                  </span>
+                </button>
+              );
+            })}
           </div>
-
-          {/* Interactive Draggable & Tappable Ludo Pawns */}
-          {ludo.pawns.map((pawn) => {
-            const meta = LUDO_CORNER_META[pawn.corner]!;
-            const accent = getSeatAccent(meta.accentId);
-            const isDraggingThis = activeDrag?.pawn.id === pawn.id && activeDrag.moved;
-            const validMove = validMoveByPawn.get(pawn.id);
-
-            const coord = getLudoCoord(pawn.corner, pawn.pos);
-            const posPct = isDraggingThis
-              ? { x: activeDrag.currentXNorm * 100, y: activeDrag.currentYNorm * 100 }
-              : cellCenterPct(coord.col, coord.row);
-
-            return (
-              <button
-                key={pawn.id}
-                type="button"
-                onPointerDown={(e) => handlePawnPointerDown(e, pawn)}
-                onPointerMove={handlePawnPointerMove}
-                onPointerUp={(e) => finishPawnPointer(e, false)}
-                onPointerCancel={(e) => finishPawnPointer(e, true)}
-                className={`absolute flex h-[7.6%] w-[7.6%] touch-none items-center justify-center rounded-full border-2 font-mono text-[10px] font-black text-slate-950 shadow-lg ${
-                  isDraggingThis
-                    ? 'z-50 cursor-grabbing'
-                    : validMove
-                      ? 'z-30 cursor-pointer'
-                      : 'z-20 cursor-grab'
-                }`}
-                style={{
-                  left: `${posPct.x}%`,
-                  top: `${posPct.y}%`,
-                  backgroundColor: accent.hex,
-                  borderColor: validMove || isDraggingThis ? '#ffffff' : '#080b12',
-                  boxShadow:
-                    validMove || isDraggingThis
-                      ? `0 0 22px ${accent.hex}, 0 0 0 3px ${accent.hex}66`
-                      : `0 4px 10px rgba(0,0,0,0.6)`,
-                  transform: `translate(-50%, -50%) scale(${
-                    (isDraggingThis ? 1.28 : validMove ? 1.14 : 1) * pawnScale
-                  })`,
-                  transition: isDraggingThis
-                    ? 'none'
-                    : 'left 220ms cubic-bezier(0.22, 1, 0.36, 1), top 220ms cubic-bezier(0.22, 1, 0.36, 1), transform 180ms ease-out',
-                }}
-              >
-                {pawn.pawnIndex + 1}
-              </button>
-            );
-          })}
         </div>
       </div>
 
-      {/* Subtle House-Rules Hint Footer */}
+      {/* Clear Elder-Friendly Hint Footer */}
       {!compact && (
-        <div className="flex shrink-0 items-center justify-center gap-1.5 border-t border-slate-800/70 bg-slate-950/60 px-3 py-1.5 text-[11px] text-slate-400">
-          <Sparkles className="h-3 w-3 text-cyan-400" />
+        <div className="zark-panel flex shrink-0 items-center justify-center gap-2 border-t-2 px-4 py-2 text-sm font-semibold text-[var(--zark-text-muted)]">
+          <Sparkles className="h-4 w-4 text-[var(--zark-accent)]" />
           <span>{t.board.dragHint}</span>
         </div>
       )}

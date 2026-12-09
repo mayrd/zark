@@ -1,8 +1,9 @@
-import { EyeOff, Sparkles } from 'lucide-react';
+import { EyeOff } from 'lucide-react';
 import {
   getSeatAccent,
   type CardBackStyle,
   type CardFace,
+  type CardRank,
   type CardSuit,
   type ColorCardColor,
   type ColorCardValue,
@@ -12,7 +13,7 @@ interface PlayingCardProps {
   face?: CardFace;
   faceUp: boolean;
   backStyle?: CardBackStyle;
-  /** Optional per-device 4-Color Suit readability toggle (spades dark, hearts red, diamonds blue, clubs green) */
+  /** Optional per-device 4-Color Suit readability toggle (spades charcoal, hearts red, diamonds blue, clubs emerald) */
   fourColorSuits?: boolean;
   /** True when rendering inside a player's own hand: owner always sees face with a subtle badge if flipped face-down */
   ownerPeek?: boolean;
@@ -24,19 +25,237 @@ interface PlayingCardProps {
   stackBadge?: number;
 }
 
-const SUIT_GLYPH: Record<CardSuit, string> = {
-  spades: '♠',
-  hearts: '♥',
-  diamonds: '♦',
-  clubs: '♣',
+function getSuitHex(suit: CardSuit, fourColor: boolean): string {
+  if (fourColor) {
+    switch (suit) {
+      case 'hearts':
+        return '#dc2626';
+      case 'diamonds':
+        return '#0284c7';
+      case 'clubs':
+        return '#059669';
+      case 'spades':
+      default:
+        return '#1e293b';
+    }
+  }
+  return suit === 'hearts' || suit === 'diamonds' ? '#dc2626' : '#1e293b';
+}
+
+function SuitSvg({
+  suit,
+  color,
+  className,
+}: {
+  suit: CardSuit;
+  color: string;
+  className?: string;
+}) {
+  switch (suit) {
+    case 'hearts':
+      return (
+        <svg viewBox="0 0 24 24" className={className} fill={color} aria-hidden="true">
+          <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" />
+        </svg>
+      );
+    case 'diamonds':
+      return (
+        <svg viewBox="0 0 24 24" className={className} fill={color} aria-hidden="true">
+          <path d="M12 2 L21 12 L12 22 L3 12 Z" />
+        </svg>
+      );
+    case 'clubs':
+      return (
+        <svg viewBox="0 0 24 24" className={className} fill={color} aria-hidden="true">
+          <circle cx="12" cy="7.5" r="4.5" />
+          <circle cx="7.2" cy="13.5" r="4.4" />
+          <circle cx="16.8" cy="13.5" r="4.4" />
+          <path d="M12 12 L15 21.5 L9 21.5 Z" />
+        </svg>
+      );
+    case 'spades':
+    default:
+      return (
+        <svg viewBox="0 0 24 24" className={className} fill={color} aria-hidden="true">
+          <path d="M12 2 C7 8 3 10.8 3 14.5 C3 17.3 5.2 19 7.8 19 C9.5 19 10.9 18 11.5 16.8 L9.5 22 L14.5 22 L12.5 16.8 C13.1 18 14.5 19 16.2 19 C18.8 19 21 17.3 21 14.5 C21 10.8 17 8 12 2 Z" />
+        </svg>
+      );
+  }
+}
+
+/** Authentic playing-card pip positions (x, y in 0..100, inverted flag for bottom half) */
+const PIP_LAYOUTS: Partial<Record<CardRank, readonly [number, number, boolean][]>> = {
+  '2': [
+    [50, 22, false],
+    [50, 78, true],
+  ],
+  '3': [
+    [50, 20, false],
+    [50, 50, false],
+    [50, 80, true],
+  ],
+  '4': [
+    [32, 22, false],
+    [68, 22, false],
+    [32, 78, true],
+    [68, 78, true],
+  ],
+  '5': [
+    [32, 22, false],
+    [68, 22, false],
+    [50, 50, false],
+    [32, 78, true],
+    [68, 78, true],
+  ],
+  '6': [
+    [32, 20, false],
+    [68, 20, false],
+    [32, 50, false],
+    [68, 50, false],
+    [32, 80, true],
+    [68, 80, true],
+  ],
+  '7': [
+    [32, 20, false],
+    [68, 20, false],
+    [50, 35, false],
+    [32, 50, false],
+    [68, 50, false],
+    [32, 80, true],
+    [68, 80, true],
+  ],
+  '8': [
+    [32, 20, false],
+    [68, 20, false],
+    [50, 35, false],
+    [32, 50, false],
+    [68, 50, false],
+    [50, 65, true],
+    [32, 80, true],
+    [68, 80, true],
+  ],
+  '9': [
+    [32, 18, false],
+    [68, 18, false],
+    [32, 39, false],
+    [68, 39, false],
+    [50, 50, false],
+    [32, 61, true],
+    [68, 61, true],
+    [32, 82, true],
+    [68, 82, true],
+  ],
+  '10': [
+    [32, 18, false],
+    [68, 18, false],
+    [50, 30, false],
+    [32, 40, false],
+    [68, 40, false],
+    [32, 60, true],
+    [68, 60, true],
+    [50, 70, true],
+    [32, 82, true],
+    [68, 82, true],
+  ],
 };
 
-const COLOR_CARD_BG: Record<ColorCardColor, string> = {
-  red: 'from-rose-500 via-red-600 to-rose-700 border-rose-300/80',
-  blue: 'from-sky-500 via-blue-600 to-indigo-700 border-sky-300/80',
-  green: 'from-emerald-500 via-green-600 to-teal-700 border-emerald-300/80',
-  yellow: 'from-amber-400 via-yellow-500 to-amber-600 border-amber-200/90',
-  wild: 'from-slate-800 via-slate-900 to-black border-cyan-300/70',
+function CourtEmblem({ rank, suit, color }: { rank: CardRank; suit: CardSuit; color: string }) {
+  if (rank === 'A') {
+    return (
+      <div className="relative flex h-full w-full items-center justify-center">
+        <div
+          className="flex h-[58%] w-[64%] items-center justify-center rounded-2xl border-2"
+          style={{ borderColor: `${color}33`, backgroundColor: `${color}0a` }}
+        >
+          <SuitSvg suit={suit} color={color} className="h-[68%] w-[68%] drop-shadow-xs" />
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex h-full w-full flex-col items-center justify-center px-3 py-4">
+      <div
+        className="flex h-[68%] w-[74%] flex-col items-center justify-center gap-0.5 rounded-xl border-2"
+        style={{
+          borderColor: `${color}55`,
+          background: `linear-gradient(160deg, ${color}14 0%, #fef3c755 100%)`,
+        }}
+      >
+        {/* Royal Crown / Shield Illustration */}
+        {rank === 'K' && (
+          <svg viewBox="0 0 48 34" className="h-[34%] w-[66%]" aria-hidden="true">
+            <path
+              d="M4 28 L8 8 L17 18 L24 4 L31 18 L40 8 L44 28 Z"
+              fill="#f59e0b"
+              stroke={color}
+              strokeWidth="2.5"
+              strokeLinejoin="round"
+            />
+            <rect x="6" y="27" width="36" height="5" rx="2" fill="#d97706" />
+          </svg>
+        )}
+        {rank === 'Q' && (
+          <svg viewBox="0 0 48 34" className="h-[34%] w-[66%]" aria-hidden="true">
+            <path
+              d="M6 27 L11 10 L20 18 L24 6 L28 18 L37 10 L42 27 Z"
+              fill="#fbbf24"
+              stroke={color}
+              strokeWidth="2.2"
+              strokeLinejoin="round"
+            />
+            <circle cx="24" cy="5" r="3" fill="#fb7185" />
+            <circle cx="11" cy="9" r="2.5" fill="#fb7185" />
+            <circle cx="37" cy="9" r="2.5" fill="#fb7185" />
+          </svg>
+        )}
+        {rank === 'J' && (
+          <svg viewBox="0 0 44 40" className="h-[34%] w-[60%]" aria-hidden="true">
+            <path
+              d="M22 4 L38 10 L35 26 C33 32 27 36 22 38 C17 36 11 32 9 26 L6 10 Z"
+              fill="#fde68a"
+              stroke={color}
+              strokeWidth="2.6"
+              strokeLinejoin="round"
+            />
+            <path d="M22 8 L22 34 M10 18 L34 18" stroke={color} strokeOpacity="0.45" strokeWidth="2" />
+          </svg>
+        )}
+        <SuitSvg suit={suit} color={color} className="h-[34%] w-[44%]" />
+      </div>
+    </div>
+  );
+}
+
+const COLOR_CARD_STYLE: Record<
+  ColorCardColor,
+  { bg: string; rim: string; glow: string }
+> = {
+  red: {
+    bg: 'from-[#f43f5e] via-[#dc2626] to-[#991b1b]',
+    rim: 'border-rose-200',
+    glow: '#fb7185',
+  },
+  blue: {
+    bg: 'from-[#38bdf8] via-[#0284c7] to-[#1e40af]',
+    rim: 'border-sky-200',
+    glow: '#38bdf8',
+  },
+  green: {
+    bg: 'from-[#34d399] via-[#059669] to-[#065f46]',
+    rim: 'border-emerald-200',
+    glow: '#34d399',
+  },
+  yellow: {
+    bg: 'from-[#fde047] via-[#f59e0b] to-[#b45309]',
+    rim: 'border-amber-100',
+    glow: '#fbbf24',
+  },
+  wild: {
+    bg: 'from-[#334155] via-[#1e293b] to-[#0f172a]',
+    rim: 'border-amber-200',
+    glow: '#fbbf24',
+  },
 };
 
 const COLOR_VALUE_SYMBOL: Record<ColorCardValue, string> = {
@@ -59,65 +278,60 @@ const COLOR_VALUE_SYMBOL: Record<ColorCardValue, string> = {
 
 const SIZE_CLASSES: Record<
   'sm' | 'md' | 'lg',
-  { box: string; cornerRank: string; cornerSuit: string; centerSuit: string; colorCenter: string }
+  {
+    box: string;
+    cornerRank: string;
+    cornerSuit: string;
+    pipSize: string;
+    colorCenter: string;
+  }
 > = {
   sm: {
-    box: 'h-[78px] w-[56px] rounded-lg',
-    cornerRank: 'text-[11px] leading-none',
-    cornerSuit: 'text-[10px] leading-none',
-    centerSuit: 'text-2xl',
-    colorCenter: 'text-xl',
-  },
-  md: {
-    box: 'h-[104px] w-[74px] rounded-xl',
-    cornerRank: 'text-xs leading-none',
-    cornerSuit: 'text-[11px] leading-none',
-    centerSuit: 'text-3xl',
+    box: 'h-[92px] w-[66px] rounded-xl',
+    cornerRank: 'text-[13px] leading-none',
+    cornerSuit: 'h-2.5 w-2.5',
+    pipSize: 'h-2.5 w-2.5',
     colorCenter: 'text-2xl',
   },
-  lg: {
-    box: 'h-[124px] w-[88px] rounded-xl',
-    cornerRank: 'text-sm leading-none',
-    cornerSuit: 'text-xs leading-none',
-    centerSuit: 'text-4xl',
+  md: {
+    box: 'h-[120px] w-[86px] rounded-2xl',
+    cornerRank: 'text-[16px] leading-none',
+    cornerSuit: 'h-3.5 w-3.5',
+    pipSize: 'h-3.5 w-3.5',
     colorCenter: 'text-3xl',
   },
+  lg: {
+    box: 'h-[144px] w-[104px] rounded-2xl',
+    cornerRank: 'text-[19px] leading-none',
+    cornerSuit: 'h-4 w-4',
+    pipSize: 'h-4 w-4',
+    colorCenter: 'text-4xl',
+  },
 };
 
-const BACK_THEMES: Record<CardBackStyle, { bg: string; border: string; diamond: string }> = {
+const BACK_THEMES: Record<
+  CardBackStyle,
+  { bg: string; border: string; ornament: string; innerBg: string }
+> = {
   obsidian: {
-    bg: 'from-[#141c2f] via-[#0e1526] to-[#090d18]',
-    border: 'border-cyan-400/45',
-    diamond: '#22d3ee',
+    bg: 'from-[#164e3b] via-[#0f3a2c] to-[#08241b]',
+    border: 'border-amber-300/80',
+    ornament: '#fbbf24',
+    innerBg: '#0b2f23',
   },
   crimson: {
-    bg: 'from-[#2a121f] via-[#1c0d17] to-[#11080f]',
-    border: 'border-rose-400/45',
-    diamond: '#fb7185',
+    bg: 'from-[#9f1239] via-[#7f1d1d] to-[#450a0a]',
+    border: 'border-amber-200/85',
+    ornament: '#fde68a',
+    innerBg: '#5c1122',
   },
   cobalt: {
-    bg: 'from-[#161c3a] via-[#10152d] to-[#0a0d1d]',
-    border: 'border-violet-400/45',
-    diamond: '#a78bfa',
+    bg: 'from-[#1e3a8a] via-[#1e295b] to-[#0f172a]',
+    border: 'border-amber-300/80',
+    ornament: '#fde68a',
+    innerBg: '#162554',
   },
 };
-
-function getStandardSuitColorClass(suit: CardSuit, fourColor: boolean): string {
-  if (fourColor) {
-    switch (suit) {
-      case 'hearts':
-        return 'text-rose-600';
-      case 'diamonds':
-        return 'text-blue-600';
-      case 'clubs':
-        return 'text-emerald-600';
-      case 'spades':
-      default:
-        return 'text-slate-900';
-    }
-  }
-  return suit === 'hearts' || suit === 'diamonds' ? 'text-rose-600' : 'text-slate-900';
-}
 
 export function PlayingCard({
   face,
@@ -137,39 +351,47 @@ export function PlayingCard({
   const showFront = Boolean(face && (faceUp || ownerPeek));
   const isHiddenPlayInHand = ownerPeek && !faceUp;
   const accent = dragAccentId ? getSeatAccent(dragAccentId) : null;
+  const stackLayers = typeof stackBadge === 'number' && stackBadge > 1 ? Math.min(3, Math.ceil(stackBadge / 12)) : 0;
 
   const renderFrontContent = () => {
     if (!face) return null;
 
-    // 1. Vibrant UNO-style Color Match Card
+    // 1. Vibrant Glossy UNO-style Color Match Card
     if (face.kind === 'color') {
       const symbol = COLOR_VALUE_SYMBOL[face.value];
-      const bgClass = COLOR_CARD_BG[face.color];
+      const theme = COLOR_CARD_STYLE[face.color];
       const isWild = face.color === 'wild';
       return (
         <div
-          className={`card-side overflow-hidden rounded-[inherit] border-2 bg-gradient-to-br text-white ${bgClass}`}
+          className={`card-side overflow-hidden rounded-[inherit] border-[3px] bg-gradient-to-br text-white ${theme.bg} ${theme.rim}`}
         >
-          {/* Corner indices */}
-          <span className={`absolute left-1.5 top-1.5 font-extrabold drop-shadow ${dims.cornerRank}`}>
+          {/* Inner glossy white rim */}
+          <div className="pointer-events-none absolute inset-[3px] rounded-[inherit] border border-white/35" />
+
+          {/* Jumbo Corner Indices */}
+          <span
+            className={`font-display absolute left-2 top-1.5 font-black drop-shadow-[0_2px_2px_rgba(0,0,0,0.45)] ${dims.cornerRank}`}
+          >
             {symbol}
           </span>
           <span
-            className={`absolute bottom-1.5 right-1.5 rotate-180 font-extrabold drop-shadow ${dims.cornerRank}`}
+            className={`font-display absolute bottom-1.5 right-2 rotate-180 font-black drop-shadow-[0_2px_2px_rgba(0,0,0,0.45)] ${dims.cornerRank}`}
           >
             {symbol}
           </span>
 
-          {/* Diagonal white/glass oval */}
-          <div className="flex h-full w-full items-center justify-center p-2">
+          {/* Classic tilted glossy emblem oval */}
+          <div className="flex h-full w-full items-center justify-center p-2.5">
             <div
-              className={`flex h-[72%] w-[82%] -rotate-12 items-center justify-center rounded-full border-2 ${
+              className={`flex h-[74%] w-[82%] -rotate-12 items-center justify-center rounded-full border-[3px] shadow-inner ${
                 isWild
-                  ? 'border-white/50 bg-gradient-to-tr from-rose-500/80 via-amber-400/80 to-sky-500/80'
-                  : 'border-white/55 bg-white/20 backdrop-blur-[1px]'
+                  ? 'border-white bg-gradient-to-tr from-rose-500 via-amber-400 to-sky-500'
+                  : 'border-white/80 bg-white/20 backdrop-blur-[1px]'
               }`}
             >
-              <span className={`rotate-12 font-black tracking-tight drop-shadow ${dims.colorCenter}`}>
+              <span
+                className={`font-display rotate-12 font-black tracking-tight drop-shadow-[0_3px_3px_rgba(0,0,0,0.45)] ${dims.colorCenter}`}
+              >
                 {symbol}
               </span>
             </div>
@@ -178,71 +400,129 @@ export function PlayingCard({
       );
     }
 
-    // 2. Special Cards: Wizard, Jester, Joker
+    // 2. Illustrated Special Cards: Wizard, Jester, Joker
     if (face.kind === 'wizard' || face.kind === 'jester' || face.kind === 'joker') {
-      const styleMap = {
+      const spec = {
         wizard: {
-          bg: 'from-violet-600 via-indigo-700 to-slate-950 border-violet-300/80 text-amber-200',
+          bg: 'from-[#312e81] via-[#5b21b6] to-[#1e1b4b] border-amber-300 text-amber-200',
           code: 'W',
-          center: '✦',
-          label: 'WIZ',
+          label: 'WIZARD',
         },
         jester: {
-          bg: 'from-cyan-700 via-slate-800 to-slate-950 border-cyan-300/75 text-cyan-100',
+          bg: 'from-[#0369a1] via-[#0f766e] to-[#134e4a] border-sky-200 text-amber-100',
           code: '0',
-          center: '☾',
-          label: 'JST',
+          label: 'JESTER',
         },
         joker: {
-          bg: 'from-fuchsia-600 via-rose-600 to-amber-500 border-amber-200/90 text-white',
+          bg: 'from-[#f59e0b] via-[#e11d48] to-[#7c3aed] border-amber-200 text-white',
           code: '★',
-          center: '★',
-          label: 'JKR',
+          label: 'JOKER',
         },
       }[face.kind];
 
       return (
         <div
-          className={`card-side overflow-hidden rounded-[inherit] border-2 bg-gradient-to-br ${styleMap.bg}`}
+          className={`card-side overflow-hidden rounded-[inherit] border-[3px] bg-gradient-to-br ${spec.bg}`}
         >
-          <span className={`absolute left-1.5 top-1.5 font-black ${dims.cornerRank}`}>
-            {styleMap.code}
+          <span className={`font-display absolute left-2 top-1.5 font-black ${dims.cornerRank}`}>
+            {spec.code}
           </span>
-          <span className={`absolute bottom-1.5 right-1.5 rotate-180 font-black ${dims.cornerRank}`}>
-            {styleMap.code}
+          <span
+            className={`font-display absolute bottom-1.5 right-2 rotate-180 font-black ${dims.cornerRank}`}
+          >
+            {spec.code}
           </span>
-          <div className="flex h-full w-full flex-col items-center justify-center gap-0.5">
-            <Sparkles className="h-3.5 w-3.5 opacity-80" />
-            <span className={`font-black leading-none drop-shadow ${dims.centerSuit}`}>
-              {styleMap.center}
-            </span>
-            <span className="text-[8px] font-bold tracking-widest opacity-85">
-              {styleMap.label}
+          <div className="flex h-full w-full flex-col items-center justify-center gap-1 p-2">
+            {face.kind === 'wizard' && (
+              <svg viewBox="0 0 64 64" className="h-[52%] w-[64%]" aria-hidden="true">
+                <path
+                  d="M14 48 L32 8 L50 48 Z"
+                  fill="#4338ca"
+                  stroke="#fbbf24"
+                  strokeWidth="3"
+                  strokeLinejoin="round"
+                />
+                <ellipse cx="32" cy="49" rx="24" ry="7" fill="#3730a3" stroke="#fbbf24" strokeWidth="3" />
+                <circle cx="32" cy="27" r="4" fill="#fde68a" />
+              </svg>
+            )}
+            {face.kind === 'jester' && (
+              <svg viewBox="0 0 64 64" className="h-[52%] w-[64%]" aria-hidden="true">
+                <path
+                  d="M10 30 Q20 12 32 32 Q44 12 54 30 L46 48 L18 48 Z"
+                  fill="#fbbf24"
+                  stroke="#0f172a"
+                  strokeWidth="2.5"
+                  strokeLinejoin="round"
+                />
+                <circle cx="10" cy="30" r="5" fill="#fb7185" />
+                <circle cx="54" cy="30" r="5" fill="#38bdf8" />
+                <circle cx="32" cy="18" r="5" fill="#34d399" />
+              </svg>
+            )}
+            {face.kind === 'joker' && (
+              <svg viewBox="0 0 64 64" className="h-[52%] w-[64%]" aria-hidden="true">
+                <path
+                  d="M32 6 L39 22 L56 24 L43 36 L47 54 L32 45 L17 54 L21 36 L8 24 L25 22 Z"
+                  fill="#fde047"
+                  stroke="#78350f"
+                  strokeWidth="3"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            )}
+            <span className="font-display text-[10px] font-bold tracking-wider opacity-95">
+              {spec.label}
             </span>
           </div>
         </div>
       );
     }
 
-    // 3. Standard French Suit Card (with optional 4-Color readability toggle)
+    // 3. Handcrafted Warm Ivory Standard Playing Card (Jumbo Indices + Authentic Pip Patterns + Royal Medallions)
     if (face.kind !== 'standard') return null;
-    const suitColorClass = getStandardSuitColorClass(face.suit, fourColorSuits);
+    const suitHex = getSuitHex(face.suit, fourColorSuits);
+    const pips = PIP_LAYOUTS[face.rank];
+
     return (
       <div
-        className={`card-side overflow-hidden rounded-[inherit] border border-slate-300/90 bg-gradient-to-br from-white via-slate-50 to-slate-100 ${suitColorClass}`}
+        className="card-side overflow-hidden rounded-[inherit] border-2 border-[#d8c7ab] bg-gradient-to-br from-[#fffefb] via-[#fffaf0] to-[#f4ead7]"
+        style={{ color: suitHex }}
       >
-        <div className="absolute left-1.5 top-1.5 flex flex-col items-center font-bold">
-          <span className={dims.cornerRank}>{face.rank}</span>
-          <span className={dims.cornerSuit}>{SUIT_GLYPH[face.suit]}</span>
+        {/* Subtle Warm Linen Inner Frame */}
+        <div className="pointer-events-none absolute inset-[3px] rounded-[inherit] border border-[#e8dcc6]" />
+
+        {/* Jumbo Top-Left Index */}
+        <div className="absolute left-1.5 top-1.5 flex flex-col items-center gap-0.5 font-extrabold">
+          <span className={`font-display tracking-tighter ${dims.cornerRank}`}>{face.rank}</span>
+          <SuitSvg suit={face.suit} color={suitHex} className={dims.cornerSuit} />
         </div>
 
-        <div className="flex h-full w-full items-center justify-center">
-          <span className={`${dims.centerSuit} drop-shadow-xs`}>{SUIT_GLYPH[face.suit]}</span>
-        </div>
+        {/* Center Art: Authentic Pip Grid OR Royal Court Medallion */}
+        {pips ? (
+          <div className="pointer-events-none absolute inset-x-[20%] inset-y-[16%]">
+            {pips.map(([x, y, inverted], idx) => (
+              <div
+                key={idx}
+                className="absolute -translate-x-1/2 -translate-y-1/2"
+                style={{
+                  left: `${x}%`,
+                  top: `${y}%`,
+                  transform: inverted ? 'rotate(180deg)' : undefined,
+                }}
+              >
+                <SuitSvg suit={face.suit} color={suitHex} className={dims.pipSize} />
+              </div>
+            ))}
+          </div>
+        ) : (
+          <CourtEmblem rank={face.rank} suit={face.suit} color={suitHex} />
+        )}
 
-        <div className="absolute bottom-1.5 right-1.5 flex rotate-180 flex-col items-center font-bold">
-          <span className={dims.cornerRank}>{face.rank}</span>
-          <span className={dims.cornerSuit}>{SUIT_GLYPH[face.suit]}</span>
+        {/* Jumbo Bottom-Right Mirrored Index */}
+        <div className="absolute bottom-1.5 right-1.5 flex rotate-180 flex-col items-center gap-0.5 font-extrabold">
+          <span className={`font-display tracking-tighter ${dims.cornerRank}`}>{face.rank}</span>
+          <SuitSvg suit={face.suit} color={suitHex} className={dims.cornerSuit} />
         </div>
       </div>
     );
@@ -253,18 +533,32 @@ export function PlayingCard({
       className={`card-scene relative select-none ${dims.box}`}
       style={{
         filter: dragging
-          ? `drop-shadow(0 14px 24px rgba(0,0,0,0.65))`
-          : 'drop-shadow(0 6px 12px rgba(0,0,0,0.45))',
+          ? 'drop-shadow(0 18px 26px rgba(0,0,0,0.62))'
+          : 'drop-shadow(0 6px 12px rgba(0,0,0,0.42))',
       }}
     >
+      {/* Physical Layered Card Stack Thickness for Draw Piles */}
+      {stackLayers >= 2 && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 translate-x-[4px] translate-y-[4px] rounded-[inherit] border border-[#cdb998] bg-[#e9dcc4]"
+        />
+      )}
+      {stackLayers >= 1 && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 translate-x-[2px] translate-y-[2px] rounded-[inherit] border border-[#d8c7ab] bg-[#f7eedc]"
+        />
+      )}
+
       <div
         className={`card-inner ${showFront ? '' : 'is-flipped'}`}
         style={{
           boxShadow:
             dragging && accent
-              ? `0 0 0 2px ${accent.hex}, 0 0 22px ${accent.glow}`
+              ? `0 0 0 3px ${accent.hex}, 0 0 24px ${accent.glow}`
               : selected
-                ? '0 0 0 2px #22d3ee, 0 0 20px rgba(34,211,238,0.4)'
+                ? '0 0 0 3px #f59e0b, 0 0 22px rgba(245,158,11,0.5)'
                 : undefined,
           borderRadius: 'inherit',
         }}
@@ -275,54 +569,71 @@ export function PlayingCard({
 
           {/* Owner Peek Overlay when card is marked for Face-Down play */}
           {isHiddenPlayInHand && (
-            <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-slate-950/60 backdrop-blur-[1px]">
-              <span className="inline-flex items-center gap-1 rounded-full border border-violet-300/60 bg-slate-950/90 px-1.5 py-0.5 text-[9px] font-semibold text-violet-200 shadow">
-                <EyeOff className="h-2.5 w-2.5" />
+            <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-slate-950/65 backdrop-blur-[1px]">
+              <span className="inline-flex items-center gap-1 rounded-full border-2 border-amber-300/80 bg-slate-950/90 px-2 py-1 text-xs font-bold text-amber-200 shadow">
+                <EyeOff className="h-3.5 w-3.5" />
                 {hiddenPlayLabel ?? 'Hidden'}
               </span>
             </div>
           )}
         </div>
 
-        {/* BACK FACE (Modern Dark Studio Geometric Pattern) */}
+        {/* BACK FACE (Ornate Heritage Filigree Pattern) */}
         <div
-          className={`card-side card-side-back overflow-hidden rounded-[inherit] border ${backTheme.border} bg-gradient-to-br ${backTheme.bg} p-1`}
+          className={`card-side card-side-back overflow-hidden rounded-[inherit] border-2 bg-gradient-to-br p-1.5 ${backTheme.bg} ${backTheme.border}`}
         >
-          <div className="relative flex h-full w-full items-center justify-center rounded-[calc(inherit-3px)] border border-white/10">
-            <svg viewBox="0 0 60 84" className="h-full w-full opacity-55" aria-hidden="true">
+          <div
+            className="relative flex h-full w-full items-center justify-center overflow-hidden rounded-lg border-2"
+            style={{
+              borderColor: `${backTheme.ornament}88`,
+              backgroundColor: backTheme.innerBg,
+            }}
+          >
+            <svg viewBox="0 0 60 84" className="h-full w-full" aria-hidden="true">
               <defs>
                 <pattern
-                  id={`zark-pat-${backStyle}`}
+                  id={`zark-filigree-${backStyle}`}
                   width="12"
                   height="12"
                   patternUnits="userSpaceOnUse"
                 >
                   <path
-                    d="M6 0L12 6L6 12L0 6Z"
+                    d="M6 0 L12 6 L6 12 L0 6 Z"
                     fill="none"
-                    stroke={backTheme.diamond}
-                    strokeWidth="0.7"
+                    stroke={backTheme.ornament}
+                    strokeWidth="0.9"
                     strokeOpacity="0.45"
                   />
+                  <circle cx="6" cy="6" r="1.1" fill={backTheme.ornament} fillOpacity="0.45" />
                 </pattern>
               </defs>
-              <rect width="60" height="84" rx="5" fill={`url(#zark-pat-${backStyle})`} />
-              <path
-                d="M30 28L41 42L30 56L19 42Z"
-                fill={backTheme.diamond}
-                fillOpacity="0.18"
-                stroke={backTheme.diamond}
-                strokeWidth="1.2"
+              <rect width="60" height="84" fill={`url(#zark-filigree-${backStyle})`} />
+              {/* Ornamental Center Medallion */}
+              <ellipse
+                cx="30"
+                cy="42"
+                rx="14"
+                ry="19"
+                fill={backTheme.innerBg}
+                stroke={backTheme.ornament}
+                strokeWidth="1.8"
               />
-              <circle cx="30" cy="42" r="3.2" fill={backTheme.diamond} />
+              <path
+                d="M30 28 L37 42 L30 56 L23 42 Z"
+                fill={backTheme.ornament}
+                fillOpacity="0.3"
+                stroke={backTheme.ornament}
+                strokeWidth="1.5"
+              />
+              <circle cx="30" cy="42" r="3.5" fill={backTheme.ornament} />
             </svg>
           </div>
         </div>
       </div>
 
-      {/* Optional Stack Count Pill */}
+      {/* Large High-Contrast Stack Count Pill */}
       {typeof stackBadge === 'number' && stackBadge > 1 && (
-        <span className="pointer-events-none absolute -right-2 -top-2 z-20 rounded-full border border-cyan-300/60 bg-slate-950 px-1.5 py-0.5 font-mono text-[10px] font-bold text-cyan-200 shadow-lg">
+        <span className="font-display pointer-events-none absolute -right-2.5 -top-2.5 z-20 flex min-h-[28px] min-w-[28px] items-center justify-center rounded-full border-2 border-[#fffdf7] bg-[#d97706] px-1.5 font-mono text-xs font-black text-white shadow-lg">
           {stackBadge}
         </span>
       )}

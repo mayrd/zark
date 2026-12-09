@@ -94,11 +94,11 @@ export function LanguageSwitcher() {
 
   return (
     <div
-      className="inline-flex items-center gap-1 rounded-xl border border-slate-800 bg-slate-900/80 p-1"
+      className="inline-flex min-h-[48px] items-center gap-1 rounded-2xl border-2 border-[var(--zark-border)] bg-[var(--zark-panel-alt)] p-1"
       role="group"
       aria-label={t.app.languageLabel}
     >
-      <Globe className="ml-1.5 mr-0.5 h-3.5 w-3.5 text-slate-400" />
+      <Globe className="ml-2 mr-1 h-4 w-4 text-[var(--zark-accent)]" />
       {SUPPORTED_LOCALES.map((item) => {
         const active = item.code === locale;
         return (
@@ -107,10 +107,10 @@ export function LanguageSwitcher() {
             type="button"
             onClick={() => setLocale(item.code)}
             title={item.nativeName}
-            className={`rounded-lg px-2 py-1 text-[11px] font-semibold tracking-wide transition ${
+            className={`min-h-[38px] min-w-[40px] rounded-xl px-2.5 py-1.5 text-sm font-extrabold tracking-wide transition ${
               active
-                ? 'bg-cyan-500/20 text-cyan-200 shadow-[0_0_12px_rgba(34,211,238,0.2)]'
-                : 'text-slate-400 hover:bg-slate-800 hover:text-slate-200'
+                ? 'bg-[var(--zark-accent)] text-[var(--zark-accent-text)] shadow-sm'
+                : 'text-[var(--zark-text-muted)] hover:bg-black/10 hover:text-[var(--zark-text)]'
             }`}
           >
             {item.shortLabel}

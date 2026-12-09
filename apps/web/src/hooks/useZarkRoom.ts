@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { io, type Socket } from 'socket.io-client';
 import {
   SEAT_ACCENTS,
+  normalizeAvatarId,
   normalizeRoomCode,
   type CardBackStyle,
   type ClientToServerEvents,
@@ -10,6 +11,7 @@ import {
   type GamePackId,
   type HealthResponse,
   type LudoPosition,
+  type PlayerAvatarId,
   type RoomErrorCode,
   type RoomPhase,
   type RoomState,
@@ -38,6 +40,7 @@ interface StoredSession {
 
 const PROFILE_NAME_KEY = 'zark.profile.name';
 const PROFILE_ACCENT_KEY = 'zark.profile.accent';
+const PROFILE_AVATAR_KEY = 'zark.profile.avatar';
 const SESSION_KEY_PREFIX = 'zark.session.';
 
 function saveRoomSession(session: StoredSession): void {
@@ -97,6 +100,22 @@ export function loadSavedAccent(): string {
 export function saveAccent(accentId: string): void {
   try {
     window.localStorage.setItem(PROFILE_ACCENT_KEY, accentId);
+  } catch {
+    // Ignore storage failures
+  }
+}
+
+export function loadSavedAvatar(): PlayerAvatarId {
+  try {
+    return normalizeAvatarId(window.localStorage.getItem(PROFILE_AVATAR_KEY));
+  } catch {
+    return 'fox';
+  }
+}
+
+export function saveAvatar(avatarId: PlayerAvatarId): void {
+  try {
+    window.localStorage.setItem(PROFILE_AVATAR_KEY, avatarId);
   } catch {
     // Ignore storage failures
   }
@@ -353,6 +372,7 @@ export function useZarkRoom() {
       role: DeviceRole;
       playerName?: string;
       accentId?: string;
+      avatarId?: PlayerAvatarId;
       locale?: SupportedLocale;
     }) => {
       const socket = socketRef.current;
@@ -365,6 +385,9 @@ export function useZarkRoom() {
       }
       if (opts.accentId) {
         saveAccent(opts.accentId);
+      }
+      if (opts.avatarId) {
+        saveAvatar(opts.avatarId);
       }
 
       setIsBusy(true);
@@ -388,6 +411,7 @@ export function useZarkRoom() {
       role: DeviceRole;
       playerName?: string;
       accentId?: string;
+      avatarId?: PlayerAvatarId;
       spectate?: boolean;
     }) => {
       const socket = socketRef.current;
@@ -406,6 +430,9 @@ export function useZarkRoom() {
       if (opts.accentId) {
         saveAccent(opts.accentId);
       }
+      if (opts.avatarId) {
+        saveAvatar(opts.avatarId);
+      }
 
       const saved = loadRoomSession(normalized);
       setIsBusy(true);
@@ -417,6 +444,7 @@ export function useZarkRoom() {
           role: opts.role,
           playerName: opts.playerName,
           accentId: opts.accentId,
+          avatarId: opts.avatarId,
           spectate: opts.spectate,
           playerToken: opts.role === 'player' ? saved?.playerToken : undefined,
         },
@@ -459,20 +487,24 @@ export function useZarkRoom() {
     });
   }, []);
 
-  const updateProfile = useCallback((updates: { name?: string; accentId?: string }) => {
-    const socket = socketRef.current;
-    if (!socket || !socket.connected) return;
-    if (updates.name) saveNickname(updates.name);
-    if (updates.accentId) saveAccent(updates.accentId);
-    socket.emit('room:update_profile', updates, (res) => {
-      if (res.ok) {
-        setRoom(res.room);
-        setErrorCode(null);
-      } else {
-        setErrorCode(res.error);
-      }
-    });
-  }, []);
+  const updateProfile = useCallback(
+    (updates: { name?: string; accentId?: string; avatarId?: PlayerAvatarId }) => {
+      const socket = socketRef.current;
+      if (!socket || !socket.connected) return;
+      if (updates.name) saveNickname(updates.name);
+      if (updates.accentId) saveAccent(updates.accentId);
+      if (updates.avatarId) saveAvatar(updates.avatarId);
+      socket.emit('room:update_profile', updates, (res) => {
+        if (res.ok) {
+          setRoom(res.room);
+          setErrorCode(null);
+        } else {
+          setErrorCode(res.error);
+        }
+      });
+    },
+    [],
+  );
 
   const removePlayer = useCallback((targetPlayerId: string) => {
     const socket = socketRef.current;

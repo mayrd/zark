@@ -1,5 +1,7 @@
 import { Coins, Flame } from 'lucide-react';
+import { useSound } from '../hooks/useSound';
 import { useI18n } from '../i18n';
+import { PokerChipSvg } from './art/PokerChipSvg';
 
 interface PokerChipTrayProps {
   myChips: number;
@@ -9,16 +11,18 @@ interface PokerChipTrayProps {
 }
 
 const CHIP_DENOMS = [
-  { value: 10, ring: 'border-cyan-400/70 bg-cyan-500/15 text-cyan-200' },
-  { value: 25, ring: 'border-emerald-400/70 bg-emerald-500/15 text-emerald-200' },
-  { value: 100, ring: 'border-violet-400/70 bg-violet-500/15 text-violet-200' },
-  { value: 500, ring: 'border-amber-400/70 bg-amber-500/15 text-amber-200' },
+  { value: 10, color: 'sky' as const },
+  { value: 25, color: 'emerald' as const },
+  { value: 100, color: 'violet' as const },
+  { value: 500, color: 'amber' as const },
 ] as const;
 
 export function PokerChipTray({ myChips, myBet, pot, onBet }: PokerChipTrayProps) {
   const { t } = useI18n();
+  const { play } = useSound();
 
   const handleChipTap = (amount: number, allIn?: boolean) => {
+    play('chip');
     if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
       navigator.vibrate?.(14);
     }
@@ -26,37 +30,38 @@ export function PokerChipTray({ myChips, myBet, pot, onBet }: PokerChipTrayProps
   };
 
   return (
-    <div className="rounded-2xl border border-amber-400/30 bg-slate-950/90 p-3.5 shadow-[0_0_24px_rgba(251,191,36,0.1)]">
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+    <div className="zark-panel rounded-3xl border-2 p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
         <div className="flex items-center gap-2">
-          <Coins className="h-4 w-4 text-amber-400" />
-          <span className="text-slate-400">{t.assisted.yourChips}:</span>
-          <span className="font-mono text-base font-bold text-amber-300">
+          <Coins className="h-5 w-5 text-[var(--zark-accent)]" />
+          <span className="font-bold text-[var(--zark-text-muted)]">{t.assisted.yourChips}:</span>
+          <span className="font-display text-xl font-bold tabular-nums text-[var(--zark-accent)]">
             {myChips.toLocaleString()}
           </span>
           {myBet > 0 && (
-            <span className="rounded-full border border-slate-700 bg-slate-900 px-2 py-0.5 font-mono text-[10px] text-slate-300">
+            <span className="rounded-full border border-[var(--zark-border)] bg-[var(--zark-panel-alt)] px-2.5 py-0.5 font-mono text-xs font-bold text-[var(--zark-text)]">
               +{myBet.toLocaleString()}
             </span>
           )}
         </div>
 
-        <div className="rounded-full border border-amber-400/35 bg-amber-500/10 px-2.5 py-0.5 font-mono text-xs font-semibold text-amber-200">
+        <div className="rounded-2xl border-2 border-[var(--zark-accent)] bg-[var(--zark-accent-soft)] px-3.5 py-1.5 font-mono text-sm font-extrabold tabular-nums text-[var(--zark-text)]">
           {t.assisted.pot}: {pot.toLocaleString()}
         </div>
       </div>
 
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-2">
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           {CHIP_DENOMS.map((chip) => (
             <button
               key={chip.value}
               type="button"
               disabled={myChips < chip.value}
               onClick={() => handleChipTap(chip.value)}
-              className={`flex h-11 w-11 items-center justify-center rounded-full border-2 border-dashed font-mono text-xs font-extrabold transition active:scale-95 disabled:opacity-30 ${chip.ring}`}
+              className="btn-tactile rounded-full transition hover:scale-105 disabled:opacity-30"
+              aria-label={`+${chip.value}`}
             >
-              +{chip.value}
+              <PokerChipSvg label={`+${chip.value}`} color={chip.color} size={58} />
             </button>
           ))}
         </div>
@@ -65,9 +70,9 @@ export function PokerChipTray({ myChips, myBet, pot, onBet }: PokerChipTrayProps
           type="button"
           disabled={myChips <= 0}
           onClick={() => handleChipTap(myChips, true)}
-          className="inline-flex items-center gap-1.5 rounded-xl border border-rose-400/50 bg-rose-500/20 px-3.5 py-2 text-xs font-bold text-rose-200 transition hover:bg-rose-500/30 active:scale-95 disabled:opacity-30"
+          className="btn-tactile btn-tactile-rose inline-flex min-h-[54px] items-center gap-2 rounded-2xl px-5 py-2.5 text-base font-extrabold disabled:opacity-30"
         >
-          <Flame className="h-3.5 w-3.5" />
+          <Flame className="h-5 w-5" />
           {t.assisted.allIn}
         </button>
       </div>

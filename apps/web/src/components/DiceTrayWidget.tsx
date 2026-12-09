@@ -1,5 +1,6 @@
 import { Dices, Minus, Plus, X } from 'lucide-react';
 import type { DiceState } from '@zark/shared';
+import { useSound } from '../hooks/useSound';
 import { useI18n } from '../i18n';
 import { DieFace } from './DieFace';
 
@@ -19,9 +20,11 @@ export function DiceTrayWidget({
   onClose,
 }: DiceTrayWidgetProps) {
   const { t } = useI18n();
+  const { play } = useSound();
   const total = diceState.dice.reduce((sum, d) => sum + d.value, 0);
 
   const handleRoll = () => {
+    play('dice');
     if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
       navigator.vibrate?.(16);
     }
@@ -29,38 +32,40 @@ export function DiceTrayWidget({
   };
 
   return (
-    <div className="relative z-30 flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-cyan-400/25 bg-slate-900/95 px-3 py-2.5 backdrop-blur-md">
-      <div className="flex flex-wrap items-center gap-2.5">
-        <div className="flex items-center gap-1.5">
-          <Dices className="h-4 w-4 text-cyan-400" />
-          <span className="text-xs font-semibold text-white">{t.board.diceTray}</span>
+    <div className="zark-panel relative z-30 flex shrink-0 flex-wrap items-center justify-between gap-3 border-b-2 px-4 py-3 backdrop-blur-md">
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="flex items-center gap-2">
+          <Dices className="h-5 w-5 text-[var(--zark-accent)]" />
+          <span className="font-display text-base font-bold text-[var(--zark-text)]">
+            {t.board.diceTray}
+          </span>
         </div>
 
-        {/* Count stepper 1..6 */}
-        <div className="inline-flex items-center overflow-hidden rounded-lg border border-slate-700 bg-slate-950">
+        {/* Big Elder-Friendly Count Stepper 1..6 */}
+        <div className="inline-flex min-h-[48px] items-center overflow-hidden rounded-2xl border-2 border-[var(--zark-border)] bg-[var(--zark-panel-alt)]">
           <button
             type="button"
             disabled={diceState.dice.length <= 1}
             onClick={() => onSetCount(diceState.dice.length - 1)}
-            className="px-1.5 py-1 text-slate-300 hover:bg-slate-800 disabled:opacity-30"
+            className="flex h-11 w-11 items-center justify-center text-[var(--zark-text)] hover:bg-black/15 disabled:opacity-30"
           >
-            <Minus className="h-3 w-3" />
+            <Minus className="h-5 w-5" />
           </button>
-          <span className="border-x border-slate-800 px-2 font-mono text-xs font-semibold text-cyan-200">
+          <span className="border-x border-[var(--zark-border)] px-3 font-mono text-base font-extrabold tabular-nums text-[var(--zark-accent)]">
             {diceState.dice.length}
           </span>
           <button
             type="button"
             disabled={diceState.dice.length >= 6}
             onClick={() => onSetCount(diceState.dice.length + 1)}
-            className="px-1.5 py-1 text-slate-300 hover:bg-slate-800 disabled:opacity-30"
+            className="flex h-11 w-11 items-center justify-center text-[var(--zark-text)] hover:bg-black/15 disabled:opacity-30"
           >
-            <Plus className="h-3 w-3" />
+            <Plus className="h-5 w-5" />
           </button>
         </div>
 
-        {/* Rendered Dice (tap to hold/lock) */}
-        <div className="flex flex-wrap items-center gap-2">
+        {/* Rendered Chunky Ivory Dice (tap to hold/lock) */}
+        <div className="flex flex-wrap items-center gap-2.5">
           {diceState.dice.map((die) => (
             <DieFace
               key={die.id}
@@ -69,32 +74,38 @@ export function DiceTrayWidget({
               size="sm"
               rollKey={diceState.rollNonce}
               lockedLabel={t.board.locked}
-              onClick={() => onToggleLock(die.id)}
+              onClick={() => {
+                play('tap');
+                onToggleLock(die.id);
+              }}
             />
           ))}
         </div>
 
-        <span className="rounded-full border border-slate-700 bg-slate-950 px-2.5 py-1 font-mono text-xs text-slate-200">
-          {t.board.total}: <strong className="text-cyan-300">{total}</strong>
+        <span className="rounded-2xl border-2 border-[var(--zark-border)] bg-[var(--zark-panel-alt)] px-3.5 py-2 font-mono text-sm font-bold text-[var(--zark-text)]">
+          {t.board.total}:{' '}
+          <strong className="text-base text-[var(--zark-accent)]">{total}</strong>
         </span>
       </div>
 
-      <div className="flex items-center gap-2">
-        <span className="hidden text-[10px] text-slate-400 md:inline">{t.board.tapToHold}</span>
+      <div className="flex items-center gap-2.5">
+        <span className="hidden text-sm font-medium text-[var(--zark-text-muted)] md:inline">
+          {t.board.tapToHold}
+        </span>
         <button
           type="button"
           onClick={handleRoll}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-cyan-400 to-violet-400 px-3.5 py-1.5 text-xs font-bold text-slate-950 shadow-[0_0_18px_rgba(34,211,238,0.28)] transition hover:brightness-110 active:scale-95"
+          className="btn-tactile btn-tactile-gold inline-flex min-h-[48px] items-center gap-2 rounded-2xl px-5 py-2.5 text-base font-extrabold"
         >
-          <Dices className="h-3.5 w-3.5" />
+          <Dices className="h-5 w-5" />
           {t.board.rollAll}
         </button>
         <button
           type="button"
           onClick={onClose}
-          className="rounded-lg border border-slate-800 bg-slate-950 p-1 text-slate-400 hover:text-white"
+          className="btn-tactile btn-tactile-surface flex h-12 w-12 items-center justify-center rounded-2xl"
         >
-          <X className="h-3.5 w-3.5" />
+          <X className="h-5 w-5" />
         </button>
       </div>
     </div>

@@ -46,11 +46,48 @@ export interface SeatPosition {
   slot: number;
 }
 
+export const PLAYER_AVATAR_IDS = [
+  'fox',
+  'owl',
+  'bear',
+  'cat',
+  'turtle',
+  'star',
+  'crown',
+  'rocket',
+] as const;
+
+export type PlayerAvatarId = (typeof PLAYER_AVATAR_IDS)[number];
+
+export interface PlayerAvatarMeta {
+  id: PlayerAvatarId;
+  label: string;
+}
+
+export const PLAYER_AVATARS: readonly PlayerAvatarMeta[] = [
+  { id: 'fox', label: 'Fox' },
+  { id: 'owl', label: 'Owl' },
+  { id: 'bear', label: 'Bear' },
+  { id: 'cat', label: 'Cat' },
+  { id: 'turtle', label: 'Turtle' },
+  { id: 'star', label: 'Star' },
+  { id: 'crown', label: 'Crown' },
+  { id: 'rocket', label: 'Rocket' },
+] as const;
+
+export function normalizeAvatarId(raw?: string | null): PlayerAvatarId {
+  if (raw && (PLAYER_AVATAR_IDS as readonly string[]).includes(raw)) {
+    return raw as PlayerAvatarId;
+  }
+  return 'fox';
+}
+
 export interface RoomPlayer {
   id: string;
   name: string;
   initials: string;
   accentId: string;
+  avatarId?: PlayerAvatarId;
   seat: SeatPosition | null;
   presence: PlayerPresence;
   joinedAt: number;
@@ -70,6 +107,7 @@ export interface RoomCreatePayload {
   role: DeviceRole;
   playerName?: string;
   accentId?: string;
+  avatarId?: PlayerAvatarId;
   locale?: SupportedLocale;
 }
 
@@ -78,6 +116,7 @@ export interface RoomJoinPayload {
   role: DeviceRole;
   playerName?: string;
   accentId?: string;
+  avatarId?: PlayerAvatarId;
   playerToken?: string;
   spectate?: boolean;
 }
@@ -116,6 +155,7 @@ export interface LeaveSeatPayload {
 export interface UpdateProfilePayload {
   name?: string;
   accentId?: string;
+  avatarId?: PlayerAvatarId;
 }
 
 export interface RemovePlayerPayload {

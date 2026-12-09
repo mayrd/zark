@@ -248,6 +248,25 @@ export interface TranslationDict {
     showBoard: string;
     hideBoard: string;
   };
+  themes: {
+    title: string;
+    walnut: string;
+    sunlit: string;
+    midnight: string;
+  };
+  avatars: Record<'fox' | 'owl' | 'bear' | 'cat' | 'turtle' | 'star' | 'crown' | 'rocket', string> & {
+    pickerLabel: string;
+  };
+  options: {
+    buttonLabel: string;
+    title: string;
+    soundLabel: string;
+    soundOn: string;
+    soundOff: string;
+    displaySection: string;
+    tableSection: string;
+    diagnosticsLink: string;
+  };
   errors: Record<RoomErrorCode, string> & {
     CONNECTION_LOST: string;
     ROOM_EXPIRED: string;

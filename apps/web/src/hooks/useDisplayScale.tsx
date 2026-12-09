@@ -196,51 +196,55 @@ export function DisplayScaleControl() {
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-medium transition ${
+        className={`btn-tactile inline-flex min-h-[48px] items-center gap-2 rounded-2xl border-2 px-3.5 py-2 text-sm font-bold transition ${
           open || isModified
-            ? 'border-cyan-400/45 bg-cyan-500/15 text-cyan-200'
-            : 'border-slate-800 bg-slate-900/80 text-slate-300 hover:border-slate-700 hover:text-white'
+            ? 'border-[var(--zark-accent)] bg-[var(--zark-accent-soft)] text-[var(--zark-text)]'
+            : 'border-[var(--zark-border)] bg-[var(--zark-panel-alt)] text-[var(--zark-text)] hover:border-[var(--zark-accent)]'
         }`}
         title={t.displayScale.title}
       >
-        <span className="font-bold tracking-tight">Aa</span>
+        <span className="font-display text-base font-bold text-[var(--zark-accent)]">Aa</span>
         <span className="hidden sm:inline">{t.displayScale.buttonLabel}</span>
         {isModified && (
-          <span className="rounded bg-cyan-400/20 px-1 font-mono text-[10px] text-cyan-200">
+          <span className="rounded-lg bg-[var(--zark-accent)] px-1.5 py-0.5 font-mono text-xs font-extrabold text-[var(--zark-accent-text)]">
             {Math.round(itemScale * 100)}%
           </span>
         )}
       </button>
 
       {open && (
-        <div className="absolute right-0 top-full z-50 mt-2 w-72 rounded-2xl border border-slate-800 bg-slate-950/95 p-4 shadow-2xl backdrop-blur-md">
-          <div className="flex items-center justify-between border-b border-slate-800/80 pb-2.5">
-            <span className="text-xs font-semibold text-white">{t.displayScale.title}</span>
+        <div className="zark-panel absolute right-0 top-full z-50 mt-2 w-80 rounded-3xl border-2 p-5 backdrop-blur-md">
+          <div className="flex items-center justify-between border-b border-[var(--zark-border)] pb-3">
+            <span className="font-display text-base font-bold text-[var(--zark-text)]">
+              {t.displayScale.title}
+            </span>
             <button
               type="button"
               onClick={resetScale}
-              className="inline-flex items-center gap-1 rounded-lg border border-slate-800 bg-slate-900 px-2 py-0.5 text-[10px] text-slate-400 hover:text-white"
+              className="btn-tactile inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-[var(--zark-border)] bg-[var(--zark-panel-alt)] px-3 py-1 text-xs font-bold text-[var(--zark-text-muted)] hover:text-[var(--zark-text)]"
             >
-              <RotateCcw className="h-3 w-3" />
+              <RotateCcw className="h-3.5 w-3.5" />
               {t.displayScale.reset}
             </button>
           </div>
 
-          <div className="mt-3 space-y-3">
+          <div className="mt-4 space-y-4">
             {/* Text & UI Size */}
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs text-slate-300">{t.displayScale.textSize}</span>
-              <div className="inline-flex items-center gap-1.5">
+              <span className="text-sm font-bold text-[var(--zark-text)]">
+                {t.displayScale.textSize}
+              </span>
+              <div className="inline-flex items-center gap-2">
                 <button
                   type="button"
                   disabled={textScale <= MIN_TEXT_SCALE}
                   onClick={() => stepTextScale(-1)}
                   aria-label={t.displayScale.smaller}
-                  className="rounded-lg border border-slate-700 bg-slate-900 p-1.5 text-slate-200 hover:border-cyan-400/50 disabled:opacity-35"
+                  className="btn-tactile btn-tactile-surface flex h-11 w-11 items-center justify-center rounded-xl disabled:opacity-35"
                 >
-                  <Minus className="h-3.5 w-3.5" />
+                  <Minus className="h-5 w-5" />
                 </button>
-                <span className="w-11 text-center font-mono text-xs font-semibold text-cyan-200">
+                <span className="w-14 text-center font-mono text-sm font-extrabold tabular-nums text-[var(--zark-accent)]">
                   {Math.round(textScale * 100)}%
                 </span>
                 <button
@@ -248,27 +252,29 @@ export function DisplayScaleControl() {
                   disabled={textScale >= MAX_TEXT_SCALE}
                   onClick={() => stepTextScale(1)}
                   aria-label={t.displayScale.bigger}
-                  className="rounded-lg border border-slate-700 bg-slate-900 p-1.5 text-slate-200 hover:border-cyan-400/50 disabled:opacity-35"
+                  className="btn-tactile btn-tactile-surface flex h-11 w-11 items-center justify-center rounded-xl disabled:opacity-35"
                 >
-                  <Plus className="h-3.5 w-3.5" />
+                  <Plus className="h-5 w-5" />
                 </button>
               </div>
             </div>
 
             {/* Cards & Items Size */}
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs text-slate-300">{t.displayScale.itemSize}</span>
-              <div className="inline-flex items-center gap-1.5">
+              <span className="text-sm font-bold text-[var(--zark-text)]">
+                {t.displayScale.itemSize}
+              </span>
+              <div className="inline-flex items-center gap-2">
                 <button
                   type="button"
                   disabled={itemScale <= MIN_ITEM_SCALE}
                   onClick={() => stepItemScale(-1)}
                   aria-label={t.displayScale.smaller}
-                  className="rounded-lg border border-slate-700 bg-slate-900 p-1.5 text-slate-200 hover:border-violet-400/50 disabled:opacity-35"
+                  className="btn-tactile btn-tactile-surface flex h-11 w-11 items-center justify-center rounded-xl disabled:opacity-35"
                 >
-                  <Minus className="h-3.5 w-3.5" />
+                  <Minus className="h-5 w-5" />
                 </button>
-                <span className="w-11 text-center font-mono text-xs font-semibold text-violet-200">
+                <span className="w-14 text-center font-mono text-sm font-extrabold tabular-nums text-[var(--zark-secondary)]">
                   {Math.round(itemScale * 100)}%
                 </span>
                 <button
@@ -276,43 +282,37 @@ export function DisplayScaleControl() {
                   disabled={itemScale >= MAX_ITEM_SCALE}
                   onClick={() => stepItemScale(1)}
                   aria-label={t.displayScale.bigger}
-                  className="rounded-lg border border-slate-700 bg-slate-900 p-1.5 text-slate-200 hover:border-violet-400/50 disabled:opacity-35"
+                  className="btn-tactile btn-tactile-surface flex h-11 w-11 items-center justify-center rounded-xl disabled:opacity-35"
                 >
-                  <Plus className="h-3.5 w-3.5" />
+                  <Plus className="h-5 w-5" />
                 </button>
               </div>
             </div>
 
             {/* Quick Presets */}
-            <div className="grid grid-cols-2 gap-1.5 border-t border-slate-800/80 pt-3">
-              <button
-                type="button"
-                onClick={() => applyPreset(0.9, 0.85)}
-                className="rounded-lg border border-slate-800 bg-slate-900 px-2.5 py-1.5 text-[11px] font-medium text-slate-300 hover:border-cyan-400/40 hover:text-white"
-              >
-                {t.displayScale.presetCompact}
-              </button>
-              <button
-                type="button"
-                onClick={() => applyPreset(1, 1)}
-                className="rounded-lg border border-slate-800 bg-slate-900 px-2.5 py-1.5 text-[11px] font-medium text-slate-300 hover:border-cyan-400/40 hover:text-white"
-              >
-                {t.displayScale.presetDefault}
-              </button>
-              <button
-                type="button"
-                onClick={() => applyPreset(1.15, 1.3)}
-                className="rounded-lg border border-slate-800 bg-slate-900 px-2.5 py-1.5 text-[11px] font-medium text-slate-300 hover:border-cyan-400/40 hover:text-white"
-              >
-                {t.displayScale.presetLarge}
-              </button>
-              <button
-                type="button"
-                onClick={() => applyPreset(1.3, 1.65)}
-                className="rounded-lg border border-cyan-400/35 bg-cyan-500/10 px-2.5 py-1.5 text-[11px] font-semibold text-cyan-200 hover:bg-cyan-500/20"
-              >
-                {t.displayScale.presetTv}
-              </button>
+            <div className="grid grid-cols-2 gap-2 border-t border-[var(--zark-border)] pt-3">
+              {[
+                { label: t.displayScale.presetCompact, text: 0.95, item: 0.9 },
+                { label: t.displayScale.presetDefault, text: 1, item: 1 },
+                { label: t.displayScale.presetLarge, text: 1.15, item: 1.3 },
+                { label: t.displayScale.presetTv, text: 1.3, item: 1.65 },
+              ].map((preset) => {
+                const isActive =
+                  Math.abs(textScale - preset.text) < 0.01 &&
+                  Math.abs(itemScale - preset.item) < 0.01;
+                return (
+                  <button
+                    key={preset.label}
+                    type="button"
+                    onClick={() => applyPreset(preset.text, preset.item)}
+                    className={`btn-tactile min-h-[44px] rounded-xl px-3 py-2 text-sm font-extrabold ${
+                      isActive ? 'btn-tactile-gold' : 'btn-tactile-surface'
+                    }`}
+                  >
+                    {preset.label}
+                  </button>
+                );
+              })}
             </div>
           </div>
         </div>
@@ -323,24 +323,25 @@ export function DisplayScaleControl() {
 
 /**
  * Direct 1-tap smaller/bigger buttons mounted right on the Community Table toolbar
- * so living-room TVs and shared tablets can enlarge cards effortlessly.
+ * so living-room TVs, elders, and shared tablets can enlarge cards effortlessly.
  */
 export function QuickItemScaleButtons() {
   const { t } = useI18n();
   const { itemScale, stepItemScale } = useDisplayScale();
 
   return (
-    <div className="inline-flex items-center overflow-hidden rounded-lg border border-slate-800 bg-slate-900/90">
+    <div className="inline-flex min-h-[48px] items-center overflow-hidden rounded-2xl border-2 border-[var(--zark-border)] bg-[var(--zark-panel-alt)]">
       <button
         type="button"
         disabled={itemScale <= MIN_ITEM_SCALE}
         onClick={() => stepItemScale(-1)}
         title={`${t.displayScale.itemSize}: ${t.displayScale.smaller}`}
-        className="px-1.5 py-1 text-slate-300 transition hover:bg-slate-800 hover:text-white disabled:opacity-35"
+        aria-label={t.displayScale.smaller}
+        className="flex h-11 w-11 items-center justify-center text-[var(--zark-text)] transition hover:bg-black/15 disabled:opacity-35"
       >
-        <ZoomOut className="h-3 w-3" />
+        <ZoomOut className="h-5 w-5" />
       </button>
-      <span className="border-x border-slate-800 px-1.5 font-mono text-[10px] font-semibold text-cyan-200">
+      <span className="border-x border-[var(--zark-border)] px-2.5 font-mono text-sm font-extrabold tabular-nums text-[var(--zark-accent)]">
         {Math.round(itemScale * 100)}%
       </span>
       <button
@@ -348,9 +349,10 @@ export function QuickItemScaleButtons() {
         disabled={itemScale >= MAX_ITEM_SCALE}
         onClick={() => stepItemScale(1)}
         title={`${t.displayScale.itemSize}: ${t.displayScale.bigger}`}
-        className="px-1.5 py-1 text-slate-300 transition hover:bg-slate-800 hover:text-white disabled:opacity-35"
+        aria-label={t.displayScale.bigger}
+        className="flex h-11 w-11 items-center justify-center text-[var(--zark-text)] transition hover:bg-black/15 disabled:opacity-35"
       >
-        <ZoomIn className="h-3 w-3" />
+        <ZoomIn className="h-5 w-5" />
       </button>
     </div>
   );

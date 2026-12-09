@@ -1,18 +1,17 @@
 import { useEffect, useState } from 'react';
 import {
-  Activity,
   ArrowLeft,
   ChevronDown,
   ChevronUp,
   Maximize2,
   Minimize2,
-  Palette,
   QrCode,
+  SlidersHorizontal,
   Sun,
   Trophy,
   Tv,
-  Wifi,
-  WifiOff,
+  Volume2,
+  VolumeX,
 } from 'lucide-react';
 import {
   getGamePack,
@@ -23,9 +22,9 @@ import {
   type TableEdge,
   type TabletopClientState,
 } from '@zark/shared';
-import { DisplayScaleControl } from '../hooks/useDisplayScale';
+import { useSound } from '../hooks/useSound';
 import type { ConnectionState } from '../hooks/useZarkRoom';
-import { LanguageSwitcher, useI18n } from '../i18n';
+import { useI18n } from '../i18n';
 import { AdaptiveTableCanvas } from './AdaptiveTableCanvas';
 import { CommunityTableSurface } from './CommunityTableSurface';
 import { LudoBoardSurface } from './LudoBoardSurface';
@@ -33,6 +32,7 @@ import { LudoPhoneController } from './LudoPhoneController';
 import { PokerChipTray } from './PokerChipTray';
 import { PrivateHandTray } from './PrivateHandTray';
 import { ScoreboardDrawer } from './ScoreboardDrawer';
+import { TableOptionsDrawer } from './TableOptionsDrawer';
 
 interface ActiveTabletopViewProps {
   room: RoomState;
@@ -133,6 +133,7 @@ export function ActiveTabletopView({
   onDragLudoPawn,
 }: ActiveTabletopViewProps) {
   const { t } = useI18n();
+  const { enabled: soundEnabled, toggleSound, play } = useSound();
   const isPhonesOnly = room.tableScreenCount === 0;
   const seatedPlayers = room.players.filter((p) => p.seat !== null);
   const activePack = getGamePack(tabletop?.activeGameId ?? 'sandbox');
@@ -144,6 +145,7 @@ export function ActiveTabletopView({
   const [highlightedSeatPlayerId, setHighlightedSeatPlayerId] = useState<string | null>(null);
   const [flatTableRotate, setFlatTableRotate] = useState(false);
   const [scoreboardOpen, setScoreboardOpen] = useState(false);
+  const [optionsOpen, setOptionsOpen] = useState(false);
   const [fourColorSuits, setFourColorSuits] = useState<boolean>(() => loadFourColorPref());
   const [isFullscreen, setIsFullscreen] = useState<boolean>(
     () => typeof document !== 'undefined' && Boolean(document.fullscreenElement),
@@ -193,94 +195,93 @@ export function ActiveTabletopView({
   const chipsByPlayer = activePack.modules.chipsPot ? tabletop?.chips : undefined;
   const tricksByPlayer = activePack.modules.trickSweeper ? tabletop?.tricks : undefined;
 
-  // --- CENTER TABLE SCREEN VIEW (Full-Viewport Layout) ---
+  // --- CENTER TABLE SCREEN VIEW (Full-Viewport, Uncluttered All-Ages Bar) ---
   if (role === 'table') {
     return (
       <div className="flex min-h-0 w-full flex-1 flex-col gap-2">
-        <div className="relative z-40 flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-800/80 bg-slate-950/75 px-3 py-1.5 backdrop-blur-md">
-          <div className="flex flex-wrap items-center gap-2">
+        <div className="zark-panel relative z-40 flex shrink-0 flex-wrap items-center justify-between gap-2.5 rounded-3xl border-2 px-3.5 py-2 backdrop-blur-md">
+          <div className="flex flex-wrap items-center gap-2.5">
             <button
               type="button"
-              onClick={onBackToLobby}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs font-medium text-slate-200 transition hover:border-cyan-400/50 hover:text-cyan-200"
+              onClick={() => {
+                play('tap');
+                onBackToLobby();
+              }}
+              className="btn-tactile btn-tactile-surface inline-flex min-h-[48px] items-center gap-2 rounded-2xl px-4 py-2 text-sm font-extrabold"
             >
-              <ArrowLeft className="h-3.5 w-3.5" />
+              <ArrowLeft className="h-4 w-4 text-[var(--zark-accent)]" />
               {t.tabletop.backToLobby}
             </button>
-            <div className="flex items-center gap-1.5">
-              <span className="text-xs font-semibold text-white">{gameCopy.title}</span>
-              <span className="rounded-full border border-slate-800 bg-slate-900 px-2 py-0.5 font-mono text-[10px] text-slate-400">
+
+            <div className="flex items-center gap-2">
+              <span className="font-display text-lg font-bold text-[var(--zark-text)]">
+                {gameCopy.title}
+              </span>
+              <span className="rounded-xl border border-[var(--zark-border)] bg-[var(--zark-panel-alt)] px-2.5 py-1 font-mono text-xs font-extrabold text-[var(--zark-accent)]">
                 {t.assisted.round} {tabletop?.roundNumber ?? 1}
               </span>
             </div>
+
             {wakeLockActive && (
-              <span className="hidden items-center gap-1 rounded-full border border-emerald-400/25 bg-emerald-500/10 px-2 py-0.5 text-[10px] text-emerald-300 lg:inline-flex">
-                <Sun className="h-3 w-3" />
+              <span className="hidden items-center gap-1.5 rounded-xl border border-emerald-400/40 bg-emerald-500/15 px-2.5 py-1 text-xs font-bold text-emerald-400 xl:inline-flex">
+                <Sun className="h-4 w-4" />
                 {t.tabletop.wakeLockOn}
               </span>
             )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5">
-            <DisplayScaleControl />
-            <LanguageSwitcher />
-
-            {showFrenchSuitToggle && (
-              <button
-                type="button"
-                onClick={toggleFourColor}
-                className={`inline-flex items-center gap-1 rounded-xl border px-2 py-1.5 text-xs font-medium transition ${
-                  fourColorSuits
-                    ? 'border-blue-400/50 bg-blue-500/15 text-blue-200'
-                    : 'border-slate-800 bg-slate-900 text-slate-400 hover:text-slate-200'
-                }`}
-                title={t.assisted.fourColorSuits}
-              >
-                <Palette className="h-3.5 w-3.5" />
-                <span className="hidden xl:inline">{t.assisted.fourColorSuits}</span>
-              </button>
-            )}
-
+          <div className="flex flex-wrap items-center gap-2">
             {activePack.modules.scoreSheet && (
               <button
                 type="button"
-                onClick={() => setScoreboardOpen(true)}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-amber-400/35 bg-amber-500/10 px-2.5 py-1.5 text-xs font-semibold text-amber-200 transition hover:bg-amber-500/20"
+                onClick={() => {
+                  play('tap');
+                  setScoreboardOpen(true);
+                }}
+                className="btn-tactile btn-tactile-gold inline-flex min-h-[48px] items-center gap-2 rounded-2xl px-4 py-2 text-sm font-extrabold"
               >
-                <Trophy className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">{t.assisted.scoreboard}</span>
+                <Trophy className="h-5 w-5" />
+                <span>{t.assisted.scoreboard}</span>
               </button>
             )}
 
             <button
               type="button"
-              onClick={onOpenDiagnostics}
-              className={`inline-flex items-center gap-1.5 rounded-xl border px-2 py-1.5 text-xs font-medium transition ${
-                connState === 'connected'
-                  ? 'border-emerald-400/30 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20'
-                  : 'border-amber-400/30 bg-amber-500/10 text-amber-300 hover:bg-amber-500/20'
-              }`}
-              title={t.app.diagnosticsButton}
+              onClick={toggleSound}
+              title={soundEnabled ? t.options.soundOn : t.options.soundOff}
+              aria-label={soundEnabled ? t.options.soundOn : t.options.soundOff}
+              className="btn-tactile btn-tactile-surface flex h-12 w-12 items-center justify-center rounded-2xl"
             >
-              {connState === 'connected' ? (
-                <Wifi className="h-3.5 w-3.5" />
+              {soundEnabled ? (
+                <Volume2 className="h-5 w-5 text-[var(--zark-secondary)]" />
               ) : (
-                <WifiOff className="h-3.5 w-3.5" />
+                <VolumeX className="h-5 w-5 text-[var(--zark-text-muted)]" />
               )}
-              <Activity className="h-3 w-3 opacity-70" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                play('tap');
+                setOptionsOpen(true);
+              }}
+              className="btn-tactile btn-tactile-surface inline-flex min-h-[48px] items-center gap-2 rounded-2xl px-4 py-2 text-sm font-extrabold"
+            >
+              <SlidersHorizontal className="h-5 w-5 text-[var(--zark-accent)]" />
+              <span className="hidden sm:inline">{t.options.buttonLabel}</span>
             </button>
 
             {fullscreenSupported && (
               <button
                 type="button"
                 onClick={() => void toggleFullscreen()}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs font-medium text-slate-200 transition hover:border-cyan-400/50 hover:text-cyan-200"
+                className="btn-tactile btn-tactile-surface inline-flex min-h-[48px] items-center gap-2 rounded-2xl px-3.5 py-2 text-sm font-bold"
                 title={isFullscreen ? t.tabletop.exitFullscreen : t.tabletop.enterFullscreen}
               >
                 {isFullscreen ? (
-                  <Minimize2 className="h-3.5 w-3.5" />
+                  <Minimize2 className="h-5 w-5" />
                 ) : (
-                  <Maximize2 className="h-3.5 w-3.5" />
+                  <Maximize2 className="h-5 w-5" />
                 )}
                 <span className="hidden lg:inline">
                   {isFullscreen ? t.tabletop.exitFullscreen : t.tabletop.enterFullscreen}
@@ -290,10 +291,13 @@ export function ActiveTabletopView({
 
             <button
               type="button"
-              onClick={onOpenQr}
-              className="inline-flex items-center gap-2 rounded-xl border border-cyan-400/35 bg-cyan-500/10 px-2.5 py-1.5 text-xs font-semibold text-cyan-200 transition hover:bg-cyan-500/20"
+              onClick={() => {
+                play('tap');
+                onOpenQr();
+              }}
+              className="btn-tactile btn-tactile-gold inline-flex min-h-[48px] items-center gap-2 rounded-2xl px-4 py-2 text-sm font-extrabold"
             >
-              <QrCode className="h-3.5 w-3.5" />
+              <QrCode className="h-5 w-5" />
               <span className="font-mono tracking-wider">{room.code}</span>
             </button>
           </div>
@@ -368,6 +372,16 @@ export function ActiveTabletopView({
             onCommitWizardRound={onCommitWizardRound}
           />
         )}
+
+        <TableOptionsDrawer
+          open={optionsOpen}
+          onClose={() => setOptionsOpen(false)}
+          connState={connState}
+          onOpenDiagnostics={onOpenDiagnostics}
+          showFourColorToggle={showFrenchSuitToggle}
+          fourColorSuits={fourColorSuits}
+          onToggleFourColor={toggleFourColor}
+        />
       </div>
     );
   }
@@ -375,27 +389,31 @@ export function ActiveTabletopView({
   // --- PLAYER DEVICE VIEW (Mobile Phone / Seamless Hybrid Phones-Only Mode) ---
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-col gap-3">
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-800/80 bg-slate-950/80 px-3.5 py-2 backdrop-blur-md">
-        <div className="flex flex-wrap items-center gap-1.5">
+      <div className="zark-panel flex flex-wrap items-center justify-between gap-2 rounded-3xl border-2 px-3.5 py-2.5 backdrop-blur-md">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={onBackToLobby}
-            className="inline-flex items-center gap-1 rounded-xl border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs font-medium text-slate-200 transition hover:border-cyan-400/50"
+            onClick={() => {
+              play('tap');
+              onBackToLobby();
+            }}
+            className="btn-tactile btn-tactile-surface inline-flex min-h-[46px] items-center gap-1.5 rounded-2xl px-3.5 py-2 text-sm font-extrabold"
           >
-            <ArrowLeft className="h-3.5 w-3.5" />
+            <ArrowLeft className="h-4 w-4 text-[var(--zark-accent)]" />
             {t.tabletop.backToLobby}
           </button>
 
           <button
             type="button"
-            onClick={() => setShowPhoneTableView((v) => !v)}
-            className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 text-xs font-medium transition ${
-              showPhoneTableView
-                ? 'border-cyan-400/40 bg-cyan-500/15 text-cyan-200'
-                : 'border-slate-700 bg-slate-900 text-slate-300 hover:text-white'
+            onClick={() => {
+              play('tap');
+              setShowPhoneTableView((v) => !v);
+            }}
+            className={`btn-tactile inline-flex min-h-[46px] items-center gap-1.5 rounded-2xl px-3.5 py-2 text-sm font-extrabold ${
+              showPhoneTableView ? 'btn-tactile-gold' : 'btn-tactile-surface'
             }`}
           >
-            <Tv className="h-3.5 w-3.5" />
+            <Tv className="h-4 w-4" />
             {isLudoMode
               ? showPhoneTableView
                 ? t.board.hideBoard
@@ -404,46 +422,40 @@ export function ActiveTabletopView({
                 ? t.tabletop.hideTableView
                 : t.tabletop.toggleTableView}
             {showPhoneTableView ? (
-              <ChevronUp className="h-3.5 w-3.5" />
+              <ChevronUp className="h-4 w-4" />
             ) : (
-              <ChevronDown className="h-3.5 w-3.5" />
+              <ChevronDown className="h-4 w-4" />
             )}
           </button>
         </div>
 
-        <div className="flex items-center gap-1.5">
-          {showFrenchSuitToggle && (
-            <button
-              type="button"
-              onClick={toggleFourColor}
-              title={t.assisted.fourColorSuits}
-              className={`rounded-xl border p-1.5 transition ${
-                fourColorSuits
-                  ? 'border-blue-400/50 bg-blue-500/15 text-blue-200'
-                  : 'border-slate-800 bg-slate-900 text-slate-400 hover:text-slate-200'
-              }`}
-            >
-              <Palette className="h-3.5 w-3.5" />
-            </button>
-          )}
-
+        <div className="flex items-center gap-2">
           {activePack.modules.scoreSheet && (
             <button
               type="button"
               onClick={() => setScoreboardOpen(true)}
-              className="inline-flex items-center gap-1 rounded-xl border border-amber-400/35 bg-amber-500/10 px-2.5 py-1.5 text-xs font-semibold text-amber-200"
+              className="btn-tactile btn-tactile-gold inline-flex min-h-[46px] items-center gap-1.5 rounded-2xl px-3.5 py-2 text-sm font-extrabold"
             >
-              <Trophy className="h-3.5 w-3.5" />
+              <Trophy className="h-4 w-4" />
               <span className="hidden sm:inline">{t.assisted.scoreboard}</span>
             </button>
           )}
 
           <button
             type="button"
-            onClick={onOpenQr}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-cyan-400/35 bg-cyan-500/10 px-2.5 py-1.5 text-xs font-semibold text-cyan-200 transition hover:bg-cyan-500/20"
+            onClick={() => setOptionsOpen(true)}
+            title={t.options.buttonLabel}
+            className="btn-tactile btn-tactile-surface flex h-12 w-12 items-center justify-center rounded-2xl"
           >
-            <QrCode className="h-3.5 w-3.5" />
+            <SlidersHorizontal className="h-5 w-5 text-[var(--zark-accent)]" />
+          </button>
+
+          <button
+            type="button"
+            onClick={onOpenQr}
+            className="btn-tactile btn-tactile-surface inline-flex min-h-[46px] items-center gap-1.5 rounded-2xl px-3.5 py-2 text-sm font-extrabold"
+          >
+            <QrCode className="h-4 w-4 text-[var(--zark-accent)]" />
             <span className="font-mono tracking-wider">{room.code}</span>
           </button>
         </div>
@@ -453,7 +465,7 @@ export function ActiveTabletopView({
       {(showPhoneTableView || showSeatPicker) && (
         <div className="space-y-2">
           {isPhonesOnly && (
-            <div className="flex items-center justify-between rounded-xl border border-violet-400/30 bg-violet-500/10 px-3 py-1.5 text-[11px] font-medium text-violet-200">
+            <div className="flex items-center justify-between rounded-2xl border-2 border-[var(--zark-secondary)] bg-[var(--zark-secondary-soft)] px-4 py-2 text-sm font-bold text-[var(--zark-text)]">
               <span>
                 {gameCopy.title} · {t.assisted.round} {tabletop?.roundNumber ?? 1}
               </span>
@@ -470,7 +482,7 @@ export function ActiveTabletopView({
           )}
 
           {isLudoMode && tabletop?.ludo ? (
-            <div className="overflow-hidden rounded-3xl border border-slate-800/90 bg-[#0b0f19]">
+            <div className="zark-wood-frame overflow-hidden rounded-3xl border-[3px]">
               <LudoBoardSurface
                 ludo={tabletop.ludo}
                 dice={tabletop.dice}
@@ -587,6 +599,16 @@ export function ActiveTabletopView({
           onCommitWizardRound={onCommitWizardRound}
         />
       )}
+
+      <TableOptionsDrawer
+        open={optionsOpen}
+        onClose={() => setOptionsOpen(false)}
+        connState={connState}
+        onOpenDiagnostics={onOpenDiagnostics}
+        showFourColorToggle={showFrenchSuitToggle}
+        fourColorSuits={fourColorSuits}
+        onToggleFourColor={toggleFourColor}
+      />
     </div>
   );
 }

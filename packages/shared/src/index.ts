@@ -49,7 +49,7 @@ import type {
   TabletopClientState,
 } from './tabletop.js';
 
-export const ZARK_VERSION = '0.5.0';
+export const ZARK_VERSION = '0.6.0';
 
 /**
  * Modern Dark Studio neon seat accent palette.

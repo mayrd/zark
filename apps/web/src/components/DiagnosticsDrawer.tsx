@@ -49,24 +49,24 @@ export function DiagnosticsDrawer({
       onClick={onClose}
     >
       <div
-        className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-slate-800 bg-slate-950 p-5 shadow-2xl"
+        className="zark-panel max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-3xl border-2 p-6"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-start justify-between gap-3 border-b border-slate-800/80 pb-4">
+        <div className="flex items-start justify-between gap-3 border-b-2 border-[var(--zark-border)] pb-4">
           <div>
-            <h2 className="flex items-center gap-2 text-base font-semibold text-white">
-              <Activity className="h-4 w-4 text-cyan-400" />
+            <h2 className="font-display flex items-center gap-2 text-lg font-bold text-[var(--zark-text)]">
+              <Activity className="h-5 w-5 text-[var(--zark-accent)]" />
               {t.diagnostics.title}
             </h2>
-            <p className="mt-1 text-xs text-slate-400">{t.diagnostics.subtitle}</p>
+            <p className="mt-1 text-sm text-[var(--zark-text-muted)]">{t.diagnostics.subtitle}</p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg border border-slate-800 bg-slate-900 p-1.5 text-slate-400 transition hover:text-white"
+            className="btn-tactile btn-tactile-surface flex h-12 w-12 items-center justify-center rounded-2xl"
             aria-label={t.diagnostics.close}
           >
-            <X className="h-4 w-4" />
+            <X className="h-6 w-6" />
           </button>
         </div>
 
