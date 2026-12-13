@@ -402,6 +402,133 @@ class TestTier2MultiCardHandBoundaries(ZarkE2ETestCase):
         self.assertTrue(phone.page.locator('[data-hand-scroller]').is_visible())
         assert_hand_first_and_last_unclipped(phone.page, 13, label="rummy restored to Strip mode")
 
+    def test_b10d_newly_drawn_card_autoscroll_and_highlight(self) -> None:
+        phone = self.open_device("phone_portrait", label="draw-autoscroll")
+        create_phones_only_room(phone.page, "DrawFox")
+        launch_game(phone.page, "rummy")
+        phone.page.locator('[data-view-mode="hand"]').click()
+        time.sleep(0.35)
+
+        pre_scroll = phone.page.evaluate(
+            """() => {
+                const sc = document.querySelector('[data-hand-scroller]');
+                if (!sc) return null;
+                sc.scrollLeft = 0;
+                return { maxScroll: Math.max(0, sc.scrollWidth - sc.clientWidth) };
+            }"""
+        )
+        self.assertIsNotNone(pre_scroll)
+        self.assertGreater(pre_scroll["maxScroll"], 80)
+
+        draw_btn = phone.page.get_by_role("button", name=re.compile(r"draw card", re.I)).first
+        draw_btn.click()
+
+        phone.page.wait_for_function(
+            """(minScroll) => {
+                const cards = document.querySelectorAll('[data-hand-card-id]');
+                const sc = document.querySelector('[data-hand-scroller]');
+                return cards.length === 14 && sc && sc.scrollLeft > minScroll;
+            }""",
+            arg=pre_scroll["maxScroll"] * 0.5,
+            timeout=5000,
+        )
+        newly_drawn = phone.page.locator('[data-newly-drawn="true"]')
+        self.assertGreaterEqual(newly_drawn.count(), 1, "Newly drawn card should show NEW highlight")
+        self.assertTrue(newly_drawn.first.is_visible())
+        assert_no_horizontal_overflow(phone.page, label="drawn card autoscroll")
+        assert_touch_targets(phone.page, min_size=48.0, label="drawn card autoscroll touch targets")
+
+    def test_b10e_face_down_toggle_undo_recall_and_tv_hand_turn_flow(self) -> None:
+        tv = self.open_device("tv_hd", label="hand-turn-tv")
+        code = create_center_screen_room(tv.page)
+        p1 = self.open_device("phone_portrait", label="hand-turn-p1")
+        p2 = self.open_device("phone_portrait", label="hand-turn-p2")
+        join_room_via_url(p1.page, self.base_url, code, "Alice")
+        join_room_via_url(p2.page, self.base_url, code, "Bob")
+        launch_game(tv.page, "color-match")
+        time.sleep(0.4)
+
+        # TV paired -> phones default to Hand view with Runway End Turn + Reverse controls
+        end_turn_btn = p1.page.locator('[data-hand-end-turn]').first
+        reverse_btn = p1.page.locator('[data-hand-reverse-turn]').first
+        self.assertTrue(end_turn_btn.is_visible(), "Paired Hand view should expose End Turn button")
+        self.assertTrue(reverse_btn.is_visible(), "Color Match Hand view should expose Reverse button")
+        assert_touch_targets(p1.page, min_size=48.0, label="p1 paired hand idle")
+
+        # Select card #1 and mark Face Down via explicit toggle button
+        c0_xy = p1.page.evaluate(
+            """() => {
+                const sc = document.querySelector('[data-hand-scroller]');
+                if (sc) sc.scrollLeft = 0;
+                const c = document.querySelector('[data-hand-card-id]');
+                if (!c) return null;
+                const r = c.getBoundingClientRect();
+                return { x: r.left + Math.min(20, r.width / 2), y: r.top + r.height / 2 };
+            }"""
+        )
+        self.assertIsNotNone(c0_xy)
+        p1.page.mouse.click(c0_xy["x"], c0_xy["y"])
+        time.sleep(0.2)
+
+        flip_toggle = p1.page.locator('[data-hand-flip-toggle]').first
+        self.assertTrue(flip_toggle.is_visible(), "Selected hand bar should expose Face Down toggle")
+        assert_clickable_via_element_from_point(p1.page, flip_toggle, label="p1 Face Down toggle")
+        assert_touch_targets(p1.page, min_size=48.0, label="p1 paired hand selected")
+        flip_toggle.click()
+        time.sleep(0.2)
+        self.assertEqual(flip_toggle.get_attribute("aria-pressed"), "true")
+
+        # Card stays selected -> Send Up -> Undo recalls it back to hand
+        p1.page.get_by_role("button", name=re.compile(r"send up|send selected", re.I)).first.click()
+        p1.page.wait_for_function("() => document.querySelectorAll('[data-hand-card-id]').length === 6", timeout=4000)
+
+        undo_btn = p1.page.locator('[data-hand-undo]').first
+        undo_btn.wait_for(state="visible", timeout=4000)
+        assert_clickable_via_element_from_point(p1.page, undo_btn, label="p1 Hand Undo button")
+        undo_btn.click()
+        p1.page.wait_for_function("() => document.querySelectorAll('[data-hand-card-id]').length === 7", timeout=4000)
+        self.assertFalse(undo_btn.is_visible(), "Undo button should disappear after recalling card")
+
+        # Reverse direction & End Turn -> Bob receives turn chime/pulse
+        reverse_btn.click()
+        time.sleep(0.2)
+        self.assertIn("↺", reverse_btn.inner_text())
+        end_turn_btn.click()
+
+        p2.page.wait_for_function(
+            """() => {
+                const pill = document.querySelector('[data-hand-turn-pill]');
+                return pill && /your turn/i.test(pill.textContent || '') && pill.getAttribute('data-turn-pulse') === 'true';
+            }""",
+            timeout=5000,
+        )
+
+        # TV: single-tap community card -> explicit Flip Card button appears & works
+        tv_card_xy = tv.page.evaluate(
+            """() => {
+                const cards = Array.from(document.querySelectorAll('.card-enter')).filter((el) => {
+                    const r = el.getBoundingClientRect();
+                    return r.width >= 40 && r.height >= 60;
+                });
+                const top = cards[cards.length - 1];
+                if (!top) return null;
+                const r = top.getBoundingClientRect();
+                return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+            }"""
+        )
+        self.assertIsNotNone(tv_card_xy, "Expected clickable community card on TV")
+        tv.page.mouse.click(tv_card_xy["x"], tv_card_xy["y"])
+        tv_flip_btn = tv.page.locator('[data-community-flip-button]').first
+        tv_flip_btn.wait_for(state="visible", timeout=4000)
+        assert_clickable_via_element_from_point(tv.page, tv_flip_btn, label="TV Flip Card button")
+        tv_flip_btn.click()
+        time.sleep(0.2)
+
+        assert_no_horizontal_overflow(p1.page, label="b10e p1")
+        assert_no_horizontal_overflow(p2.page, label="b10e p2")
+        assert_no_horizontal_overflow(tv.page, label="b10e tv")
+        assert_touch_targets(tv.page, min_size=48.0, label="b10e tv touch targets")
+
 
 # =============================================================================
 # Area 3 — High-Scale Extremes (160%/200%) & Z-Index Probes (6 tests)

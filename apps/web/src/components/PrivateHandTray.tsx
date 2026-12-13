@@ -10,6 +10,7 @@ import {
 import { createPortal } from 'react-dom';
 import {
   ArrowDown,
+  ArrowLeftRight,
   ArrowUp,
   ArrowUpDown,
   ChevronLeft,
@@ -23,9 +24,16 @@ import {
   Plus,
   Send,
   Sparkles,
+  Undo2,
   X,
 } from 'lucide-react';
-import { getSeatAccent, type CardFace, type PrivateHandCard, type RoomPlayer } from '@zark/shared';
+import {
+  getSeatAccent,
+  type CardFace,
+  type GamePackId,
+  type PrivateHandCard,
+  type RoomPlayer,
+} from '@zark/shared';
 import { useDisplayScale } from '../hooks/useDisplayScale';
 import { useSound } from '../hooks/useSound';
 import { useI18n } from '../i18n';
@@ -43,10 +51,19 @@ export interface PrivateHandTrayProps {
   rotateToSeat: boolean;
   /** True when rendered in Split Mode or compact landscape alongside CommunityTableSurface */
   compact?: boolean;
-  /** Live turn state for the always-visible Turn pill */
+  activeGameId?: GamePackId;
+  /** Live turn state for the always-visible Turn pill & Hand-mode turn runway controls */
   turnPlayer?: RoomPlayer | null;
   turnDirection?: 1 | -1;
   roundNumber?: number;
+  canAdvanceTurn?: boolean;
+  canReverseDirection?: boolean;
+  onAdvanceTurn?: () => void;
+  onReverseDirection?: () => void;
+  canUndoLastSend?: boolean;
+  undoCount?: number;
+  onUndoLastSend?: () => void;
+  turnPulseActive?: boolean;
   /** Wizard bid quick-display & quick-set controls */
   isWizardMode?: boolean;
   myBid?: number | null;
@@ -177,9 +194,18 @@ export function PrivateHandTray({
   showSeatPicker,
   rotateToSeat,
   compact = false,
+  activeGameId,
   turnPlayer = null,
   turnDirection = 1,
   roundNumber = 1,
+  canAdvanceTurn = false,
+  canReverseDirection = false,
+  onAdvanceTurn,
+  onReverseDirection,
+  canUndoLastSend = false,
+  undoCount = 0,
+  onUndoLastSend,
+  turnPulseActive = false,
   isWizardMode = false,
   myBid = null,
   myTricks = 0,
@@ -200,6 +226,7 @@ export function PrivateHandTray({
   const accent = getSeatAccent(currentPlayer?.accentId ?? 'amber');
 
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [recentCardIds, setRecentCardIds] = useState<string[]>([]);
   const [privacyShield, setPrivacyShield] = useState(false);
   const [bidEditorOpen, setBidEditorOpen] = useState(false);
   const [layoutMode, setLayoutMode] = useState<HandLayoutMode>(() => loadHandLayoutPref());
@@ -221,6 +248,10 @@ export function PrivateHandTray({
   const lastTapRef = useRef<{ cardId: string; time: number } | null>(null);
   const scrubberDragPointerRef = useRef<number | null>(null);
   const scrollRafRef = useRef<number | null>(null);
+  const autoScrollRaf1Ref = useRef<number | null>(null);
+  const autoScrollRaf2Ref = useRef<number | null>(null);
+  const prevHandMetaRef = useRef<{ key: string; ids: Set<string> } | null>(null);
+  const recentTimerRef = useRef<number | null>(null);
 
   // Close bid editor if leaving Wizard mode or unseating
   useEffect(() => {
@@ -233,6 +264,15 @@ export function PrivateHandTray({
     return () => {
       if (scrollRafRef.current !== null) {
         window.cancelAnimationFrame(scrollRafRef.current);
+      }
+      if (autoScrollRaf1Ref.current !== null) {
+        window.cancelAnimationFrame(autoScrollRaf1Ref.current);
+      }
+      if (autoScrollRaf2Ref.current !== null) {
+        window.cancelAnimationFrame(autoScrollRaf2Ref.current);
+      }
+      if (recentTimerRef.current !== null) {
+        window.clearTimeout(recentTimerRef.current);
       }
     };
   }, []);
@@ -271,7 +311,7 @@ export function PrivateHandTray({
     : compact
       ? itemScale <= 1
         ? Math.max(0.75, itemScale)
-        : Math.min(1.38, 1 + (itemScale - 1) * 0.38)
+        : Math.min(1.26, 1 + (itemScale - 1) * 0.26)
       : effectiveLayout === 'rows'
         ? itemScale <= 1
           ? Math.max(0.8, itemScale * 1.05)
@@ -299,8 +339,8 @@ export function PrivateHandTray({
   const rotExtraBottom = (scaledW / 2) * Math.sin(maxFanRad);
   const rotExtraX = Math.max(0, scaledH * Math.sin(maxFanRad));
 
-  const scrollerPaddingTop = Math.ceil(selectedLiftPx + rotExtraTop + 10);
-  const scrollerPaddingBottom = Math.ceil(maxFanDrop + rotExtraBottom + 8);
+  const scrollerPaddingTop = Math.ceil(selectedLiftPx + rotExtraTop + (compact ? 6 : 10));
+  const scrollerPaddingBottom = Math.ceil(maxFanDrop + rotExtraBottom + (compact ? 4 : 8));
   const scrollerPaddingX = Math.ceil(rotExtraX + 14);
   const requiredCardAreaMinHeight =
     hand.length > 0 && effectiveLayout === 'strip'
@@ -395,6 +435,88 @@ export function PrivateHandTray({
     scroller.addEventListener('wheel', onWheel, { passive: false });
     return () => scroller.removeEventListener('wheel', onWheel);
   }, [effectiveLayout, hand.length, syncScrollMetrics]);
+
+  // Clear newly-drawn highlight badge on cards once selected or removed
+  useEffect(() => {
+    if (recentCardIds.length === 0) return;
+    const validRecent = recentCardIds.filter(
+      (id) => hand.some((c) => c.id === id) && !selectedIds.includes(id),
+    );
+    if (validRecent.length !== recentCardIds.length) {
+      setRecentCardIds(validRecent);
+    }
+  }, [hand, recentCardIds, selectedIds]);
+
+  // Highlight & smoothly auto-scroll newly drawn / recalled cards into view (ignoring opening deals)
+  useEffect(() => {
+    const handKey = `${activeGameId ?? 'game'}:${roundNumber}`;
+    const currIds = new Set(hand.map((c) => c.id));
+    const prev = prevHandMetaRef.current;
+    prevHandMetaRef.current = { key: handKey, ids: currIds };
+
+    if (!prev || prev.key !== handKey) {
+      setRecentCardIds([]);
+      return;
+    }
+
+    const added = hand.filter((c) => !prev.ids.has(c.id)).map((c) => c.id);
+    if (added.length === 0 || added.length > 3) {
+      return;
+    }
+
+    setRecentCardIds(added);
+    if (recentTimerRef.current !== null) {
+      window.clearTimeout(recentTimerRef.current);
+    }
+    recentTimerRef.current = window.setTimeout(() => {
+      recentTimerRef.current = null;
+      setRecentCardIds([]);
+    }, 2600);
+
+    const targetCardId = added[added.length - 1]!;
+    const reducedMotion =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const scrollBehavior: ScrollBehavior = reducedMotion ? 'auto' : 'smooth';
+
+    if (autoScrollRaf1Ref.current !== null) {
+      window.cancelAnimationFrame(autoScrollRaf1Ref.current);
+      autoScrollRaf1Ref.current = null;
+    }
+    if (autoScrollRaf2Ref.current !== null) {
+      window.cancelAnimationFrame(autoScrollRaf2Ref.current);
+      autoScrollRaf2Ref.current = null;
+    }
+
+    autoScrollRaf1Ref.current = window.requestAnimationFrame(() => {
+      autoScrollRaf1Ref.current = null;
+      autoScrollRaf2Ref.current = window.requestAnimationFrame(() => {
+        autoScrollRaf2Ref.current = null;
+        if (effectiveLayout === 'strip' && handScrollRef.current) {
+          const scroller = handScrollRef.current;
+          const cardEl = scroller.querySelector<HTMLElement>(
+            `[data-hand-card-id="${targetCardId}"]`,
+          );
+          const isTailCard = hand[hand.length - 1]?.id === targetCardId;
+          if (isTailCard) {
+            const maxScroll = Math.max(0, scroller.scrollWidth - scroller.clientWidth);
+            if (maxScroll > 0) {
+              scroller.scrollTo({ left: maxScroll, behavior: scrollBehavior });
+            }
+          } else if (cardEl) {
+            cardEl.scrollIntoView({ behavior: scrollBehavior, inline: 'end', block: 'nearest' });
+          }
+          syncScrollMetrics();
+        } else if (effectiveLayout === 'rows' && cardAreaRef.current) {
+          const cardEl = cardAreaRef.current.querySelector<HTMLElement>(
+            `[data-hand-card-id="${targetCardId}"]`,
+          );
+          cardEl?.scrollIntoView({ behavior: scrollBehavior, inline: 'end', block: 'nearest' });
+        }
+      });
+    });
+  }, [activeGameId, effectiveLayout, hand, roundNumber, syncScrollMetrics]);
 
   const vibrate = (ms: number) => {
     if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
@@ -724,6 +846,33 @@ export function PrivateHandTray({
     setSelectedIds([]);
   };
 
+  const recentCardIdSet = new Set(recentCardIds);
+  const selectedCards = hand.filter((c) => validSelectedIds.includes(c.id));
+  const allSelectedFaceDown =
+    selectedCards.length > 0 && selectedCards.every((c) => !c.faceUp);
+  const showRunwayBar =
+    !compact &&
+    !privacyShield &&
+    Boolean(
+      (canAdvanceTurn && onAdvanceTurn) ||
+        (canReverseDirection && onReverseDirection) ||
+        (canUndoLastSend && onUndoLastSend),
+    );
+
+  const handleToggleSelectedFaceDown = () => {
+    if (selectedCards.length === 0 || privacyShield) return;
+    const makeFaceDown = !allSelectedFaceDown;
+    play('flip');
+    vibrate(12);
+    for (const card of selectedCards) {
+      if (makeFaceDown && card.faceUp) {
+        onFlipCard(card.id);
+      } else if (!makeFaceDown && !card.faceUp) {
+        onFlipCard(card.id);
+      }
+    }
+  };
+
   const handleDrawButton = () => {
     if (!currentPlayer?.seat || drawPileCount <= 0) return;
     vibrate(12);
@@ -784,6 +933,7 @@ export function PrivateHandTray({
     const isDraggingThis =
       activeCardDrag?.phase === 'vertical-throw' && activeCardDrag.cardId === card.id;
     const isSelected = validSelectedIds.includes(card.id);
+    const isRecentlyDrawn = !isSelected && !isDraggingThis && recentCardIdSet.has(card.id);
     const centerIndex = (totalCount - 1) / 2;
     const fanAngle = enableFan
       ? Math.max(-maxFanAngleDeg, Math.min(maxFanAngleDeg, (index - centerIndex) * fanStepDeg))
@@ -802,6 +952,7 @@ export function PrivateHandTray({
         aria-label={getCardAriaLabel(card, t)}
         data-hand-card-id={card.id}
         data-selected={isSelected ? 'true' : 'false'}
+        data-newly-drawn={isRecentlyDrawn ? 'true' : undefined}
         onPointerDown={(e) => handleCardPointerDown(e, card.id)}
         onPointerMove={handleCardPointerMove}
         onPointerUp={(e) => handleCardPointerEnd(e, false)}
@@ -840,6 +991,8 @@ export function PrivateHandTray({
             hiddenPlayLabel={t.tabletop.hiddenPlayBadge}
             size={cardSize}
             selected={isSelected}
+            newlyDrawn={isRecentlyDrawn}
+            newBadgeLabel={t.ux.newCardBadge}
             dragging={isDraggingThis}
             dragAccentId={currentPlayer?.accentId ?? 'amber'}
           />
@@ -909,7 +1062,10 @@ export function PrivateHandTray({
           {turnPlayer && (
             <span
               data-hand-turn-pill="true"
+              data-turn-pulse={turnPulseActive && isMyTurn ? 'true' : undefined}
               className={`inline-flex max-w-[168px] items-center gap-1 rounded-full px-2 py-0.5 text-[12px] font-extrabold leading-tight shadow-xs ${
+                turnPulseActive && isMyTurn ? 'zark-turn-pulse ' : ''
+              }${
                 isMyTurn
                   ? 'bg-[var(--zark-accent)] text-[var(--zark-accent-text)]'
                   : 'border border-[var(--zark-border-strong)] bg-[var(--zark-panel-alt)] text-[var(--zark-text)]'
@@ -1092,20 +1248,95 @@ export function PrivateHandTray({
         ref={cardAreaRef}
         className={`relative flex flex-1 flex-col items-center overflow-x-clip overflow-y-visible ${
           !isTightHeight && effectiveLayout === 'strip' && hand.length > 0
-            ? 'justify-end pb-2'
-            : 'justify-center'
+            ? `justify-end pb-2 ${showRunwayBar ? 'pt-[58px]' : ''}`
+            : `justify-center ${showRunwayBar && effectiveLayout === 'strip' ? 'pt-[58px]' : ''}`
         }`}
         style={
           requiredCardAreaMinHeight > 0
-            ? { minHeight: `${requiredCardAreaMinHeight}px` }
+            ? {
+                minHeight: `${requiredCardAreaMinHeight + (showRunwayBar ? 58 : 0)}px`,
+              }
             : undefined
         }
       >
+        {/* Hand-Mode Runway Action Bar: Undo (left) + Reverse & End Turn (right) */}
+        {showRunwayBar && (
+          <div
+            data-hand-runway-bar="true"
+            className="pointer-events-none absolute inset-x-2 top-2 z-20 flex flex-nowrap items-center justify-between gap-[4px]"
+          >
+            <div className="flex min-w-0 items-center gap-[4px]">
+              {canUndoLastSend && onUndoLastSend && (
+                <button
+                  type="button"
+                  data-hand-undo="true"
+                  aria-label={t.ux.undoPlayAria}
+                  onClick={onUndoLastSend}
+                  className="btn-tactile btn-tactile-gold pointer-events-auto inline-flex min-h-[48px] min-w-[48px] items-center justify-center gap-[4px] whitespace-nowrap rounded-[12px] px-[8px] py-[4px] text-[12px] font-extrabold leading-tight shadow-md sm:px-3 sm:text-[13px]"
+                >
+                  <Undo2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>
+                    {t.ux.undoPlay}
+                    {undoCount > 1 ? ` (${undoCount})` : ''}
+                  </span>
+                </button>
+              )}
+            </div>
+
+            <div className="ml-auto flex shrink-0 items-center gap-[4px]">
+              {canReverseDirection && onReverseDirection && (
+                <button
+                  type="button"
+                  data-hand-reverse-turn="true"
+                  aria-label={t.assisted.reverse}
+                  title={t.assisted.reverse}
+                  onClick={() => {
+                    play('tap');
+                    onReverseDirection();
+                  }}
+                  className="btn-tactile btn-tactile-surface pointer-events-auto inline-flex min-h-[48px] min-w-[48px] shrink-0 items-center justify-center gap-[3px] rounded-[12px] px-[6px] py-[4px] text-[12px] font-extrabold leading-tight shadow-md sm:px-2.5 sm:text-[13px]"
+                >
+                  <ArrowLeftRight
+                    className="h-4 w-4 shrink-0 text-[var(--zark-danger)]"
+                    aria-hidden="true"
+                  />
+                  <span className="font-mono text-[13px] leading-none sm:text-[14px]">
+                    {turnDirection === -1 ? '↺' : '↻'}
+                  </span>
+                </button>
+              )}
+
+              {canAdvanceTurn && onAdvanceTurn && (
+                <button
+                  type="button"
+                  data-hand-end-turn="true"
+                  onClick={() => {
+                    play('tap');
+                    onAdvanceTurn();
+                  }}
+                  className={`btn-tactile pointer-events-auto inline-flex min-h-[48px] min-w-[48px] shrink-0 items-center justify-center gap-[4px] whitespace-nowrap rounded-[12px] px-[8px] py-[4px] text-[12px] font-extrabold leading-tight shadow-md sm:px-3 sm:text-[13px] ${
+                    isMyTurn ? 'btn-tactile-emerald' : 'btn-tactile-surface'
+                  }`}
+                >
+                  <span>{t.ux.endTurn}</span>
+                  <ChevronRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+
         {/* Subtle non-interactive throw-to-table runway cue in full Hand strip mode */}
-        {!isTightHeight && effectiveLayout === 'strip' && hand.length > 0 && !privacyShield && (
+        {!isTightHeight &&
+          handCardScale < 1.75 &&
+          effectiveLayout === 'strip' &&
+          hand.length > 0 &&
+          !privacyShield && (
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-x-4 top-4 z-0 flex flex-col items-center gap-1 text-center opacity-55"
+            className={`pointer-events-none absolute inset-x-4 z-0 flex flex-col items-center gap-1 text-center opacity-55 ${
+              showRunwayBar ? 'top-[62px]' : 'top-4'
+            }`}
           >
             <ArrowUp className="h-5 w-5 text-[var(--zark-accent)]" />
             <span className="text-xs font-bold text-[var(--zark-text-muted)]">
@@ -1116,7 +1347,11 @@ export function PrivateHandTray({
 
         {hand.length === 0 ? (
           !currentPlayer?.seat ? (
-            <div className="mx-3 my-2 flex w-full flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-[var(--zark-border-strong)] bg-[var(--zark-panel-alt)]/70 px-4 py-5 text-center">
+            <div
+              className={`mx-3 my-2 flex w-full flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-[var(--zark-border-strong)] bg-[var(--zark-panel-alt)]/70 px-4 py-5 text-center ${
+                showRunwayBar ? 'mt-[58px]' : ''
+              }`}
+            >
               <p className="max-w-xs text-sm font-bold text-[var(--zark-text)]">
                 {t.tabletop.spectatorBanner}
               </p>
@@ -1136,7 +1371,7 @@ export function PrivateHandTray({
             <div
               className={`mx-3 my-2 flex w-full flex-col items-center justify-center rounded-2xl border-2 border-dashed border-[var(--zark-border)] bg-[var(--zark-panel-alt)]/50 px-4 text-center ${
                 isTightHeight ? 'py-4' : 'py-7'
-              }`}
+              } ${showRunwayBar ? 'mt-[58px]' : ''}`}
             >
               <ArrowDown
                 className="h-6 w-6 shrink-0 text-[var(--zark-accent)]"
@@ -1152,7 +1387,9 @@ export function PrivateHandTray({
           <div
             data-hand-rows="true"
             aria-hidden={privacyShield}
-            className="flex w-full flex-col justify-center gap-1 py-1.5"
+            className={`flex w-full flex-col justify-center gap-1 py-1.5 ${
+              showRunwayBar ? 'pt-[58px]' : ''
+            }`}
           >
             {handRows.map((rowCards, rowIdx) => {
               const rowOverlap = computeRowOverlap(rowCards.length);
@@ -1300,7 +1537,7 @@ export function PrivateHandTray({
                   disabled={singleSelectedIndex <= 0}
                   aria-label={t.ux.moveCardLeft}
                   title={t.ux.moveCardLeft}
-                  className="btn-tactile btn-tactile-surface flex min-h-[56px] min-w-[48px] shrink-0 items-center justify-center rounded-[14px] px-[6px] disabled:opacity-35"
+                  className="btn-tactile btn-tactile-surface flex min-h-[56px] min-w-[48px] shrink-0 items-center justify-center rounded-[14px] px-[4px] disabled:opacity-35"
                 >
                   <ChevronLeft className="h-5 w-5" aria-hidden="true" />
                 </button>
@@ -1310,7 +1547,7 @@ export function PrivateHandTray({
                   disabled={singleSelectedIndex >= hand.length - 1}
                   aria-label={t.ux.moveCardRight}
                   title={t.ux.moveCardRight}
-                  className="btn-tactile btn-tactile-surface flex min-h-[56px] min-w-[48px] shrink-0 items-center justify-center rounded-[14px] px-[6px] disabled:opacity-35"
+                  className="btn-tactile btn-tactile-surface flex min-h-[56px] min-w-[48px] shrink-0 items-center justify-center rounded-[14px] px-[4px] disabled:opacity-35"
                 >
                   <ChevronRight className="h-5 w-5" aria-hidden="true" />
                 </button>
@@ -1319,8 +1556,32 @@ export function PrivateHandTray({
 
             <button
               type="button"
+              data-hand-flip-toggle="true"
+              aria-pressed={allSelectedFaceDown}
+              aria-label={allSelectedFaceDown ? t.ux.playFaceUp : t.ux.playFaceDown}
+              title={allSelectedFaceDown ? t.ux.playFaceUp : t.ux.playFaceDown}
+              onClick={handleToggleSelectedFaceDown}
+              className={`btn-tactile inline-flex min-h-[56px] min-w-[48px] shrink-0 flex-col items-center justify-center gap-[2px] rounded-[14px] px-[4px] py-[4px] text-[10px] font-extrabold leading-none ${
+                allSelectedFaceDown ? 'btn-tactile-gold' : 'btn-tactile-surface'
+              }`}
+            >
+              {allSelectedFaceDown ? (
+                <Eye className="h-4 w-4 shrink-0" aria-hidden="true" />
+              ) : (
+                <EyeOff
+                  className="h-4 w-4 shrink-0 text-[var(--zark-accent)]"
+                  aria-hidden="true"
+                />
+              )}
+              <span className="whitespace-nowrap">
+                {allSelectedFaceDown ? t.ux.playFaceUp : t.ux.playFaceDown}
+              </span>
+            </button>
+
+            <button
+              type="button"
               onClick={handleSendSelectedButton}
-              className="btn-tactile btn-tactile-gold inline-flex min-h-[56px] min-w-0 flex-1 items-center justify-center gap-[4px] rounded-[14px] px-[8px] py-[6px] text-center text-[11px] min-[390px]:text-[12px] font-extrabold leading-tight sm:text-sm"
+              className="btn-tactile btn-tactile-gold inline-flex min-h-[56px] min-w-0 flex-1 items-center justify-center gap-[4px] rounded-[14px] px-[6px] py-[6px] text-center text-[11px] min-[390px]:text-[12px] font-extrabold leading-tight sm:text-sm"
             >
               <Send className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span className="line-clamp-2 break-words">
@@ -1336,7 +1597,7 @@ export function PrivateHandTray({
               }}
               aria-label={t.tabletop.clearSelection}
               title={t.tabletop.clearSelection}
-              className="btn-tactile btn-tactile-surface flex min-h-[56px] min-w-[48px] shrink-0 items-center justify-center gap-[4px] rounded-[14px] px-[8px] text-[12px] font-extrabold leading-tight"
+              className="btn-tactile btn-tactile-surface flex min-h-[56px] min-w-[48px] shrink-0 items-center justify-center gap-[4px] rounded-[14px] px-[6px] text-[12px] font-extrabold leading-tight"
             >
               <X className="h-5 w-5 shrink-0" aria-hidden="true" />
               <span className="hidden sm:inline">{t.tabletop.clearSelection}</span>

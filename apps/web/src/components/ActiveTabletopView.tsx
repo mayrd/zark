@@ -64,7 +64,7 @@ export interface ActiveTabletopViewProps {
     cardIds: string[],
     opts?: { xHint?: number; yHint?: number; rotateToSeat?: boolean },
   ) => void;
-  onPullToHand: (opts?: { cardId?: string; targetPlayerId?: string }) => void;
+  onPullToHand: (opts?: { cardId?: string; cardIds?: string[]; targetPlayerId?: string }) => void;
   onReorderHand: (orderedCardIds: string[]) => void;
   onSortHand: () => void;
   onAdvanceTurn: () => void;
@@ -86,9 +86,18 @@ export interface ActiveTabletopViewProps {
 
 type PhoneViewMode = 'split' | 'table' | 'hand';
 
+interface LastSentBatch {
+  cardIds: string[];
+  gameId: GamePackId;
+  roundNumber: number;
+  confirmedOnTable: boolean;
+}
+
 interface FoleySnapshot {
   gameId: GamePackId;
   roundNumber: number;
+  turnPlayerId: string | null;
+  turnDirection: 1 | -1;
   communityCount: number;
   communityFaceUpMap: Record<string, boolean>;
   totalHandCount: number;
@@ -102,6 +111,8 @@ interface FoleySnapshot {
 }
 
 const CONFIRM_TIMEOUT_MS = 4000;
+const UNDO_PLAY_TIMEOUT_MS = 8000;
+const TURN_PULSE_DURATION_MS = 1600;
 const FLAT_ROTATE_STORAGE_KEY = 'zark.pref.flatTableRotate';
 const COMPACT_LANDSCAPE_QUERY = '(max-height: 460px) and (orientation: landscape)';
 
@@ -165,6 +176,8 @@ function buildFoleySnapshot(tabletop: TabletopClientState): FoleySnapshot {
   return {
     gameId: tabletop.activeGameId,
     roundNumber: tabletop.roundNumber,
+    turnPlayerId: tabletop.turnPlayerId,
+    turnDirection: tabletop.turnDirection,
     communityCount: tabletop.communityCards.length,
     communityFaceUpMap,
     totalHandCount,
@@ -253,6 +266,13 @@ export function ActiveTabletopView({
   const [zenMode, setZenMode] = useState(false);
   const [backConfirmArmed, setBackConfirmArmed] = useState(false);
   const backConfirmTimerRef = useRef<number | null>(null);
+  const [lastSentBatch, setLastSentBatch] = useState<LastSentBatch | null>(null);
+  const undoTimerRef = useRef<number | null>(null);
+  const [turnPulseActive, setTurnPulseActive] = useState(false);
+  const turnPulseTimerRef = useRef<number | null>(null);
+  const prevPlayerTurnRef = useRef<{ gameId: GamePackId; turnPlayerId: string | null } | null>(
+    null,
+  );
 
   const [isFullscreen, setIsFullscreen] = useState<boolean>(
     () => typeof document !== 'undefined' && Boolean(document.fullscreenElement),
@@ -277,11 +297,17 @@ export function ActiveTabletopView({
     setBackConfirmArmed(false);
   }, []);
 
-  // Cleanup 2-tap back timer on unmount
+  // Cleanup timers on unmount
   useEffect(() => {
     return () => {
       if (backConfirmTimerRef.current !== null) {
         window.clearTimeout(backConfirmTimerRef.current);
+      }
+      if (undoTimerRef.current !== null) {
+        window.clearTimeout(undoTimerRef.current);
+      }
+      if (turnPulseTimerRef.current !== null) {
+        window.clearTimeout(turnPulseTimerRef.current);
       }
     };
   }, []);
@@ -627,6 +653,10 @@ export function ActiveTabletopView({
       play('shuffle');
     } else if (commDelta > 0 || handDelta > 0 || drawDelta > 0) {
       play('card');
+    } else if (snap.turnDirection !== prev.turnDirection) {
+      play('flip');
+    } else if (snap.turnPlayerId && prev.turnPlayerId && snap.turnPlayerId !== prev.turnPlayerId) {
+      play('turn');
     }
   }, [role, tabletop, isLudoMode, play]);
 
@@ -634,6 +664,154 @@ export function ActiveTabletopView({
     () => room.players.find((p) => p.id === currentPlayerId) ?? null,
     [room.players, currentPlayerId],
   );
+
+  // Player-side Turn-Start chime, haptic pulse & visual spotlight pulse (Cards & Ludo)
+  useEffect(() => {
+    const hasTurnTracking = Boolean(activePack.modules.turnTracker || isLudoMode);
+    if (role !== 'player' || !currentPlayerId || !tabletop || !hasTurnTracking) {
+      prevPlayerTurnRef.current = null;
+      setTurnPulseActive(false);
+      return;
+    }
+
+    const currTurn = tabletop.turnPlayerId;
+    const prev = prevPlayerTurnRef.current;
+    prevPlayerTurnRef.current = { gameId: tabletop.activeGameId, turnPlayerId: currTurn };
+
+    if (!prev || prev.gameId !== tabletop.activeGameId) {
+      return;
+    }
+
+    if (
+      seatedPlayers.length >= 2 &&
+      prev.turnPlayerId !== currentPlayerId &&
+      currTurn === currentPlayerId
+    ) {
+      play('turn');
+      if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
+        navigator.vibrate?.([18, 55, 28]);
+      }
+      setTurnPulseActive(true);
+      if (turnPulseTimerRef.current !== null) {
+        window.clearTimeout(turnPulseTimerRef.current);
+      }
+      turnPulseTimerRef.current = window.setTimeout(() => {
+        turnPulseTimerRef.current = null;
+        setTurnPulseActive(false);
+      }, TURN_PULSE_DURATION_MS);
+    } else if (currTurn !== currentPlayerId && turnPulseActive) {
+      setTurnPulseActive(false);
+    }
+  }, [
+    activePack.modules.turnTracker,
+    currentPlayerId,
+    isLudoMode,
+    play,
+    role,
+    seatedPlayers.length,
+    tabletop,
+    turnPulseActive,
+  ]);
+
+  // Keep Undo batch valid only while sent cards remain unlocked on table in same game/round
+  useEffect(() => {
+    if (!lastSentBatch) return;
+    if (
+      !tabletop ||
+      !currentPlayer?.seat ||
+      lastSentBatch.gameId !== tabletop.activeGameId ||
+      lastSentBatch.roundNumber !== tabletop.roundNumber
+    ) {
+      if (undoTimerRef.current !== null) {
+        window.clearTimeout(undoTimerRef.current);
+        undoTimerRef.current = null;
+      }
+      setLastSentBatch(null);
+      return;
+    }
+
+    const communityById = new Map(tabletop.communityCards.map((c) => [c.id, c]));
+    const anyArrivedOnTable = lastSentBatch.cardIds.some((id) => communityById.has(id));
+    if (!lastSentBatch.confirmedOnTable && anyArrivedOnTable) {
+      setLastSentBatch((prev) => (prev ? { ...prev, confirmedOnTable: true } : null));
+      return;
+    }
+
+    if (lastSentBatch.confirmedOnTable) {
+      const remainingUnlocked = lastSentBatch.cardIds.filter((id) => {
+        const card = communityById.get(id);
+        return Boolean(card && !card.lockedBy);
+      });
+      if (remainingUnlocked.length === 0) {
+        if (undoTimerRef.current !== null) {
+          window.clearTimeout(undoTimerRef.current);
+          undoTimerRef.current = null;
+        }
+        setLastSentBatch(null);
+      }
+    }
+  }, [currentPlayer?.seat, lastSentBatch, tabletop]);
+
+  const recallableUndoCardIds = useMemo(() => {
+    if (
+      !lastSentBatch ||
+      !tabletop ||
+      !currentPlayer?.seat ||
+      lastSentBatch.gameId !== tabletop.activeGameId ||
+      lastSentBatch.roundNumber !== tabletop.roundNumber
+    ) {
+      return [];
+    }
+    if (!lastSentBatch.confirmedOnTable) {
+      return lastSentBatch.cardIds;
+    }
+    const communityById = new Map(tabletop.communityCards.map((c) => [c.id, c]));
+    return lastSentBatch.cardIds.filter((id) => {
+      const card = communityById.get(id);
+      return Boolean(card && !card.lockedBy);
+    });
+  }, [currentPlayer?.seat, lastSentBatch, tabletop]);
+
+  const canUndoLastSend = Boolean(
+    currentPlayerId && currentPlayer?.seat && lastSentBatch && recallableUndoCardIds.length > 0,
+  );
+  const undoCount = recallableUndoCardIds.length;
+
+  const handlePlayerSendToCommunity = useCallback(
+    (cardIds: string[], opts?: { xHint?: number; yHint?: number; rotateToSeat?: boolean }) => {
+      onSendToCommunity(cardIds, opts);
+      if (!tabletop || cardIds.length === 0) return;
+      if (undoTimerRef.current !== null) {
+        window.clearTimeout(undoTimerRef.current);
+      }
+      setLastSentBatch({
+        cardIds: [...cardIds],
+        gameId: tabletop.activeGameId,
+        roundNumber: tabletop.roundNumber,
+        confirmedOnTable: false,
+      });
+      undoTimerRef.current = window.setTimeout(() => {
+        undoTimerRef.current = null;
+        setLastSentBatch(null);
+      }, UNDO_PLAY_TIMEOUT_MS);
+    },
+    [onSendToCommunity, tabletop],
+  );
+
+  const handleUndoLastSend = useCallback(() => {
+    if (!canUndoLastSend || !currentPlayerId) return;
+    const idsToRecall = [...recallableUndoCardIds];
+    if (undoTimerRef.current !== null) {
+      window.clearTimeout(undoTimerRef.current);
+      undoTimerRef.current = null;
+    }
+    setLastSentBatch(null);
+    play('undo');
+    if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
+      navigator.vibrate?.(14);
+    }
+    onPullToHand({ cardIds: idsToRecall, targetPlayerId: currentPlayerId });
+  }, [canUndoLastSend, currentPlayerId, onPullToHand, play, recallableUndoCardIds]);
 
   // Derived HUD maps for M4 AdaptiveTableCanvas props
   const chipsByPlayer = activePack.modules.chipsPot ? tabletop?.chips : undefined;
@@ -1068,7 +1246,7 @@ export function ActiveTabletopView({
               ? 'flex min-h-[220px] min-w-0 flex-1 flex-col overflow-hidden'
               : 'flex min-h-[220px] max-h-[52dvh] min-w-0 flex-1 flex-col overflow-hidden'
             : compactMobileBar
-              ? 'flex h-[34dvh] min-h-[210px] max-h-[275px] min-w-0 shrink-0 flex-col overflow-y-auto overflow-x-hidden'
+              ? 'flex h-[31dvh] min-h-[202px] max-h-[245px] min-w-0 shrink-0 flex-col overflow-y-auto overflow-x-hidden'
               : 'flex h-[40dvh] min-h-[225px] max-h-[340px] min-w-0 shrink-0 flex-col overflow-y-auto overflow-x-hidden';
 
   const handPaneClass =
@@ -1355,6 +1533,9 @@ export function ActiveTabletopView({
                   turnDirection={tabletop?.turnDirection}
                   roundNumber={tabletop?.roundNumber}
                   seatedPlayerCount={seatedPlayers.length}
+                  canUndoLastSend={canUndoLastSend}
+                  undoCount={undoCount}
+                  onUndoLastSend={handleUndoLastSend}
                   onOpenQr={onOpenQr}
                   onNotify={notifyInfo}
                 />
@@ -1374,6 +1555,7 @@ export function ActiveTabletopView({
                 players={room.players}
                 turnPlayerId={tabletop.turnPlayerId}
                 docked={isSplitLayout || isCompactLandscape}
+                turnPulseActive={turnPulseActive}
                 onClaimSeat={onClaimSeat}
                 onLeaveSeat={onLeaveSeat}
                 onRemovePlayer={onRemovePlayer}
@@ -1410,9 +1592,20 @@ export function ActiveTabletopView({
                       showSeatPicker={showSeatPicker}
                       rotateToSeat={flatTableRotate}
                       compact={isSplitLayout || isCompactLandscape}
+                      activeGameId={tabletop?.activeGameId}
                       turnPlayer={activeTurnPlayer}
                       turnDirection={tabletop?.turnDirection}
                       roundNumber={tabletop?.roundNumber}
+                      canAdvanceTurn={Boolean(
+                        activePack.modules.turnTracker && seatedPlayers.length > 0,
+                      )}
+                      canReverseDirection={Boolean(activePack.modules.reverseDirection)}
+                      onAdvanceTurn={onAdvanceTurn}
+                      onReverseDirection={onReverseDirection}
+                      canUndoLastSend={canUndoLastSend}
+                      undoCount={undoCount}
+                      onUndoLastSend={handleUndoLastSend}
+                      turnPulseActive={turnPulseActive}
                       isWizardMode={activePack.modules.scoreSheet === 'wizard-bids'}
                       myBid={myWizardBid}
                       myTricks={myWizardTricks}
@@ -1426,7 +1619,7 @@ export function ActiveTabletopView({
                       }
                       onToggleSeatPicker={() => onSetShowSeatPicker(!showSeatPicker)}
                       onLeaveSeat={onLeaveSeat}
-                      onSendToCommunity={onSendToCommunity}
+                      onSendToCommunity={handlePlayerSendToCommunity}
                       onPullFromDrawPile={() => onPullToHand({})}
                       onFlipCard={onFlipCard}
                       onReorderHand={onReorderHand}

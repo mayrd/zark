@@ -425,6 +425,13 @@ export const en: TranslationDict = {
     handLayoutStrip: 'Strip',
     handScrollHint: 'Slide to browse cards',
     yourSeatSection: 'Seat & Hand Hints',
+    endTurn: 'End Turn',
+    playFaceDown: 'Face Down',
+    playFaceUp: 'Face Up',
+    flipCard: 'Flip Card',
+    undoPlay: 'Undo',
+    undoPlayAria: 'Pull last played card back to hand',
+    newCardBadge: 'NEW',
 
     // Group D: Ludo & Pieces
     cornerRed: 'Red',

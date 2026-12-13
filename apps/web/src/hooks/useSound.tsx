@@ -17,6 +17,8 @@ export type SoundEffectName =
   | 'capture'
   | 'chip'
   | 'win'
+  | 'turn'
+  | 'undo'
   | 'tap';
 
 const SOUND_STORAGE_KEY = 'zark.pref.soundEnabled';
@@ -119,6 +121,14 @@ export function SoundProvider({ children }: { children: ReactNode }) {
             break;
           case 'chip':
             playTone(980, 0, 0.06, 'sine', 0.07, 1320);
+            break;
+          case 'turn':
+            playTone(659.25, 0, 0.13, 'sine', 0.075);
+            playTone(880, 0.095, 0.18, 'triangle', 0.07);
+            break;
+          case 'undo':
+            playTone(460, 0, 0.065, 'sine', 0.07, 320);
+            playTone(340, 0.055, 0.075, 'triangle', 0.06, 260);
             break;
           case 'win':
             playTone(523.25, 0, 0.18, 'triangle', 0.11); // C5

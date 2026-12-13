@@ -447,4 +447,67 @@ describe('Zark Milestone 2 — Tabletop Engine, Zero-Trust Projection & Gestures
       spectatorSocket.disconnect();
     }
   });
+
+  it('recalls multiple unlocked community cards atomically via pull_to_hand cardIds and skips locked cards', async () => {
+    const p1Socket = await connectSocket(baseUrl);
+    const p2Socket = await connectSocket(baseUrl);
+
+    try {
+      const created = await emitWithAck<RoomSessionResponse>((cb) =>
+        p1Socket.emit('room:create', { role: 'player', playerName: 'Alice' }, cb),
+      );
+      if (!created.ok) throw new Error('create failed');
+      const code = created.room.code;
+
+      const p2Joined = await emitWithAck<RoomSessionResponse>((cb) =>
+        p2Socket.emit('room:join', { code, role: 'player', playerName: 'Bob' }, cb),
+      );
+      if (!p2Joined.ok) throw new Error('join failed');
+
+      const launchedP = nextTabletopState(p1Socket);
+      await emitWithAck((cb) => p1Socket.emit('room:launch_game', { gameId: 'rummy' }, cb));
+      const launched = await launchedP;
+      expect(launched.myHand).toHaveLength(13);
+
+      // Send 3 cards together as a meld
+      const sentIds = launched.myHand.slice(0, 3).map((c) => c.id);
+      const afterSendP = waitForTabletopState(
+        p1Socket,
+        (s) => s.myHand.length === 10 && sentIds.every((id) => s.communityCards.some((c) => c.id === id)),
+      );
+      const sendRes = await emitWithAck<TabletopActionResponse>((cb) =>
+        p1Socket.emit('tabletop:send_to_community', { cardIds: sentIds }, cb),
+      );
+      expect(sendRes).toEqual({ ok: true });
+      await afterSendP;
+
+      // Player 2 grabs/locks card #2 while Alice recalls all 3 -> only cards #1 & #3 return cleanly!
+      const lockRes = await emitWithAck<TabletopActionResponse>((cb) =>
+        p2Socket.emit('tabletop:drag_start', { cardId: sentIds[1]! }, cb),
+      );
+      expect(lockRes).toEqual({ ok: true });
+
+      const afterPartialRecallP = waitForTabletopState(
+        p1Socket,
+        (s) =>
+          s.myHand.some((c) => c.id === sentIds[0]) && s.myHand.some((c) => c.id === sentIds[2]),
+      );
+      const partialRecallRes = await emitWithAck<TabletopActionResponse>((cb) =>
+        p1Socket.emit('tabletop:pull_to_hand', { cardIds: [...sentIds, sentIds[0]!] }, cb),
+      );
+      expect(partialRecallRes).toEqual({ ok: true });
+      const afterPartialRecall = await afterPartialRecallP;
+      expect(afterPartialRecall.myHand).toHaveLength(12);
+      expect(afterPartialRecall.myHand.some((c) => c.id === sentIds[1])).toBe(false);
+
+      // Trying to recall cardIds when all remaining candidates are locked or absent returns CARD_NOT_FOUND
+      const emptyRecallRes = await emitWithAck<TabletopActionResponse>((cb) =>
+        p1Socket.emit('tabletop:pull_to_hand', { cardIds: [sentIds[1]!, 'nonexistent-card'] }, cb),
+      );
+      expect(emptyRecallRes).toEqual({ ok: false, error: 'CARD_NOT_FOUND' });
+    } finally {
+      p1Socket.disconnect();
+      p2Socket.disconnect();
+    }
+  });
 });

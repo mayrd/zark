@@ -686,11 +686,12 @@ export function useZarkRoom() {
   );
 
   const pullToHand = useCallback(
-    (opts?: { cardId?: string; targetPlayerId?: string }) => {
+    (opts?: { cardId?: string; cardIds?: string[]; targetPlayerId?: string }) => {
       socketRef.current?.emit(
         'tabletop:pull_to_hand',
         {
           cardId: opts?.cardId,
+          cardIds: opts?.cardIds,
           targetPlayerId: opts?.targetPlayerId,
         },
         handleTabletopAck,

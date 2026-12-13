@@ -1053,7 +1053,41 @@ export class TabletopEngine {
     return { ok: true };
   }
 
-  pullToHand(targetPlayerId: string, cardId?: string): TabletopActionResponse {
+  pullToHand(
+    targetPlayerId: string,
+    cardId?: string,
+    cardIds?: string[],
+  ): TabletopActionResponse {
+    if (cardIds && cardIds.length > 0) {
+      const seen = new Set<string>();
+      const unlockedCards: InternalCard[] = [];
+      for (const id of cardIds) {
+        if (seen.has(id)) continue;
+        seen.add(id);
+        const candidate = this.cards.get(id);
+        if (candidate && candidate.zone === 'community' && !candidate.lockedBySocketId) {
+          unlockedCards.push(candidate);
+        }
+      }
+
+      if (unlockedCards.length === 0) {
+        return { ok: false, error: 'CARD_NOT_FOUND' };
+      }
+
+      let nextOrder = this.getNextHandOrder(targetPlayerId);
+      for (const recalled of unlockedCards) {
+        recalled.zone = 'hand';
+        recalled.ownerPlayerId = targetPlayerId;
+        recalled.faceUp = true;
+        recalled.lastOriginEdge = undefined;
+        this.clearLock(recalled);
+        recalled.handOrder = nextOrder++;
+      }
+
+      this.updatedAt = Date.now();
+      return { ok: true };
+    }
+
     let card: InternalCard | undefined;
 
     if (cardId) {

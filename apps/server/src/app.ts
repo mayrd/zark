@@ -333,6 +333,7 @@ export async function createZarkApp(config: ServerConfig): Promise<ZarkApp> {
         socket.id,
         payload.cardId,
         payload.targetPlayerId,
+        payload.cardIds,
       );
       if (result.ok && code) broadcastTabletop(code);
       ack?.(result);

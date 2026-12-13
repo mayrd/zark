@@ -352,6 +352,13 @@ export interface TranslationDict {
     handLayoutStrip: string;
     handScrollHint: string;
     yourSeatSection: string;
+    endTurn: string;
+    playFaceDown: string;
+    playFaceUp: string;
+    flipCard: string;
+    undoPlay: string;
+    undoPlayAria: string;
+    newCardBadge: string;
 
     // Group D: Ludo & Pieces
     cornerRed: string;

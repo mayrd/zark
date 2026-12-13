@@ -430,3 +430,48 @@
 .zark-hand-scroller::-webkit-scrollbar {
   display: none;
 }
+
+@keyframes zarkDrawnGlowPulse {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 3px #10b981,
+      0 0 18px rgba(16, 185, 129, 0.55);
+  }
+  50% {
+    box-shadow:
+      0 0 0 4px #34d399,
+      0 0 28px rgba(245, 158, 11, 0.65);
+  }
+}
+
+@keyframes zarkTurnAttentionPulse {
+  0%,
+  100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.55);
+  }
+  35% {
+    transform: scale(1.04);
+    box-shadow: 0 0 0 6px rgba(245, 158, 11, 0.28);
+  }
+  70% {
+    transform: scale(1.02);
+    box-shadow: 0 0 0 10px rgba(16, 185, 129, 0);
+  }
+}
+
+.zark-card-drawn-glow {
+  animation: zarkDrawnGlowPulse 1.3s ease-in-out 2;
+}
+
+.zark-turn-pulse {
+  animation: zarkTurnAttentionPulse 0.8s cubic-bezier(0.22, 1, 0.36, 1) 2;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .zark-card-drawn-glow,
+  .zark-turn-pulse {
+    animation: none;
+  }
+}

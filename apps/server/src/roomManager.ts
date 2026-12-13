@@ -871,6 +871,7 @@ export class RoomManager {
     socketId: string,
     cardId?: string,
     targetPlayerId?: string,
+    cardIds?: string[],
   ): { code?: string; result: TabletopActionResponse } {
     const ctx = this.resolveRoom(socketId);
     if (!ctx) return { result: { ok: false, error: 'NOT_IN_ROOM' } };
@@ -894,7 +895,7 @@ export class RoomManager {
       return { code: ctx.room.code, result: { ok: false, error: 'SEAT_REQUIRED' } };
     }
 
-    const result = ctx.room.tabletop.pullToHand(resolvedPlayerId, cardId);
+    const result = ctx.room.tabletop.pullToHand(resolvedPlayerId, cardId, cardIds);
     if (result.ok) {
       ctx.room.updatedAt = Date.now();
       this.persistRoom(ctx.room);

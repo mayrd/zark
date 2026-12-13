@@ -24,6 +24,7 @@ import {
   Shuffle,
   Sparkles,
   Trophy,
+  Undo2,
   X,
 } from 'lucide-react';
 import {
@@ -65,7 +66,7 @@ export interface CommunityTableSurfaceProps {
   onMoveCardDrag: (cardId: string, x: number, y: number) => void;
   onEndCardDrag: (cardId: string, x: number, y: number) => void;
   onFlipCard: (cardId: string) => void;
-  onPullToHand: (opts: { cardId?: string; targetPlayerId?: string }) => void;
+  onPullToHand: (opts: { cardId?: string; cardIds?: string[]; targetPlayerId?: string }) => void;
   onAdvanceTurn: () => void;
   onReverseDirection: () => void;
   onDealHoldemStage: () => void;
@@ -81,6 +82,9 @@ export interface CommunityTableSurfaceProps {
   turnDirection?: 1 | -1;
   roundNumber?: number;
   seatedPlayerCount?: number;
+  canUndoLastSend?: boolean;
+  undoCount?: number;
+  onUndoLastSend?: () => void;
   onOpenQr?: () => void;
   onNotify?: (message: string) => void;
 }
@@ -206,6 +210,9 @@ export function CommunityTableSurface({
   turnDirection,
   roundNumber,
   seatedPlayerCount,
+  canUndoLastSend = false,
+  undoCount = 0,
+  onUndoLastSend,
   onOpenQr,
   onNotify,
 }: CommunityTableSurfaceProps) {
@@ -230,6 +237,8 @@ export function CommunityTableSurface({
   const lastTapRef = useRef<{ cardId: string; time: number } | null>(null);
   const confirmTimerRef = useRef<number | null>(null);
   const confettiTimerRef = useRef<number | null>(null);
+  const spotlightPulseTimerRef = useRef<number | null>(null);
+  const prevSpotlightPlayerIdRef = useRef<string | null>(null);
 
   const [localOverrides, setLocalOverrides] = useState<
     Record<string, { x: number; y: number; pullBelow: boolean }>
@@ -243,6 +252,7 @@ export function CommunityTableSurface({
     () => readStoredBoolPref(FLIP_TIP_DISMISSED_KEY) === true,
   );
   const [celebrating, setCelebrating] = useState(false);
+  const [spotlightPulse, setSpotlightPulse] = useState(false);
   const [surfaceSize, setSurfaceSize] = useState<{ width: number; height: number } | null>(null);
 
   // Per-device persisted flatTableRotate (reload-toggle-safe against ephemeral parent state)
@@ -313,6 +323,23 @@ export function CommunityTableSurface({
     return communityCards.find((c) => c.id === selectedCardId) ?? null;
   }, [communityCards, selectedCardId]);
 
+  // Brief attention pulse on Center Screen Turn Spotlight when turn transitions between players
+  useEffect(() => {
+    const nextId = turnPlayer?.id ?? null;
+    const prevId = prevSpotlightPlayerIdRef.current;
+    prevSpotlightPlayerIdRef.current = nextId;
+    if (!compact && prevId && nextId && prevId !== nextId) {
+      setSpotlightPulse(true);
+      if (spotlightPulseTimerRef.current !== null) {
+        window.clearTimeout(spotlightPulseTimerRef.current);
+      }
+      spotlightPulseTimerRef.current = window.setTimeout(() => {
+        spotlightPulseTimerRef.current = null;
+        setSpotlightPulse(false);
+      }, 1200);
+    }
+  }, [compact, turnPlayer?.id]);
+
   const clearPendingConfirm = useCallback(() => {
     if (confirmTimerRef.current !== null) {
       window.clearTimeout(confirmTimerRef.current);
@@ -374,6 +401,10 @@ export function CommunityTableSurface({
       if (confettiTimerRef.current !== null) {
         window.clearTimeout(confettiTimerRef.current);
         confettiTimerRef.current = null;
+      }
+      if (spotlightPulseTimerRef.current !== null) {
+        window.clearTimeout(spotlightPulseTimerRef.current);
+        spotlightPulseTimerRef.current = null;
       }
     };
   }, []);
@@ -843,9 +874,7 @@ export function CommunityTableSurface({
         onFlipCard(drag.cardId);
       } else {
         lastTapRef.current = { cardId: drag.cardId, time: now };
-        if (isCurrentPlayerSeated) {
-          setSelectedCardId((prev) => (prev === drag.cardId ? null : drag.cardId));
-        }
+        setSelectedCardId((prev) => (prev === drag.cardId ? null : drag.cardId));
       }
       return;
     }
@@ -1169,7 +1198,7 @@ export function CommunityTableSurface({
         className={`relative flex flex-1 flex-col ${
           compact
             ? textScale >= 1.3
-              ? 'min-h-[210px]'
+              ? 'min-h-[140px]'
               : 'min-h-[150px] sm:min-h-[185px]'
             : 'min-h-0'
         }`}
@@ -1292,8 +1321,11 @@ export function CommunityTableSurface({
           {!zenMode && !hideTurnSpotlight && hasSeatedPlayers && turnPlayer && turnAccent && (
             <div
               data-turn-spotlight="true"
+              data-turn-pulse={spotlightPulse ? 'true' : undefined}
               aria-live="polite"
               className={`absolute left-1/2 flex max-w-[calc(100%-16px)] -translate-x-1/2 items-center overflow-hidden rounded-full border-2 bg-[var(--zark-panel-solid)] shadow-xl ${
+                spotlightPulse ? 'zark-turn-pulse' : ''
+              } ${
                 compactCenterSpotlight
                   ? 'top-[6px] gap-[8px] px-[12px] py-[4px]'
                   : 'top-2 gap-2 px-3 py-1.5'
@@ -1369,38 +1401,86 @@ export function CommunityTableSurface({
             </div>
           )}
 
-          {/* Bottom Controls Row: Seated Tap-to-Pull Accessibility Button + Dismissible Flip Tip */}
+          {/* Bottom Controls Row: Take Card + Explicit Flip Selected Card + Undo / Flip Tip */}
           {!anyPullBelow && (
-            <div className="absolute inset-x-2 bottom-2 flex flex-wrap items-end justify-between gap-2">
-              {!zenMode && isCurrentPlayerSeated && communityCards.length > 0 ? (
-                <button
-                  type="button"
-                  onClick={handleTapPullToHand}
-                  className={`btn-tactile pointer-events-auto inline-flex min-h-[48px] min-w-[48px] items-center gap-1.5 rounded-2xl px-3.5 py-2 text-sm font-extrabold shadow-lg ${
-                    activeSelectedCard ? 'btn-tactile-gold' : 'btn-tactile-surface'
-                  }`}
-                >
-                  <ArrowDown className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  <span>{t.ux.pullToHand}</span>
-                </button>
-              ) : (
-                <span />
-              )}
-
-              {!zenMode && !compact && !flipTipDismissed && communityCards.length > 0 && (
-                <div className="pointer-events-auto inline-flex max-w-full items-center gap-2 rounded-2xl border-2 border-[var(--zark-border-strong)] bg-[var(--zark-panel-solid)]/95 py-1 pl-3 pr-1 text-xs font-bold text-[var(--zark-text)] shadow-xl backdrop-blur-md">
-                  <span className="leading-snug">{t.ux.doubleTapFlipTip}</span>
+            <div className="absolute inset-x-2 bottom-2 flex flex-wrap items-end justify-between gap-[6px]">
+              <div className="flex flex-wrap items-center gap-[6px]">
+                {!zenMode && isCurrentPlayerSeated && communityCards.length > 0 && (
                   <button
                     type="button"
-                    onClick={() => {
-                      play('tap');
-                      dismissFlipTip();
-                    }}
-                    className="btn-tactile btn-tactile-surface inline-flex min-h-[48px] min-w-[48px] shrink-0 items-center justify-center rounded-xl px-3 text-xs font-extrabold"
+                    onClick={handleTapPullToHand}
+                    className={`btn-tactile pointer-events-auto inline-flex min-h-[48px] min-w-[48px] items-center gap-[4px] font-extrabold shadow-lg ${
+                      compact
+                        ? 'rounded-[14px] px-[9px] py-[4px] text-[12px] leading-tight'
+                        : 'rounded-2xl px-3.5 py-2 text-sm'
+                    } ${activeSelectedCard ? 'btn-tactile-gold' : 'btn-tactile-surface'}`}
                   >
-                    {t.ux.dismissTip}
+                    <ArrowDown className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span>{t.ux.pullToHand}</span>
                   </button>
-                </div>
+                )}
+
+                {!zenMode && activeSelectedCard && (
+                  <button
+                    type="button"
+                    data-community-flip-button="true"
+                    onClick={() => {
+                      play('flip');
+                      if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
+                        navigator.vibrate?.(12);
+                      }
+                      dismissFlipTip();
+                      onFlipCard(activeSelectedCard.id);
+                    }}
+                    className={`btn-tactile pointer-events-auto inline-flex min-h-[48px] min-w-[48px] items-center gap-[4px] font-extrabold shadow-lg ${
+                      compact
+                        ? 'rounded-[14px] px-[9px] py-[4px] text-[12px] leading-tight'
+                        : 'rounded-2xl px-3.5 py-2 text-sm'
+                    } ${!isCurrentPlayerSeated ? 'btn-tactile-gold' : 'btn-tactile-surface'}`}
+                  >
+                    <RotateCw className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span>{t.ux.flipCard}</span>
+                  </button>
+                )}
+              </div>
+
+              {!zenMode && canUndoLastSend && onUndoLastSend ? (
+                <button
+                  type="button"
+                  data-community-undo-button="true"
+                  aria-label={t.ux.undoPlayAria}
+                  onClick={onUndoLastSend}
+                  className={`btn-tactile btn-tactile-gold pointer-events-auto inline-flex min-h-[48px] min-w-[48px] items-center gap-[4px] font-extrabold shadow-lg ${
+                    compact
+                      ? 'rounded-[14px] px-[9px] py-[4px] text-[12px] leading-tight'
+                      : 'rounded-2xl px-3.5 py-2 text-sm'
+                  }`}
+                >
+                  <Undo2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>
+                    {t.ux.undoPlay}
+                    {undoCount > 1 ? ` (${undoCount})` : ''}
+                  </span>
+                </button>
+              ) : (
+                !zenMode &&
+                !compact &&
+                !flipTipDismissed &&
+                communityCards.length > 0 && (
+                  <div className="pointer-events-auto inline-flex max-w-full items-center gap-2 rounded-2xl border-2 border-[var(--zark-border-strong)] bg-[var(--zark-panel-solid)]/95 py-1 pl-3 pr-1 text-xs font-bold text-[var(--zark-text)] shadow-xl backdrop-blur-md">
+                    <span className="leading-snug">{t.ux.doubleTapFlipTip}</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        play('tap');
+                        dismissFlipTip();
+                      }}
+                      className="btn-tactile btn-tactile-surface inline-flex min-h-[48px] min-w-[48px] shrink-0 items-center justify-center rounded-xl px-3 text-xs font-extrabold"
+                    >
+                      {t.ux.dismissTip}
+                    </button>
+                  </div>
+                )
               )}
             </div>
           )}

@@ -43,6 +43,7 @@ export interface LudoPhoneControllerProps {
   turnPlayerId: string | null;
   /** Compact docked layout when paired with LudoBoardSurface on phones (Split / Landscape) */
   docked?: boolean;
+  turnPulseActive?: boolean;
   onClaimSeat?: (edge: TableEdge) => void;
   onLeaveSeat?: () => void;
   onRemovePlayer?: (playerId: string) => void;
@@ -66,6 +67,7 @@ export function LudoPhoneController({
   players,
   turnPlayerId,
   docked = false,
+  turnPulseActive = false,
   onClaimSeat,
   onLeaveSeat,
   onRemovePlayer,
@@ -479,7 +481,10 @@ export function LudoPhoneController({
                 <div className="flex flex-wrap items-center gap-1.5">
                   <span
                     data-ludo-turn-banner="true"
-                    className="inline-flex max-w-full items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-extrabold shadow-sm"
+                    data-turn-pulse={turnPulseActive && isMyTurn && !hasWinner ? 'true' : undefined}
+                    className={`inline-flex max-w-full items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-extrabold shadow-sm ${
+                      turnPulseActive && isMyTurn && !hasWinner ? 'zark-turn-pulse' : ''
+                    }`}
                     style={
                       hasWinner
                         ? { backgroundColor: '#f59e0b', color: '#1c130b' }
@@ -771,7 +776,10 @@ export function LudoPhoneController({
                 </h2>
                 <span
                   data-ludo-turn-banner="true"
-                  className="inline-flex max-w-full items-center gap-1 rounded-full px-3 py-0.5 text-xs font-extrabold shadow"
+                  data-turn-pulse={turnPulseActive && isMyTurn && !hasWinner ? 'true' : undefined}
+                  className={`inline-flex max-w-full items-center gap-1 rounded-full px-3 py-0.5 text-xs font-extrabold shadow ${
+                    turnPulseActive && isMyTurn && !hasWinner ? 'zark-turn-pulse' : ''
+                  }`}
                   style={
                     hasWinner
                       ? { backgroundColor: '#f59e0b', color: '#1c130b' }

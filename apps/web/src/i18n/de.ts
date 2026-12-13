@@ -427,6 +427,13 @@ export const de: TranslationDict = {
     handLayoutStrip: 'Reihe',
     handScrollHint: 'Ziehen zum Blättern',
     yourSeatSection: 'Platz & Gesten',
+    endTurn: 'Zug beenden',
+    playFaceDown: 'Verdeckt',
+    playFaceUp: 'Offen',
+    flipCard: 'Umdrehen',
+    undoPlay: 'Rückgängig',
+    undoPlayAria: 'Zuletzt gespielte Karte zurücknehmen',
+    newCardBadge: 'NEU',
 
     // Group D: Ludo & Pieces
     cornerRed: 'Rot',

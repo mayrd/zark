@@ -427,6 +427,13 @@ export const es: TranslationDict = {
     handLayoutStrip: 'Tira',
     handScrollHint: 'Desliza para ver cartas',
     yourSeatSection: 'Asiento y gestos',
+    endTurn: 'Fin turno',
+    playFaceDown: 'Oculta',
+    playFaceUp: 'Visible',
+    flipCard: 'Voltear',
+    undoPlay: 'Deshacer',
+    undoPlayAria: 'Devolver última carta jugada a tu mano',
+    newCardBadge: 'NUEVA',
 
     // Group D: Ludo & Pieces
     cornerRed: 'Rojo',

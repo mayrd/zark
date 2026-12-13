@@ -22,6 +22,8 @@ export interface PlayingCardProps {
   hiddenPlayLabel?: string;
   size?: 'sm' | 'md' | 'lg';
   selected?: boolean;
+  newlyDrawn?: boolean;
+  newBadgeLabel?: string;
   dragging?: boolean;
   dragAccentId?: string;
   stackBadge?: number;
@@ -369,6 +371,8 @@ export function PlayingCard({
   hiddenPlayLabel,
   size = 'md',
   selected = false,
+  newlyDrawn = false,
+  newBadgeLabel,
   dragging = false,
   dragAccentId,
   stackBadge,
@@ -587,14 +591,18 @@ export function PlayingCard({
       )}
 
       <div
-        className={`card-inner ${showFront ? '' : 'is-flipped'}`}
+        className={`card-inner ${showFront ? '' : 'is-flipped'} ${
+          newlyDrawn && !dragging && !selected ? 'zark-card-drawn-glow' : ''
+        }`}
         style={{
           boxShadow:
             dragging && accent
               ? `0 0 0 3px ${accent.hex}, 0 0 24px ${accent.glow}`
               : selected
                 ? '0 0 0 3px #f59e0b, 0 0 22px rgba(245,158,11,0.5)'
-                : undefined,
+                : newlyDrawn
+                  ? '0 0 0 3px #10b981, 0 0 20px rgba(16,185,129,0.5)'
+                  : undefined,
           borderRadius: 'inherit',
         }}
       >
@@ -671,6 +679,16 @@ export function PlayingCard({
           </div>
         </div>
       </div>
+
+      {/* Newly-Drawn / Recalled Card Badge (non-interactive overlay) */}
+      {newlyDrawn && !(typeof stackBadge === 'number' && stackBadge > 1) && (
+        <span
+          aria-hidden="true"
+          className="font-display pointer-events-none absolute -right-[4px] -top-[6px] z-20 rounded-full border-2 border-white bg-[#059669] px-[6px] py-[2px] text-[10px] font-black leading-none tracking-wide text-white shadow-md"
+        >
+          {newBadgeLabel ?? t.ux.newCardBadge}
+        </span>
+      )}
 
       {/* Large High-Contrast Stack Count Pill */}
       {typeof stackBadge === 'number' && stackBadge > 1 && (

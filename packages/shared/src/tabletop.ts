@@ -252,6 +252,7 @@ export interface SendToCommunityPayload {
 
 export interface PullToHandPayload {
   cardId?: string;
+  cardIds?: string[];
   targetPlayerId?: string;
 }
 
