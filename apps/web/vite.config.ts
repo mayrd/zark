@@ -13,8 +13,8 @@ export default defineConfig({
         name: 'Zark — Family Tabletop',
         short_name: 'Zark',
         description: 'Multi-device family card and box games platform',
-        theme_color: '#080b12',
-        background_color: '#080b12',
+        theme_color: '#1b1410',
+        background_color: '#1b1410',
         display: 'standalone',
         orientation: 'any',
         icons: [

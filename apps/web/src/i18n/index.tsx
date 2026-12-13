@@ -67,6 +67,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     document.documentElement.lang = locale;
+    document.title = DICTIONARIES[locale].ux.documentTitle;
   }, [locale]);
 
   const value = useMemo<I18nContextValue>(
@@ -89,16 +90,33 @@ export function useI18n(): I18nContextValue {
   return ctx;
 }
 
-export function LanguageSwitcher() {
+export function getLocalizedError(t: TranslationDict, code: string): string {
+  const map = t.errors as Record<string, string>;
+  return Object.prototype.hasOwnProperty.call(map, code) ? map[code]! : t.errors.CONNECTION_LOST;
+}
+
+export function LanguageSwitcher({
+  variant = 'default',
+}: {
+  variant?: 'default' | 'compact';
+} = {}) {
   const { locale, setLocale, t } = useI18n();
+  const isCompact = variant === 'compact';
 
   return (
     <div
-      className="inline-flex min-h-[48px] items-center gap-1 rounded-2xl border-2 border-[var(--zark-border)] bg-[var(--zark-panel-alt)] p-1"
+      className={
+        isCompact
+          ? 'flex w-full min-h-[48px] items-center gap-1 rounded-2xl border-2 border-[var(--zark-border)] bg-[var(--zark-panel-alt)] p-0.5 sm:inline-flex sm:w-auto sm:p-1'
+          : 'inline-flex min-h-[48px] items-center gap-1 rounded-2xl border-2 border-[var(--zark-border)] bg-[var(--zark-panel-alt)] p-1'
+      }
       role="group"
       aria-label={t.app.languageLabel}
     >
-      <Globe className="ml-2 mr-1 h-4 w-4 text-[var(--zark-accent)]" />
+      <Globe
+        className="ml-1.5 mr-0.5 hidden h-4 w-4 shrink-0 text-[var(--zark-accent)] sm:block"
+        aria-hidden="true"
+      />
       {SUPPORTED_LOCALES.map((item) => {
         const active = item.code === locale;
         return (
@@ -107,7 +125,11 @@ export function LanguageSwitcher() {
             type="button"
             onClick={() => setLocale(item.code)}
             title={item.nativeName}
-            className={`min-h-[38px] min-w-[40px] rounded-xl px-2.5 py-1.5 text-sm font-extrabold tracking-wide transition ${
+            aria-pressed={active}
+            aria-label={`${item.nativeName} (${item.shortLabel})`}
+            className={`min-h-[48px] min-w-[48px] rounded-xl px-2 py-1.5 text-sm font-extrabold tracking-wide transition ${
+              isCompact ? 'flex-1 sm:flex-initial' : ''
+            } ${
               active
                 ? 'bg-[var(--zark-accent)] text-[var(--zark-accent-text)] shadow-sm'
                 : 'text-[var(--zark-text-muted)] hover:bg-black/10 hover:text-[var(--zark-text)]'

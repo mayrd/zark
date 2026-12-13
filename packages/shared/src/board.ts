@@ -165,6 +165,8 @@ export interface LudoBoardState {
   corners: Record<LudoCorner, string | null>;
   pawns: LudoPawn[];
   validMoves: LudoValidMove[];
+  activeCorner: LudoCorner | null;
+  winnerCorner: LudoCorner | null;
   winnerPlayerId: string | null;
   lastCapture?: {
     capturedPawnId: string;

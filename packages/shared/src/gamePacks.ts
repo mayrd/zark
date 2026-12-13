@@ -94,8 +94,8 @@ export const GAME_PACKS: readonly GamePackDef[] = [
     initialDealCount: 7,
     flipStarterToDiscard: true,
     zones: [
-      { id: 'draw', kind: 'draw', x: 0.34, y: 0.5, w: 0.16, h: 0.36 },
-      { id: 'discard', kind: 'discard', x: 0.62, y: 0.5, w: 0.22, h: 0.42 },
+      { id: 'draw', kind: 'draw', x: 0.32, y: 0.5, w: 0.16, h: 0.36 },
+      { id: 'discard', kind: 'discard', x: 0.66, y: 0.5, w: 0.22, h: 0.42 },
     ],
     modules: {
       mode: 'cards',
@@ -115,11 +115,11 @@ export const GAME_PACKS: readonly GamePackDef[] = [
     initialDealCount: 2,
     startingChips: 1000,
     zones: [
-      { id: 'draw', kind: 'draw', x: 0.14, y: 0.5, w: 0.13, h: 0.34 },
-      { id: 'flop', kind: 'flop', x: 0.44, y: 0.44, w: 0.36, h: 0.36 },
-      { id: 'turn', kind: 'turn', x: 0.71, y: 0.44, w: 0.12, h: 0.36 },
-      { id: 'river', kind: 'river', x: 0.85, y: 0.44, w: 0.12, h: 0.36 },
-      { id: 'pot', kind: 'pot', x: 0.56, y: 0.8, w: 0.42, h: 0.18 },
+      { id: 'draw', kind: 'draw', x: 0.12, y: 0.39, w: 0.13, h: 0.34 },
+      { id: 'flop', kind: 'flop', x: 0.44, y: 0.39, w: 0.4, h: 0.36 },
+      { id: 'turn', kind: 'turn', x: 0.73, y: 0.39, w: 0.13, h: 0.36 },
+      { id: 'river', kind: 'river', x: 0.87, y: 0.39, w: 0.13, h: 0.36 },
+      { id: 'pot', kind: 'pot', x: 0.56, y: 0.82, w: 0.44, h: 0.18 },
     ],
     modules: {
       mode: 'cards',
@@ -139,8 +139,8 @@ export const GAME_PACKS: readonly GamePackDef[] = [
     initialDealCount: 5,
     flipStarterToDiscard: true,
     zones: [
-      { id: 'draw', kind: 'draw', x: 0.34, y: 0.5, w: 0.16, h: 0.36 },
-      { id: 'discard', kind: 'discard', x: 0.62, y: 0.5, w: 0.22, h: 0.42 },
+      { id: 'draw', kind: 'draw', x: 0.32, y: 0.5, w: 0.16, h: 0.36 },
+      { id: 'discard', kind: 'discard', x: 0.66, y: 0.5, w: 0.22, h: 0.42 },
     ],
     modules: {
       mode: 'cards',
@@ -160,9 +160,9 @@ export const GAME_PACKS: readonly GamePackDef[] = [
     initialDealCount: 13,
     flipStarterToDiscard: true,
     zones: [
-      { id: 'draw', kind: 'draw', x: 0.18, y: 0.27, w: 0.14, h: 0.32 },
-      { id: 'discard', kind: 'discard', x: 0.38, y: 0.27, w: 0.16, h: 0.32 },
-      { id: 'melds', kind: 'melds', x: 0.55, y: 0.68, w: 0.82, h: 0.42 },
+      { id: 'draw', kind: 'draw', x: 0.18, y: 0.32, w: 0.14, h: 0.32 },
+      { id: 'discard', kind: 'discard', x: 0.4, y: 0.32, w: 0.16, h: 0.32 },
+      { id: 'melds', kind: 'melds', x: 0.5, y: 0.72, w: 0.84, h: 0.38 },
     ],
     modules: {
       mode: 'cards',
@@ -181,8 +181,8 @@ export const GAME_PACKS: readonly GamePackDef[] = [
     initialDealCount: 10,
     dealSkatBlind: true,
     zones: [
-      { id: 'trick', kind: 'trick', x: 0.46, y: 0.54, w: 0.46, h: 0.56 },
-      { id: 'blind', kind: 'blind', x: 0.83, y: 0.28, w: 0.2, h: 0.34 },
+      { id: 'trick', kind: 'trick', x: 0.44, y: 0.54, w: 0.46, h: 0.56 },
+      { id: 'blind', kind: 'blind', x: 0.82, y: 0.34, w: 0.2, h: 0.36 },
     ],
     modules: {
       mode: 'cards',
@@ -221,7 +221,7 @@ export const GAME_PACKS: readonly GamePackDef[] = [
     zones: [
       { id: 'draw', kind: 'draw', x: 0.16, y: 0.5, w: 0.14, h: 0.34 },
       { id: 'trick', kind: 'trick', x: 0.5, y: 0.54, w: 0.4, h: 0.56 },
-      { id: 'trump', kind: 'trump', x: 0.83, y: 0.32, w: 0.18, h: 0.36 },
+      { id: 'trump', kind: 'trump', x: 0.83, y: 0.36, w: 0.18, h: 0.36 },
     ],
     modules: {
       mode: 'cards',

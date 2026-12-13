@@ -14,7 +14,8 @@ interface NavigatorWithWakeLock {
 
 /**
  * Keeps mobile/tablet screens awake while inside an active Zark room.
- * Automatically re-acquires the lock when returning from background/sleep.
+ * Automatically re-acquires the lock when returning from background/sleep
+ * and retries on the first user gesture if an initial request was blocked.
  */
 export function useWakeLock(enabled: boolean): boolean {
   const [active, setActive] = useState(false);
@@ -33,23 +34,63 @@ export function useWakeLock(enabled: boolean): boolean {
 
     let sentinel: WakeLockSentinelLike | null = null;
     let cancelled = false;
+    let inFlight = false;
+    let gestureAttached = false;
+
+    const detachGestureRetry = () => {
+      if (!gestureAttached) return;
+      gestureAttached = false;
+      window.removeEventListener('pointerdown', handleUserGesture);
+      window.removeEventListener('keydown', handleUserGesture);
+    };
+
+    const attachGestureRetry = () => {
+      if (cancelled || gestureAttached) return;
+      gestureAttached = true;
+      window.addEventListener('pointerdown', handleUserGesture, { passive: true });
+      window.addEventListener('keydown', handleUserGesture, { passive: true });
+    };
 
     const requestLock = async () => {
-      if (cancelled || document.visibilityState !== 'visible') return;
+      if (cancelled || inFlight || document.visibilityState !== 'visible') return;
+      if (sentinel && !sentinel.released) return;
+
+      inFlight = true;
       try {
-        sentinel = await nav.wakeLock!.request('screen');
+        const nextSentinel = await nav.wakeLock!.request('screen');
         if (cancelled) {
-          await sentinel.release();
+          await nextSentinel.release().catch(() => {});
           return;
         }
+        sentinel = nextSentinel;
         setActive(true);
-        sentinel.addEventListener('release', () => {
-          if (!cancelled) setActive(false);
+        detachGestureRetry();
+        nextSentinel.addEventListener('release', () => {
+          if (sentinel === nextSentinel) {
+            sentinel = null;
+          }
+          if (!cancelled) {
+            setActive(false);
+            attachGestureRetry();
+          }
         });
       } catch {
-        if (!cancelled) setActive(false);
+        if (!cancelled) {
+          setActive(false);
+          attachGestureRetry();
+        }
+      } finally {
+        inFlight = false;
       }
     };
+
+    function handleUserGesture() {
+      if (!sentinel || sentinel.released) {
+        void requestLock();
+      } else {
+        detachGestureRetry();
+      }
+    }
 
     const handleVisibility = () => {
       if (document.visibilityState === 'visible') {
@@ -57,15 +98,18 @@ export function useWakeLock(enabled: boolean): boolean {
       }
     };
 
+    attachGestureRetry();
     void requestLock();
     document.addEventListener('visibilitychange', handleVisibility);
 
     return () => {
       cancelled = true;
+      detachGestureRetry();
       document.removeEventListener('visibilitychange', handleVisibility);
       if (sentinel && !sentinel.released) {
         void sentinel.release().catch(() => {});
       }
+      sentinel = null;
       setActive(false);
     };
   }, [enabled]);

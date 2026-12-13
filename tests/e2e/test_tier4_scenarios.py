@@ -1,0 +1,374 @@
+"""Tier 4 — Real-World Multi-Step End-to-End Application Scenarios (S1–S8)."""
+
+from __future__ import annotations
+
+import re
+import time
+
+from tests.e2e.harness.base import ZarkE2ETestCase
+from tests.e2e.harness.geometry import (
+    assert_clickable_via_element_from_point,
+    assert_hand_first_and_last_unclipped,
+    assert_ludo_square_and_single_viewport,
+    assert_no_horizontal_overflow,
+)
+from tests.e2e.harness.wordlists import assert_code_matches_locale
+from tests.e2e.harness.zark_flows import (
+    apply_scale_preset,
+    click_player_in_picker,
+    close_active_modal,
+    create_center_screen_room,
+    create_phones_only_room,
+    extract_room_code,
+    increment_wizard_bid,
+    join_room_manually,
+    join_room_via_url,
+    launch_game,
+    open_scoreboard,
+    open_table_controls,
+    resume_active_game,
+    return_to_lobby,
+    select_theme,
+    set_scale_extremes,
+    switch_language,
+)
+
+
+class TestTier4RealWorldScenarios(ZarkE2ETestCase):
+    def test_s1_full_living_room_game_night_tv_plus_3_phones(self) -> None:
+        """S1: 1 TV (1920x1080) + 3 phones (390x844) play Ludo -> Hold'em -> Wizard -> Rummy."""
+        tv = self.open_device("tv_fhd", label="s1-tv")
+        code = create_center_screen_room(tv.page)
+
+        p1 = self.open_device("phone_portrait", label="s1-p1")
+        p2 = self.open_device("phone_portrait", label="s1-p2")
+        p3 = self.open_device("phone_portrait", label="s1-p3")
+        join_room_via_url(p1.page, self.base_url, code, "Mom", avatar="fox")
+        join_room_via_url(p2.page, self.base_url, code, "Dad", avatar="bear")
+        join_room_via_url(p3.page, self.base_url, code, "Kid", avatar="rocket")
+
+        for name in ("Mom", "Dad", "Kid"):
+            self.assertIn(name, tv.page.locator("body").inner_text())
+
+        # 1) Ludo
+        launch_game(tv.page, "ludo")
+        time.sleep(0.4)
+        assert_no_horizontal_overflow(tv.page, label="s1 TV Ludo")
+        assert_ludo_square_and_single_viewport(tv.page, is_phones_only=False, label="s1 TV Ludo")
+        tv.page.get_by_role("button", name=re.compile(r"roll die", re.I)).first.click()
+        time.sleep(0.3)
+
+        # 2) Texas Hold'em
+        return_to_lobby(tv.page)
+        launch_game(tv.page, "texas-holdem")
+        time.sleep(0.4)
+        p1.page.get_by_role("button", name=re.compile(r"\+25")).first.click()
+        p2.page.get_by_role("button", name=re.compile(r"\+25")).first.click()
+        for stage in (r"deal flop", r"deal turn", r"deal river"):
+            tv.page.get_by_role("button", name=re.compile(stage, re.I)).first.click()
+            time.sleep(0.2)
+        tv.page.get_by_role("button", name=re.compile(r"award pot", re.I)).first.click()
+        time.sleep(0.2)
+        click_player_in_picker(tv.page, "Mom")
+        time.sleep(0.3)
+        self.assertIn("1,025", p1.page.locator("body").inner_text())
+
+        # 3) Wizard
+        return_to_lobby(tv.page)
+        launch_game(tv.page, "wizard")
+        time.sleep(0.4)
+        dlg = open_scoreboard(tv.page)
+        increment_wizard_bid(tv.page, dlg)
+        dlg.get_by_role("button", name=re.compile(r"score round", re.I)).first.click()
+        time.sleep(0.3)
+        close_active_modal(tv.page, via_escape=True)
+
+        # 4) Rummy (13 cards on every phone unclipped)
+        return_to_lobby(tv.page)
+        launch_game(tv.page, "rummy")
+        time.sleep(0.4)
+        assert_no_horizontal_overflow(p1.page, label="s1 p1 Rummy")
+        assert_hand_first_and_last_unclipped(p1.page, 13, label="s1 p1 Rummy 13 cards")
+
+    def test_s2_full_remote_phones_only_family_session(self) -> None:
+        """S2: 3 phones (360x667, 390x844, 667x375), zero TV: Color Match -> Lobby -> Resume -> Ludo."""
+        p1 = self.open_device("phone_small", label="s2-p1-360")
+        code = create_phones_only_room(p1.page, "Anna")
+
+        # P2 joins via /room/:code (no stored session -> F08 direct Join prefill!)
+        p2 = self.open_device("phone_portrait", label="s2-p2-390")
+        join_room_via_url(p2.page, self.base_url, code, "Ben", path_prefix="/room")
+
+        # P3 joins via /join/:code on landscape phone
+        p3 = self.open_device("phone_landscape", label="s2-p3-land")
+        join_room_via_url(p3.page, self.base_url, code, "Cara", path_prefix="/join")
+
+        status, info = self.server.http_get_json(f"/api/rooms/{code}")
+        self.assertEqual(status, 200)
+        self.assertEqual(info["tableScreenCount"], 0)
+        self.assertEqual(info["seatedCount"], 3)
+
+        # Launch Color Match, play a card, verify zero overflow on all 3 phone form factors
+        launch_game(p1.page, "color-match")
+        time.sleep(0.4)
+        for mp in (p1, p2, p3):
+            assert_no_horizontal_overflow(mp.page, label=f"s2 {mp.label} color-match")
+
+        # Return to Lobby -> Resume Active Game (F09)
+        return_to_lobby(p1.page)
+        resume_active_game(p1.page)
+        time.sleep(0.3)
+
+        # Switch to single-viewport Phones-Only Ludo (F16)
+        return_to_lobby(p1.page)
+        launch_game(p1.page, "ludo")
+        time.sleep(0.4)
+        assert_ludo_square_and_single_viewport(p1.page, is_phones_only=True, label="s2 p1 360 Ludo")
+        assert_ludo_square_and_single_viewport(p2.page, is_phones_only=True, label="s2 p2 390 Ludo")
+        assert_ludo_square_and_single_viewport(p3.page, is_phones_only=True, label="s2 p3 land Ludo")
+
+    def test_s3_pure_center_screen_only_pass_and_play_session(self) -> None:
+        """S3: 0 phones on /table -> 4-corner Ludo turn cycle & drag-to-win -> Sandbox -> DE & FR."""
+        tv = self.open_device("tv_hd", path="/table", label="s3-tv-only")
+        tv.page.wait_for_function(r"() => /\/room\/[A-Z]{2,}-[A-Z]{2,}/.test(window.location.pathname)", timeout=6000)
+        code = extract_room_code(tv.page)
+
+        # Launch 0-player Ludo -> verify 4-corner cycle & drag-to-win localized banner (F01/F16)
+        launch_game(tv.page, "ludo")
+        time.sleep(0.35)
+        for _ in range(4):
+            tv.page.get_by_role("button", name=re.compile(r"next turn", re.I)).first.click()
+            time.sleep(0.2)
+            self.assertNotIn("NO_SEATED_PLAYERS", tv.page.locator("body").inner_text())
+
+        # Trigger corner-1 win via socket drag_pawn and check localized banner ("Blue", never "corner-1")
+        sock = self.open_socket()
+        self.assertTrue(sock.emit("room:join", {"code": code, "role": "table"})["ok"])
+        state = sock.wait_for_event("tabletop:state", predicate=lambda s: s.get("ludo") is not None)
+        c1_pawns = [p["id"] for p in state["ludo"]["pawns"] if p["corner"] == 1]
+        for idx, pid in enumerate(c1_pawns):
+            self.assertTrue(
+                sock.emit("board:drag_pawn", {"pawnId": pid, "target": {"kind": "finish", "slot": idx}})["ok"]
+            )
+        win_state = sock.wait_for_event(
+            "tabletop:state",
+            predicate=lambda s: (s.get("ludo") or {}).get("winnerCorner") == 1,
+        )
+        self.assertEqual(win_state["ludo"]["winnerCorner"], 1)
+        time.sleep(0.3)
+        self.assertIn("Blue", tv.page.locator("body").inner_text())
+        self.assertNotIn("corner-1", tv.page.locator("body").inner_text())
+
+        # Switch to Sandbox -> open Dice -> roll -> switch to 32 Skat deck in DE & FR
+        return_to_lobby(tv.page)
+        launch_game(tv.page, "sandbox")
+        time.sleep(0.3)
+        tv.page.get_by_role("button", name=re.compile(r"dice", re.I)).first.click()
+        tv.page.get_by_role("button", name=re.compile(r"^roll$", re.I)).first.click()
+        time.sleep(0.2)
+        sheet = open_table_controls(tv.page)
+        deck32 = sheet.get_by_role("button", name=re.compile(r"32 skat", re.I)).first
+        self.assertTrue(deck32.is_visible())
+        deck32.click()
+        time.sleep(0.15)
+        # 2nd tap to confirm destructive deck switch (F11)
+        sheet.get_by_role("button", name=re.compile(r"32 skat|confirm|tap again", re.I)).first.click()
+        close_active_modal(tv.page, via_escape=True)
+
+        # Verify German and French locales work cleanly on the pass-and-play Center Screen
+        switch_language(tv.page, "de")
+        assert_no_horizontal_overflow(tv.page, label="s3 DE sandbox")
+        switch_language(tv.page, "fr")
+        assert_no_horizontal_overflow(tv.page, label="s3 FR sandbox")
+
+    def test_s4_elder_friendly_accessibility_session_all_9_games(self) -> None:
+        """S4: TV / Big (130%/165%) + Sunlit theme + max 160%/200% zoom across all 9 game packs."""
+        tv = self.open_device("tv_fhd", label="s4-elder-tv")
+        code = create_center_screen_room(tv.page)
+        select_theme(tv.page, "sunlit")
+        apply_scale_preset(tv.page, "tv")
+
+        # Join 4 players via sockets so all 9 games (including 4-player Doppelkopf) deal full hands
+        for idx in range(1, 5):
+            s = self.open_socket()
+            self.assertTrue(s.emit("room:join", {"code": code, "role": "player", "playerName": f"Fam{idx}"})["ok"])
+
+        set_scale_extremes(tv.page, 160, 200)
+        all_games = (
+            "ludo",
+            "color-match",
+            "texas-holdem",
+            "mau-mau",
+            "rummy",
+            "skat",
+            "doppelkopf",
+            "wizard",
+            "sandbox",
+        )
+        for game_id in all_games:
+            launch_game(tv.page, game_id)
+            time.sleep(0.3)
+            assert_no_horizontal_overflow(tv.page, label=f"s4 sunlit 160/200 {game_id}")
+            back_btn = tv.page.get_by_role("button", name=re.compile(r"back to lobby", re.I)).first
+            assert_clickable_via_element_from_point(tv.page, back_btn, label=f"s4 {game_id} back btn")
+            return_to_lobby(tv.page)
+
+    def test_s5_mixed_language_family_session(self) -> None:
+        """S5: German creator -> French /join/:code joiner + Spanish forgiving manual entry joiner."""
+        de_tv = self.open_device("tv_hd", label="s5-de-tv")
+        switch_language(de_tv.page, "de")
+        code = create_center_screen_room(de_tv.page)
+        assert_code_matches_locale(code, "de")
+
+        fr_phone = self.open_device("phone_portrait", label="s5-fr-phone")
+        switch_language(fr_phone.page, "fr")
+        joined_fr = join_room_via_url(fr_phone.page, self.base_url, code, "Camille", path_prefix="/join")
+        self.assertEqual(joined_fr, code)
+
+        es_phone = self.open_device("phone_small", label="s5-es-phone")
+        switch_language(es_phone.page, "es", require_direct_visible=True)
+        forgiving = f"  {code.lower().replace('-', '_')}  "
+        joined_es = join_room_manually(es_phone.page, forgiving, "Mateo")
+        self.assertEqual(joined_es, code)
+
+        # Launch Color Match from German TV and verify all 3 localized UIs stay synchronized
+        launch_game(de_tv.page, "color-match")
+        time.sleep(0.35)
+        self.assertEqual(de_tv.page.evaluate("() => document.documentElement.lang"), "de")
+        self.assertEqual(fr_phone.page.evaluate("() => document.documentElement.lang"), "fr")
+        self.assertEqual(es_phone.page.evaluate("() => document.documentElement.lang"), "es")
+        for mp in (de_tv, fr_phone, es_phone):
+            assert_no_horizontal_overflow(mp.page, label=f"s5 {mp.label}")
+
+    def test_s6_disconnection_reconnection_and_eviction_recovery_session(self) -> None:
+        """S6: Away player evicted -> orphaned turn auto-advances -> evicted phone notified cleanly."""
+        tv = self.open_device("tv_hd", label="s6-tv")
+        code = create_center_screen_room(tv.page)
+
+        p1 = self.open_device("phone_portrait", label="s6-p1-evict")
+        p2 = self.open_device("phone_portrait", label="s6-p2-stay")
+        join_room_via_url(p1.page, self.base_url, code, "EvictMe")
+        join_room_via_url(p2.page, self.base_url, code, "StayHere")
+
+        launch_game(tv.page, "color-match")
+        time.sleep(0.35)
+
+        # Monitor via table socket to locate EvictMe's playerId and verify turn recovery
+        obs = self.open_socket()
+        self.assertTrue(obs.emit("room:join", {"code": code, "role": "table"})["ok"])
+        room_state = obs.wait_for_event("room:state", predicate=lambda r: len(r.get("players", [])) == 2)
+        evict_player = next(p for p in room_state["players"] if p["name"] == "EvictMe")
+        stay_player = next(p for p in room_state["players"] if p["name"] == "StayHere")
+
+        # Give turn explicitly to EvictMe, then remove EvictMe
+        self.assertTrue(obs.emit("tabletop:advance_turn", {"playerId": evict_player["id"]})["ok"])
+        obs.wait_for_event("tabletop:state", predicate=lambda s: s.get("turnPlayerId") == evict_player["id"])
+
+        self.assertTrue(obs.emit("room:remove_player", {"playerId": evict_player["id"]})["ok"])
+
+        # 1) Turn MUST auto-advance to StayHere (F02)
+        recovered = obs.wait_for_event(
+            "tabletop:state",
+            predicate=lambda s: s.get("turnPlayerId") == stay_player["id"],
+            timeout=4.0,
+        )
+        self.assertEqual(recovered["turnPlayerId"], stay_player["id"])
+
+        # 2) Evicted phone browser MUST receive room:removed, clear session, and display eviction notice (F03)
+        time.sleep(0.6)
+        p1_text = p1.page.locator("body").inner_text()
+        self.assertRegex(
+            p1_text,
+            re.compile(r"removed|evicted|entfernt|eliminado|retiré", re.I),
+            f"Evicted phone should display clear removal banner/notice (F03), got: {p1_text[:300]!r}",
+        )
+        stored_session = p1.page.evaluate(f"() => window.localStorage.getItem('zark.session.{code}')")
+        self.assertIsNone(stored_session, "Evicted phone must clear its stored room session (F03)")
+
+    def test_s7_trick_taking_club_night_skat_and_doppelkopf(self) -> None:
+        """S7: 3-player Skat (10 cards + 2 blind) -> 4th player joins -> 4-player Doppelkopf (10 cards @ 1.5x + score)."""
+        tv = self.open_device("tv_hd", label="s7-tv")
+        code = create_center_screen_room(tv.page)
+
+        p1 = self.open_device("phone_portrait", label="s7-p1")
+        p2 = self.open_device("phone_small", label="s7-p2")
+        join_room_via_url(p1.page, self.base_url, code, "Karl")
+        join_room_via_url(p2.page, self.base_url, code, "Greta")
+        # 3rd seated player via Socket.IO for canonical 3-player Skat (3 × 10 + 2 blind = 32)
+        s3 = self.open_socket()
+        self.assertTrue(s3.emit("room:join", {"code": code, "role": "player", "playerName": "Fritz"})["ok"])
+
+        # 1) Skat (10 cards per player + 2-card Skat blind)
+        launch_game(tv.page, "skat")
+        time.sleep(0.4)
+        self.assertRegex(
+            tv.page.locator("body").inner_text(),
+            re.compile(r"skat blind", re.I),
+            "Expected Skat Blind zone label on Center Screen",
+        )
+        assert_hand_first_and_last_unclipped(p1.page, 10, label="s7 Skat p1 10 cards")
+
+        # Claim Trick for Karl on TV (scoped to picker / last matching button)
+        tv.page.get_by_role("button", name=re.compile(r"claim trick", re.I)).first.click()
+        time.sleep(0.2)
+        click_player_in_picker(tv.page, "Karl")
+        time.sleep(0.3)
+
+        # 2) Return to Lobby, seat 4th player (Helga) for Doppelkopf (4 × 10 = 40 double deck)
+        return_to_lobby(tv.page)
+        s4 = self.open_socket()
+        self.assertTrue(s4.emit("room:join", {"code": code, "role": "player", "playerName": "Helga"})["ok"])
+        time.sleep(0.25)
+
+        launch_game(tv.page, "doppelkopf")
+        time.sleep(0.4)
+        set_scale_extremes(p2.page, 100, 150)
+        time.sleep(0.3)
+        assert_hand_first_and_last_unclipped(p2.page, 10, label="s7 Doppelkopf p2 360px @ 1.5x")
+
+        dlg = open_scoreboard(tv.page)
+        dlg.get_by_role("button", name=re.compile(r"(?:^|\s)\+10$")).first.click()
+        time.sleep(0.25)
+        self.assertIn("10", dlg.inner_text())
+        close_active_modal(tv.page, via_escape=True)
+
+    def test_s8_hybrid_midgame_tv_arrival_and_departure(self) -> None:
+        """S8: 2 phones start Phones-Only Color Match -> TV joins 0->1 -> TV leaves 1->0 -> phones finish."""
+        p1 = self.open_device("phone_portrait", label="s8-p1")
+        code = create_phones_only_room(p1.page, "Eli")
+        p2 = self.open_device("phone_small", label="s8-p2")
+        join_room_via_url(p2.page, self.base_url, code, "Faye")
+
+        launch_game(p1.page, "color-match")
+        time.sleep(0.4)
+        assert_no_horizontal_overflow(p1.page, label="s8 p1 initial Phones-Only")
+        assert_no_horizontal_overflow(p2.page, label="s8 p2 initial Phones-Only")
+
+        # TV arrives mid-game (0 -> 1): non-disruptive toast, pinned phone view preserved (F13)
+        tv = self.open_device("tv_fhd", label="s8-tv-midgame")
+        join_room_via_url(tv.page, self.base_url, code, "", as_table=True)
+        time.sleep(0.7)
+        self.assertRegex(
+            p1.page.locator("body").inner_text(),
+            re.compile(r"center screen|table screen|connected|joined|tv", re.I),
+            "Expected non-disruptive toast on phone when TV joins mid-game (0 -> 1, F13)",
+        )
+        assert_no_horizontal_overflow(tv.page, label="s8 TV joined mid-game")
+
+        # TV departs mid-game (1 -> 0): phones auto-expand community table + toast (F13)
+        self.browser_session.close_page(tv)
+        self._managed_pages.remove(tv)
+        time.sleep(0.8)
+        self.assertRegex(
+            p1.page.locator("body").inner_text(),
+            re.compile(r"center screen|table screen|disconnected|phones-only", re.I),
+            "Expected auto-expand toast on phone when TV leaves mid-game (1 -> 0, F13)",
+        )
+
+        # Phones continue playing and finish round cleanly without Center Screen
+        p1.page.get_by_role("button", name=re.compile(r"next turn", re.I)).first.click()
+        time.sleep(0.3)
+        p2.page.get_by_role("button", name=re.compile(r"draw", re.I)).first.click()
+        time.sleep(0.3)
+        assert_no_horizontal_overflow(p1.page, label="s8 p1 finish")
+        assert_no_horizontal_overflow(p2.page, label="s8 p2 finish")

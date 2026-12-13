@@ -352,7 +352,7 @@ export class TabletopEngine {
       const top = this.getDrawCandidates()[0];
       if (top) {
         top.faceUp = true;
-        top.x = discardZone?.x ?? 0.62;
+        top.x = discardZone?.x ?? 0.66;
         top.y = discardZone?.y ?? 0.5;
         top.rotation = organicJitter(5);
         top.zIndex = this.nextZIndex++;
@@ -362,8 +362,8 @@ export class TabletopEngine {
     // Place 2 face-down cards into Skat Blind zone
     if (pack.dealSkatBlind) {
       const blindZone = pack.zones.find((z) => z.kind === 'blind');
-      const bx = blindZone?.x ?? 0.83;
-      const by = blindZone?.y ?? 0.28;
+      const bx = blindZone?.x ?? 0.82;
+      const by = blindZone?.y ?? 0.34;
       const candidates = this.getDrawCandidates().slice(0, 2);
       candidates.forEach((card, idx) => {
         card.faceUp = false;
@@ -381,7 +381,7 @@ export class TabletopEngine {
       if (top) {
         top.faceUp = true;
         top.x = trumpZone?.x ?? 0.83;
-        top.y = trumpZone?.y ?? 0.32;
+        top.y = trumpZone?.y ?? 0.36;
         top.rotation = organicJitter(3);
         top.zIndex = this.nextZIndex++;
       }
@@ -496,16 +496,28 @@ export class TabletopEngine {
    */
   dealHoldemStage(): TabletopActionResponse {
     const candidates = this.getDrawCandidates();
+    const pack = getGamePack(this.activeGameId);
+    const flopZone = pack.zones.find((z) => z.kind === 'flop');
+    const turnZone = pack.zones.find((z) => z.kind === 'turn');
+    const riverZone = pack.zones.find((z) => z.kind === 'river');
+
     if (this.holdemStage === 'preflop') {
       if (candidates.length < 3) return { ok: false, error: 'NO_CARDS_AVAILABLE' };
-      const flopXs = [0.32, 0.44, 0.56];
+      const flopCenterX = flopZone?.x ?? 0.44;
+      const flopY = flopZone?.y ?? 0.39;
+      const flopStep = flopZone ? Number((flopZone.w * 0.35).toFixed(4)) : 0.14;
+      const flopXs = [
+        clamp(Number((flopCenterX - flopStep).toFixed(4)), 0.12, 0.88),
+        clamp(flopCenterX, 0.12, 0.88),
+        clamp(Number((flopCenterX + flopStep).toFixed(4)), 0.12, 0.88),
+      ];
       flopXs.forEach((x, idx) => {
         const card = candidates[idx]!;
         card.zone = 'community';
         card.ownerPlayerId = null;
         card.faceUp = true;
         card.x = x;
-        card.y = 0.44;
+        card.y = flopY;
         card.rotation = organicJitter(2);
         card.zIndex = this.nextZIndex++;
         this.clearLock(card);
@@ -521,8 +533,8 @@ export class TabletopEngine {
       card.zone = 'community';
       card.ownerPlayerId = null;
       card.faceUp = true;
-      card.x = 0.71;
-      card.y = 0.44;
+      card.x = turnZone?.x ?? 0.73;
+      card.y = turnZone?.y ?? 0.39;
       card.rotation = organicJitter(2);
       card.zIndex = this.nextZIndex++;
       this.clearLock(card);
@@ -537,8 +549,8 @@ export class TabletopEngine {
       card.zone = 'community';
       card.ownerPlayerId = null;
       card.faceUp = true;
-      card.x = 0.85;
-      card.y = 0.44;
+      card.x = riverZone?.x ?? 0.87;
+      card.y = riverZone?.y ?? 0.39;
       card.rotation = organicJitter(2);
       card.zIndex = this.nextZIndex++;
       this.clearLock(card);
@@ -551,6 +563,14 @@ export class TabletopEngine {
   }
 
   advanceTurn(seatedPlayerIds: string[], explicitPlayerId?: string): TabletopActionResponse {
+    if (this.ludoEngine && this.ludoEngine.getActivePlayerIds().length === 0) {
+      this.turnPlayerId = null;
+      this.ludoEngine.advanceActiveCorner(this.turnDirection);
+      this.diceEngine.clearActiveRoll();
+      this.updatedAt = Date.now();
+      return { ok: true };
+    }
+
     const order =
       this.ludoEngine && this.ludoEngine.getActivePlayerIds().length > 0
         ? this.ludoEngine.getActivePlayerIds()
@@ -582,6 +602,59 @@ export class TabletopEngine {
     return { ok: true };
   }
 
+  handlePlayerRemovedFromSeats(
+    departingPlayerId: string,
+    seatedOrderBefore: string[],
+    seatedOrderAfter: string[],
+  ): boolean {
+    let changed = false;
+
+    const ludoOrderBefore = this.ludoEngine ? this.ludoEngine.getActivePlayerIds() : [];
+    if (this.ludoEngine) {
+      const released = this.ludoEngine.releasePlayerCorner(departingPlayerId, this.turnDirection);
+      if (released !== null) {
+        changed = true;
+      }
+    }
+    const ludoOrderAfter = this.ludoEngine ? this.ludoEngine.getActivePlayerIds() : [];
+
+    if (this.turnPlayerId === departingPlayerId) {
+      const useLudoOrder =
+        this.ludoEngine !== null && (ludoOrderBefore.length > 0 || ludoOrderAfter.length > 0);
+      const orderBefore = useLudoOrder ? ludoOrderBefore : seatedOrderBefore;
+      const orderAfter = useLudoOrder ? ludoOrderAfter : seatedOrderAfter;
+
+      if (orderAfter.length === 0) {
+        this.turnPlayerId = null;
+      } else {
+        const afterSet = new Set(orderAfter);
+        const oldIdx = orderBefore.indexOf(departingPlayerId);
+        let nextPlayerId: string | null = null;
+        if (oldIdx !== -1 && orderBefore.length > 0) {
+          for (let step = 1; step <= orderBefore.length; step++) {
+            const candidateIdx =
+              (((oldIdx + step * this.turnDirection) % orderBefore.length) + orderBefore.length) %
+              orderBefore.length;
+            const candidate = orderBefore[candidateIdx]!;
+            if (afterSet.has(candidate)) {
+              nextPlayerId = candidate;
+              break;
+            }
+          }
+        }
+        this.turnPlayerId = nextPlayerId ?? orderAfter[0]!;
+      }
+
+      this.diceEngine.clearActiveRoll();
+      changed = true;
+    }
+
+    if (changed) {
+      this.updatedAt = Date.now();
+    }
+    return changed;
+  }
+
   reverseDirection(): void {
     this.turnDirection = this.turnDirection === 1 ? -1 : 1;
     this.updatedAt = Date.now();
@@ -591,7 +664,7 @@ export class TabletopEngine {
     this.ensurePlayerTracked(playerId);
     const balance = this.chips[playerId] ?? 0;
     const bet = allIn ? balance : Math.floor(amount);
-    if (bet <= 0 || bet > balance) {
+    if (!Number.isFinite(bet) || bet <= 0 || bet > balance) {
       return { ok: false, error: 'INSUFFICIENT_CHIPS' };
     }
 
@@ -1052,8 +1125,21 @@ export class TabletopEngine {
     return { ok: true };
   }
 
-  rollDice(rolledByPlayerId: string | null): TabletopActionResponse {
-    this.diceEngine.roll(rolledByPlayerId);
+  rollDice(rolledByPlayerId: string | null, forcedValues?: number[]): TabletopActionResponse {
+    this.diceEngine.roll(rolledByPlayerId, forcedValues);
+
+    if (
+      this.ludoEngine &&
+      this.ludoEngine.getActivePlayerIds().length === 0 &&
+      !this.ludoEngine.getWinnerPlayerId()
+    ) {
+      const activeRoll = this.diceEngine.getActiveRollValue();
+      if (activeRoll !== null && this.ludoEngine.computeValidMoves(null, activeRoll).length === 0) {
+        this.diceEngine.markRollUsed();
+        this.ludoEngine.advanceActiveCorner(this.turnDirection);
+      }
+    }
+
     this.updatedAt = Date.now();
     return { ok: true };
   }
@@ -1083,9 +1169,7 @@ export class TabletopEngine {
     if (!res.bonusRoll && !res.won) {
       const ludoPlayers = this.ludoEngine.getActivePlayerIds();
       const order = ludoPlayers.length > 0 ? ludoPlayers : seatedPlayerIds;
-      if (order.length > 0) {
-        this.advanceTurn(order);
-      }
+      this.advanceTurn(order);
       this.diceEngine.clearActiveRoll();
     }
 

@@ -1,5 +1,7 @@
-import { Award, CheckCircle2, Minus, Plus, Trophy, X } from 'lucide-react';
+import { useId, useRef } from 'react';
+import { Award, CheckCircle2, Minus, Plus, Trophy, Users, X } from 'lucide-react';
 import { getSeatAccent, type RoomPlayer, type TabletopClientState } from '@zark/shared';
+import { useModalFocusAndEscape } from '../hooks/useModalFocusAndEscape';
 import { useSound } from '../hooks/useSound';
 import { useI18n } from '../i18n';
 import { PlayerAvatarIcon } from './art/PlayerAvatarIcon';
@@ -27,6 +29,11 @@ export function ScoreboardDrawer({
 }: ScoreboardDrawerProps) {
   const { t } = useI18n();
   const { play } = useSound();
+  const titleId = useId();
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+
+  useModalFocusAndEscape(open, dialogRef, onClose);
+
   if (!open) return null;
 
   const seated = players.filter((p) => p.seat !== null);
@@ -40,18 +47,26 @@ export function ScoreboardDrawer({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/65 p-3 backdrop-blur-sm sm:items-center"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/65 backdrop-blur-sm sm:items-center zark-safe-all"
       onClick={onClose}
     >
       <div
-        className="zark-panel max-h-[88vh] w-full max-w-2xl overflow-y-auto rounded-3xl border-2 p-6"
+        ref={dialogRef}
+        tabIndex={-1}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        className="zark-panel max-h-[90dvh] w-full max-w-2xl overflow-y-auto overscroll-contain rounded-3xl border-2 p-4 outline-none sm:p-6"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between border-b-2 border-[var(--zark-border)] pb-4">
-          <div className="flex items-center gap-3">
-            <Trophy className="h-7 w-7 text-[var(--zark-accent)]" />
-            <div>
-              <h2 className="font-display text-xl font-bold text-[var(--zark-text)]">
+        <div className="flex items-center justify-between gap-3 border-b-2 border-[var(--zark-border)] pb-4">
+          <div className="flex min-w-0 items-center gap-3">
+            <Trophy className="h-7 w-7 shrink-0 text-[var(--zark-accent)]" />
+            <div className="min-w-0">
+              <h2
+                id={titleId}
+                className="font-display text-xl font-bold text-[var(--zark-text)]"
+              >
                 {t.assisted.scoreboard}
               </h2>
               <p className="text-sm font-medium text-[var(--zark-text-muted)]">
@@ -63,110 +78,126 @@ export function ScoreboardDrawer({
           <button
             type="button"
             onClick={onClose}
-            className="btn-tactile btn-tactile-surface flex h-12 w-12 items-center justify-center rounded-2xl"
+            className="btn-tactile btn-tactile-surface flex min-h-[48px] min-w-[48px] shrink-0 items-center justify-center rounded-2xl"
             aria-label={t.assisted.close}
           >
             <X className="h-6 w-6" />
           </button>
         </div>
 
-        {/* Player Rows */}
+        {/* Player Rows or 0-Player Empty State */}
         <div className="mt-4 space-y-3">
-          {displayPlayers.map((player) => {
-            const accent = getSeatAccent(player.accentId);
-            const score = tabletop.scores[player.id] ?? 0;
-            const tricks = tabletop.tricks[player.id] ?? 0;
-            const bid = tabletop.bids[player.id] ?? 0;
-            const previewDelta = calcWizardPreview(player.id);
+          {displayPlayers.length === 0 ? (
+            <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-[var(--zark-border-strong)] bg-[var(--zark-panel-alt)]/70 px-5 py-8 text-center">
+              <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[var(--zark-accent-soft)] text-[var(--zark-accent)]">
+                <Users className="h-7 w-7" />
+              </span>
+              <p className="max-w-md text-sm font-semibold leading-relaxed text-[var(--zark-text-muted)]">
+                {t.ux.emptyScoreboardHint}
+              </p>
+            </div>
+          ) : (
+            displayPlayers.map((player) => {
+              const accent = getSeatAccent(player.accentId);
+              const score = tabletop.scores[player.id] ?? 0;
+              const tricks = tabletop.tricks[player.id] ?? 0;
+              const bid = tabletop.bids[player.id] ?? 0;
+              const previewDelta = calcWizardPreview(player.id);
 
-            return (
-              <div
-                key={player.id}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border-2 border-[var(--zark-border)] bg-[var(--zark-panel-alt)] px-4 py-3.5"
-              >
-                <div className="flex items-center gap-3">
-                  <div
-                    className="flex h-11 w-11 items-center justify-center rounded-2xl border-2 border-white/80 shadow"
-                    style={{ backgroundColor: accent.hex }}
-                  >
-                    <PlayerAvatarIcon avatarId={player.avatarId} className="h-8 w-8" />
-                  </div>
-                  <div>
-                    <div className="font-display text-base font-bold text-[var(--zark-text)]">
-                      {player.name}
-                    </div>
-                    <div className="font-mono text-sm font-bold text-[var(--zark-accent)]">
-                      {t.assisted.score}: <strong>{score}</strong>
-                    </div>
-                  </div>
-                </div>
-
-                {mode === 'wizard-bids' ? (
-                  <div className="flex flex-wrap items-center gap-3 text-sm">
-                    {/* Big Bid Stepper */}
-                    <div className="flex items-center gap-2 rounded-2xl border-2 border-[var(--zark-border)] bg-[var(--zark-panel-solid)] px-2.5 py-1.5">
-                      <span className="text-xs font-extrabold uppercase text-[var(--zark-text-muted)]">
-                        {t.assisted.bid}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          play('tap');
-                          onSetBid(player.id, Math.max(0, bid - 1));
-                        }}
-                        className="btn-tactile btn-tactile-surface flex h-10 w-10 items-center justify-center rounded-xl"
-                      >
-                        <Minus className="h-4 w-4" />
-                      </button>
-                      <span className="w-7 text-center font-mono text-base font-extrabold text-[var(--zark-text)]">
-                        {bid}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          play('tap');
-                          onSetBid(player.id, Math.min(tabletop.roundNumber, bid + 1));
-                        }}
-                        className="btn-tactile btn-tactile-surface flex h-10 w-10 items-center justify-center rounded-xl"
-                      >
-                        <Plus className="h-4 w-4" />
-                      </button>
-                    </div>
-
-                    <span className="rounded-2xl border-2 border-[var(--zark-border)] bg-[var(--zark-panel-solid)] px-3 py-2 font-mono text-sm font-bold text-[var(--zark-secondary)]">
-                      {t.assisted.tricks}: <strong>{tricks}</strong>
-                    </span>
-
-                    <span
-                      className={`min-w-[56px] text-right font-mono text-base font-extrabold ${
-                        previewDelta >= 0 ? 'text-emerald-500' : 'text-rose-500'
-                      }`}
+              return (
+                <div
+                  key={player.id}
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border-2 border-[var(--zark-border)] bg-[var(--zark-panel-alt)] px-4 py-3.5"
+                >
+                  <div className="flex items-center gap-3">
+                    <div
+                      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border-2 border-white/80 shadow"
+                      style={{ backgroundColor: accent.hex }}
                     >
-                      {previewDelta >= 0 ? `+${previewDelta}` : previewDelta}
-                    </span>
+                      <PlayerAvatarIcon avatarId={player.avatarId} className="h-8 w-8" />
+                    </div>
+                    <div>
+                      <div className="font-display text-base font-bold text-[var(--zark-text)]">
+                        {player.name}
+                      </div>
+                      <div className="font-mono text-sm font-bold text-[var(--zark-accent)]">
+                        {t.assisted.score}: <strong>{score}</strong>
+                      </div>
+                    </div>
                   </div>
-                ) : (
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    {[-50, -10, -1, 1, 10, 50].map((delta) => (
-                      <button
-                        key={delta}
-                        type="button"
-                        onClick={() => {
-                          play('tap');
-                          onAdjustScore(player.id, delta);
-                        }}
-                        className={`btn-tactile min-h-[44px] min-w-[48px] rounded-xl px-2.5 py-1.5 font-mono text-sm font-extrabold ${
-                          delta > 0 ? 'btn-tactile-emerald' : 'btn-tactile-rose'
+
+                  {mode === 'wizard-bids' ? (
+                    <div className="flex flex-wrap items-center gap-2.5 text-sm">
+                      {/* Big Bid Stepper */}
+                      <div className="flex items-center gap-1.5 rounded-2xl border-2 border-[var(--zark-border)] bg-[var(--zark-panel-solid)] px-2.5 py-1.5">
+                        <span className="text-xs font-extrabold uppercase text-[var(--zark-text-muted)]">
+                          {t.assisted.bid}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            play('tap');
+                            onSetBid(player.id, Math.max(0, bid - 1));
+                          }}
+                          aria-label={`${player.name}: ${t.assisted.bid} -1`}
+                          className="btn-tactile btn-tactile-surface flex min-h-[48px] min-w-[48px] items-center justify-center rounded-xl"
+                        >
+                          <Minus className="h-4 w-4" />
+                        </button>
+                        <span className="min-w-[28px] text-center font-mono text-base font-extrabold text-[var(--zark-text)]">
+                          {bid}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            play('tap');
+                            onSetBid(player.id, Math.min(tabletop.roundNumber, bid + 1));
+                          }}
+                          aria-label={`${player.name}: ${t.assisted.bid} +1`}
+                          className="btn-tactile btn-tactile-surface flex min-h-[48px] min-w-[48px] items-center justify-center rounded-xl"
+                        >
+                          <Plus className="h-4 w-4" />
+                        </button>
+                      </div>
+
+                      <span className="rounded-2xl border-2 border-[var(--zark-border)] bg-[var(--zark-panel-solid)] px-3 py-2 font-mono text-sm font-bold text-[var(--zark-secondary)]">
+                        {t.assisted.tricks}: <strong>{tricks}</strong>
+                      </span>
+
+                      <span
+                        className={`min-w-[56px] text-right font-mono text-base font-extrabold ${
+                          previewDelta >= 0
+                            ? 'text-[var(--zark-secondary)]'
+                            : 'text-[var(--zark-danger)]'
                         }`}
                       >
-                        {delta > 0 ? `+${delta}` : delta}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-            );
-          })}
+                        {previewDelta >= 0 ? `+${previewDelta}` : previewDelta}
+                      </span>
+                    </div>
+                  ) : (
+                    <div className="grid w-full grid-cols-3 gap-1.5 sm:flex sm:w-auto sm:flex-wrap sm:items-center">
+                      {[-50, -10, -1, 1, 10, 50].map((delta) => (
+                        <button
+                          key={delta}
+                          type="button"
+                          onClick={() => {
+                            play('tap');
+                            onAdjustScore(player.id, delta);
+                          }}
+                          aria-label={`${player.name}: ${t.assisted.score} ${delta > 0 ? `+${delta}` : delta}`}
+                          className={`btn-tactile min-h-[48px] min-w-[52px] rounded-xl px-2.5 py-1.5 font-mono text-sm font-extrabold ${
+                            delta > 0 ? 'btn-tactile-emerald' : 'btn-tactile-rose'
+                          }`}
+                        >
+                          {delta > 0 ? `+${delta}` : delta}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              );
+            })
+          )}
         </div>
 
         {/* Wizard Commit Round Action */}
@@ -215,7 +246,13 @@ export function ScoreboardDrawer({
                         const tr = entry.tricks?.[p.id];
                         return (
                           <td key={p.id} className="px-2 py-2 font-mono font-bold">
-                            <span className={d >= 0 ? 'text-emerald-500' : 'text-rose-500'}>
+                            <span
+                              className={
+                                d >= 0
+                                  ? 'text-[var(--zark-secondary)]'
+                                  : 'text-[var(--zark-danger)]'
+                              }
+                            >
                               {d >= 0 ? `+${d}` : d}
                             </span>
                             {b !== undefined && tr !== undefined && (

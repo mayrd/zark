@@ -186,6 +186,7 @@ export type TabletopErrorCode =
   | 'PLAYER_NOT_FOUND'
   | 'NO_CARDS_AVAILABLE'
   | 'NO_SEATED_PLAYERS'
+  | 'SEAT_REQUIRED'
   | 'INSUFFICIENT_CHIPS'
   | 'INVALID_MOVE';
 

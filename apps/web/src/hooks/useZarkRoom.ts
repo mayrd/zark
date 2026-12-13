@@ -18,7 +18,9 @@ import {
   type ServerToClientEvents,
   type SupportedLocale,
   type TableEdge,
+  type TabletopActionResponse,
   type TabletopClientState,
+  type TabletopErrorCode,
 } from '@zark/shared';
 
 export interface PingSample {
@@ -29,7 +31,12 @@ export interface PingSample {
 }
 
 export type ConnectionState = 'connecting' | 'connected' | 'disconnected';
-export type UiErrorCode = RoomErrorCode | 'CONNECTION_LOST' | 'ROOM_EXPIRED';
+export type UiErrorCode =
+  | RoomErrorCode
+  | TabletopErrorCode
+  | 'CONNECTION_LOST'
+  | 'ROOM_EXPIRED'
+  | 'REMOVED_FROM_ROOM';
 
 interface StoredSession {
   code: string;
@@ -122,21 +129,34 @@ export function saveAvatar(avatarId: PlayerAvatarId): void {
 }
 
 export interface ParsedRoute {
-  mode: 'start' | 'join' | 'room';
+  mode: 'home' | 'join' | 'room' | 'table';
   code: string;
+}
+
+function safeDecodeSegment(raw: string): string {
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    return raw;
+  }
 }
 
 export function parseInitialRoute(): ParsedRoute {
   const pathname = window.location.pathname;
+  if (/^\/(?:table|host)\/?$/i.test(pathname)) {
+    return { mode: 'table', code: '' };
+  }
   const joinMatch = pathname.match(/^\/join\/([^/]+)\/?$/i);
   if (joinMatch?.[1]) {
-    return { mode: 'join', code: normalizeRoomCode(decodeURIComponent(joinMatch[1])) };
+    const code = normalizeRoomCode(safeDecodeSegment(joinMatch[1]));
+    return code ? { mode: 'join', code } : { mode: 'home', code: '' };
   }
   const roomMatch = pathname.match(/^\/room\/([^/]+)\/?$/i);
   if (roomMatch?.[1]) {
-    return { mode: 'room', code: normalizeRoomCode(decodeURIComponent(roomMatch[1])) };
+    const code = normalizeRoomCode(safeDecodeSegment(roomMatch[1]));
+    return code ? { mode: 'room', code } : { mode: 'home', code: '' };
   }
-  return { mode: 'start', code: '' };
+  return { mode: 'home', code: '' };
 }
 
 export function useZarkRoom() {
@@ -159,6 +179,7 @@ export function useZarkRoom() {
   const [role, setRole] = useState<DeviceRole>('player');
   const [playerId, setPlayerId] = useState<string | null>(null);
   const [errorCode, setErrorCode] = useState<UiErrorCode | null>(null);
+  const [removedNotice, setRemovedNotice] = useState(false);
   const [isBusy, setIsBusy] = useState(false);
   const [isAutoReconnecting, setIsAutoReconnecting] = useState(() => {
     if (initialRoute.mode === 'room' || initialRoute.mode === 'join') {
@@ -166,6 +187,20 @@ export function useZarkRoom() {
     }
     return false;
   });
+
+  const clearError = useCallback(() => {
+    setErrorCode(null);
+  }, []);
+
+  const clearRemovedNotice = useCallback(() => {
+    setRemovedNotice(false);
+  }, []);
+
+  const handleTabletopAck = useCallback((res?: TabletopActionResponse) => {
+    if (res && !res.ok) {
+      setErrorCode(res.error);
+    }
+  }, []);
 
   const fetchHealth = useCallback(async () => {
     try {
@@ -234,6 +269,7 @@ export function useZarkRoom() {
       setRole(nextRole);
       setPlayerId(nextPlayerId ?? null);
       setErrorCode(null);
+      setRemovedNotice(false);
       window.history.replaceState(null, '', `/room/${encodeURIComponent(nextRoom.code)}`);
     },
     [],
@@ -361,6 +397,20 @@ export function useZarkRoom() {
       }
     });
 
+    socket.on('room:removed', ({ code }) => {
+      const activeCode = activeSessionRef.current?.code;
+      if (code) clearRoomSession(code);
+      if (activeCode && activeCode !== code) clearRoomSession(activeCode);
+      activeSessionRef.current = null;
+      setRoom(null);
+      setTabletop(null);
+      setPlayerId(null);
+      setErrorCode(null);
+      setIsAutoReconnecting(false);
+      setRemovedNotice(true);
+      window.history.replaceState(null, '', '/');
+    });
+
     return () => {
       socket.disconnect();
       socketRef.current = null;
@@ -392,6 +442,7 @@ export function useZarkRoom() {
 
       setIsBusy(true);
       setErrorCode(null);
+      setRemovedNotice(false);
       socket.emit('room:create', opts, (res) => {
         setIsBusy(false);
         if (res.ok) {
@@ -437,6 +488,7 @@ export function useZarkRoom() {
       const saved = loadRoomSession(normalized);
       setIsBusy(true);
       setErrorCode(null);
+      setRemovedNotice(false);
       socket.emit(
         'room:join',
         {
@@ -513,6 +565,8 @@ export function useZarkRoom() {
       if (res.ok) {
         setRoom(res.room);
         setErrorCode(null);
+      } else {
+        setErrorCode(res.error);
       }
     });
   }, []);
@@ -524,6 +578,8 @@ export function useZarkRoom() {
       if (res.ok) {
         setRoom(res.room);
         setErrorCode(null);
+      } else {
+        setErrorCode(res.error);
       }
     });
   }, []);
@@ -548,31 +604,43 @@ export function useZarkRoom() {
 
   // --- Milestone 2 Tabletop Actions ---
 
-  const spawnDeck = useCallback((preset: DeckPreset, backStyle?: CardBackStyle) => {
-    socketRef.current?.emit('tabletop:spawn_deck', { preset, backStyle });
-  }, []);
+  const spawnDeck = useCallback(
+    (preset: DeckPreset, backStyle?: CardBackStyle) => {
+      socketRef.current?.emit('tabletop:spawn_deck', { preset, backStyle }, handleTabletopAck);
+    },
+    [handleTabletopAck],
+  );
 
-  const dealCards = useCallback((countPerPlayer: number) => {
-    socketRef.current?.emit('tabletop:deal', { countPerPlayer });
-  }, []);
+  const dealCards = useCallback(
+    (countPerPlayer: number) => {
+      socketRef.current?.emit('tabletop:deal', { countPerPlayer }, handleTabletopAck);
+    },
+    [handleTabletopAck],
+  );
 
   const shuffleDeck = useCallback(() => {
-    socketRef.current?.emit('tabletop:shuffle');
-  }, []);
+    socketRef.current?.emit('tabletop:shuffle', handleTabletopAck);
+  }, [handleTabletopAck]);
 
   const recallAllCards = useCallback(() => {
-    socketRef.current?.emit('tabletop:recall_all');
-  }, []);
+    socketRef.current?.emit('tabletop:recall_all', handleTabletopAck);
+  }, [handleTabletopAck]);
 
-  const startCardDrag = useCallback((cardId: string): Promise<boolean> => {
-    const socket = socketRef.current;
-    if (!socket || !socket.connected) return Promise.resolve(false);
-    return new Promise((resolve) => {
-      socket.emit('tabletop:drag_start', { cardId }, (res) => {
-        resolve(res.ok);
+  const startCardDrag = useCallback(
+    (cardId: string): Promise<boolean> => {
+      const socket = socketRef.current;
+      if (!socket || !socket.connected) return Promise.resolve(false);
+      return new Promise((resolve) => {
+        socket.emit('tabletop:drag_start', { cardId }, (res) => {
+          if (!res.ok) {
+            handleTabletopAck(res);
+          }
+          resolve(res.ok);
+        });
       });
-    });
-  }, []);
+    },
+    [handleTabletopAck],
+  );
 
   const moveCardDrag = useCallback((cardId: string, x: number, y: number) => {
     const socket = socketRef.current;
@@ -585,42 +653,62 @@ export function useZarkRoom() {
     socket.emit('tabletop:drag_move', { cardId, x, y });
   }, []);
 
-  const endCardDrag = useCallback((cardId: string, x: number, y: number, rotation?: number) => {
-    lastDragEmitRef.current.delete(cardId);
-    socketRef.current?.emit('tabletop:drag_end', { cardId, x, y, rotation });
-  }, []);
+  const endCardDrag = useCallback(
+    (cardId: string, x: number, y: number, rotation?: number) => {
+      lastDragEmitRef.current.delete(cardId);
+      socketRef.current?.emit('tabletop:drag_end', { cardId, x, y, rotation }, handleTabletopAck);
+    },
+    [handleTabletopAck],
+  );
 
-  const flipCard = useCallback((cardId: string) => {
-    socketRef.current?.emit('tabletop:flip_card', { cardId });
-  }, []);
+  const flipCard = useCallback(
+    (cardId: string) => {
+      socketRef.current?.emit('tabletop:flip_card', { cardId }, handleTabletopAck);
+    },
+    [handleTabletopAck],
+  );
 
   const sendToCommunity = useCallback(
     (cardIds: string[], opts?: { xHint?: number; yHint?: number; rotateToSeat?: boolean }) => {
       if (cardIds.length === 0) return;
-      socketRef.current?.emit('tabletop:send_to_community', {
-        cardIds,
-        xHint: opts?.xHint,
-        yHint: opts?.yHint,
-        rotateToSeat: opts?.rotateToSeat,
-      });
+      socketRef.current?.emit(
+        'tabletop:send_to_community',
+        {
+          cardIds,
+          xHint: opts?.xHint,
+          yHint: opts?.yHint,
+          rotateToSeat: opts?.rotateToSeat,
+        },
+        handleTabletopAck,
+      );
     },
-    [],
+    [handleTabletopAck],
   );
 
-  const pullToHand = useCallback((opts?: { cardId?: string; targetPlayerId?: string }) => {
-    socketRef.current?.emit('tabletop:pull_to_hand', {
-      cardId: opts?.cardId,
-      targetPlayerId: opts?.targetPlayerId,
-    });
-  }, []);
+  const pullToHand = useCallback(
+    (opts?: { cardId?: string; targetPlayerId?: string }) => {
+      socketRef.current?.emit(
+        'tabletop:pull_to_hand',
+        {
+          cardId: opts?.cardId,
+          targetPlayerId: opts?.targetPlayerId,
+        },
+        handleTabletopAck,
+      );
+    },
+    [handleTabletopAck],
+  );
 
-  const reorderHand = useCallback((orderedCardIds: string[]) => {
-    socketRef.current?.emit('tabletop:reorder_hand', { orderedCardIds });
-  }, []);
+  const reorderHand = useCallback(
+    (orderedCardIds: string[]) => {
+      socketRef.current?.emit('tabletop:reorder_hand', { orderedCardIds }, handleTabletopAck);
+    },
+    [handleTabletopAck],
+  );
 
   const sortHand = useCallback(() => {
-    socketRef.current?.emit('tabletop:sort_hand');
-  }, []);
+    socketRef.current?.emit('tabletop:sort_hand', handleTabletopAck);
+  }, [handleTabletopAck]);
 
   // --- Milestone 3 Game Pack & Assisted Tabletop Actions ---
 
@@ -631,75 +719,114 @@ export function useZarkRoom() {
       if (res.ok) {
         setRoom(res.room);
         setErrorCode(null);
+      } else {
+        setErrorCode(res.error);
       }
     });
   }, []);
 
   const newRound = useCallback(() => {
-    socketRef.current?.emit('tabletop:new_round');
-  }, []);
+    socketRef.current?.emit('tabletop:new_round', handleTabletopAck);
+  }, [handleTabletopAck]);
 
-  const advanceTurn = useCallback((targetPlayerId?: string) => {
-    socketRef.current?.emit('tabletop:advance_turn', { playerId: targetPlayerId });
-  }, []);
+  const advanceTurn = useCallback(
+    (targetPlayerId?: string) => {
+      socketRef.current?.emit('tabletop:advance_turn', { playerId: targetPlayerId }, handleTabletopAck);
+    },
+    [handleTabletopAck],
+  );
 
   const reverseDirection = useCallback(() => {
-    socketRef.current?.emit('tabletop:reverse_direction');
-  }, []);
+    socketRef.current?.emit('tabletop:reverse_direction', handleTabletopAck);
+  }, [handleTabletopAck]);
 
-  const betChips = useCallback((amount: number, allIn?: boolean) => {
-    socketRef.current?.emit('tabletop:bet_chips', { amount, allIn });
-  }, []);
+  const betChips = useCallback(
+    (amount: number, allIn?: boolean) => {
+      socketRef.current?.emit('tabletop:bet_chips', { amount, allIn }, handleTabletopAck);
+    },
+    [handleTabletopAck],
+  );
 
-  const awardPot = useCallback((winnerPlayerId: string) => {
-    socketRef.current?.emit('tabletop:award_pot', { winnerPlayerId });
-  }, []);
+  const awardPot = useCallback(
+    (winnerPlayerId: string) => {
+      socketRef.current?.emit('tabletop:award_pot', { winnerPlayerId }, handleTabletopAck);
+    },
+    [handleTabletopAck],
+  );
 
-  const resetChips = useCallback((startingChips?: number) => {
-    socketRef.current?.emit('tabletop:reset_chips', { startingChips });
-  }, []);
+  const resetChips = useCallback(
+    (startingChips?: number) => {
+      socketRef.current?.emit('tabletop:reset_chips', { startingChips }, handleTabletopAck);
+    },
+    [handleTabletopAck],
+  );
 
   const dealHoldemStage = useCallback(() => {
-    socketRef.current?.emit('tabletop:deal_holdem_stage');
-  }, []);
+    socketRef.current?.emit('tabletop:deal_holdem_stage', handleTabletopAck);
+  }, [handleTabletopAck]);
 
-  const claimTrick = useCallback((winnerPlayerId: string) => {
-    socketRef.current?.emit('tabletop:claim_trick', { winnerPlayerId });
-  }, []);
+  const claimTrick = useCallback(
+    (winnerPlayerId: string) => {
+      socketRef.current?.emit('tabletop:claim_trick', { winnerPlayerId }, handleTabletopAck);
+    },
+    [handleTabletopAck],
+  );
 
-  const setBid = useCallback((targetPlayerId: string, bid: number | null) => {
-    socketRef.current?.emit('tabletop:set_bid', { playerId: targetPlayerId, bid });
-  }, []);
+  const setBid = useCallback(
+    (targetPlayerId: string, bid: number | null) => {
+      socketRef.current?.emit('tabletop:set_bid', { playerId: targetPlayerId, bid }, handleTabletopAck);
+    },
+    [handleTabletopAck],
+  );
 
-  const adjustScore = useCallback((targetPlayerId: string, delta: number) => {
-    socketRef.current?.emit('tabletop:adjust_score', { playerId: targetPlayerId, delta });
-  }, []);
+  const adjustScore = useCallback(
+    (targetPlayerId: string, delta: number) => {
+      socketRef.current?.emit(
+        'tabletop:adjust_score',
+        { playerId: targetPlayerId, delta },
+        handleTabletopAck,
+      );
+    },
+    [handleTabletopAck],
+  );
 
   const commitWizardRound = useCallback(() => {
-    socketRef.current?.emit('tabletop:commit_wizard_round');
-  }, []);
+    socketRef.current?.emit('tabletop:commit_wizard_round', handleTabletopAck);
+  }, [handleTabletopAck]);
 
   // --- Milestone 4 Dice & Ludo Board Actions ---
 
   const rollDice = useCallback(() => {
-    socketRef.current?.emit('tabletop:roll_dice');
-  }, []);
+    socketRef.current?.emit('tabletop:roll_dice', handleTabletopAck);
+  }, [handleTabletopAck]);
 
-  const toggleDieLock = useCallback((dieId: string) => {
-    socketRef.current?.emit('tabletop:toggle_die_lock', { dieId });
-  }, []);
+  const toggleDieLock = useCallback(
+    (dieId: string) => {
+      socketRef.current?.emit('tabletop:toggle_die_lock', { dieId }, handleTabletopAck);
+    },
+    [handleTabletopAck],
+  );
 
-  const setDiceCount = useCallback((count: number) => {
-    socketRef.current?.emit('tabletop:set_dice_count', { count });
-  }, []);
+  const setDiceCount = useCallback(
+    (count: number) => {
+      socketRef.current?.emit('tabletop:set_dice_count', { count }, handleTabletopAck);
+    },
+    [handleTabletopAck],
+  );
 
-  const moveLudoPawn = useCallback((pawnId: string) => {
-    socketRef.current?.emit('board:move_pawn', { pawnId });
-  }, []);
+  const moveLudoPawn = useCallback(
+    (pawnId: string) => {
+      socketRef.current?.emit('board:move_pawn', { pawnId }, handleTabletopAck);
+    },
+    [handleTabletopAck],
+  );
 
-  const dragLudoPawn = useCallback((pawnId: string, target: LudoPosition) => {
-    socketRef.current?.emit('board:drag_pawn', { pawnId, target });
-  }, []);
+  const dragLudoPawn = useCallback(
+    (pawnId: string, target: LudoPosition) => {
+      socketRef.current?.emit('board:drag_pawn', { pawnId, target }, handleTabletopAck);
+    },
+    [handleTabletopAck],
+  );
 
   const getJoinUrl = useCallback(
     (code: string): string => {
@@ -716,6 +843,21 @@ export function useZarkRoom() {
     [health?.proxy.publicUrl],
   );
 
+  const canResumeActiveGame = Boolean(
+    room &&
+      room.phase === 'lobby' &&
+      tabletop &&
+      (tabletop.activeGameId !== 'sandbox' ||
+        tabletop.ludo !== null ||
+        tabletop.communityCards.length > 0 ||
+        tabletop.drawPileCount > 0 ||
+        tabletop.myHand.length > 0 ||
+        Object.values(tabletop.handCounts).some((count) => count > 0) ||
+        tabletop.roundNumber > 1 ||
+        tabletop.scoreHistory.length > 0 ||
+        tabletop.pot > 0),
+  );
+
   return {
     initialRoute,
     connState,
@@ -730,9 +872,12 @@ export function useZarkRoom() {
     role,
     playerId,
     errorCode,
+    removedNotice,
+    canResumeActiveGame,
     isBusy,
     isAutoReconnecting,
-    clearError: () => setErrorCode(null),
+    clearError,
+    clearRemovedNotice,
     fetchHealth,
     sendPing,
     runBurstPing,

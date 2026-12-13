@@ -1,41 +1,59 @@
-import { useCallback, useMemo, useRef, useState, type PointerEvent } from 'react';
 import {
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type PointerEvent,
+} from 'react';
+import { createPortal } from 'react-dom';
+import {
+  AlertTriangle,
   ArrowDown,
   ArrowLeftRight,
   ChevronRight,
   Coins,
   Dices,
   Layers,
+  QrCode,
   RefreshCw,
   RotateCcw,
   RotateCw,
+  Settings2,
   Shuffle,
   Sparkles,
   Trophy,
+  X,
 } from 'lucide-react';
 import {
   getGamePack,
   getSeatAccent,
   type DeckPreset,
+  type GamePackId,
   type PublicCommunityCard,
   type RoomPlayer,
+  type TableEdge,
   type TabletopClientState,
 } from '@zark/shared';
+import { useOptionalAppActions } from '../hooks/useAppActions';
 import { QuickItemScaleButtons, useDisplayScale } from '../hooks/useDisplayScale';
+import { useShortViewport } from '../hooks/useShortViewport';
 import { useSound } from '../hooks/useSound';
 import { useI18n } from '../i18n';
+import { ConfettiBurst } from './ConfettiBurst';
 import { DiceTrayWidget } from './DiceTrayWidget';
 import { PlayingCard } from './PlayingCard';
 import { PlayerAvatarIcon } from './art/PlayerAvatarIcon';
 import { PokerChipSvg } from './art/PokerChipSvg';
 
-interface CommunityTableSurfaceProps {
+export interface CommunityTableSurfaceProps {
   tabletop: TabletopClientState | null;
   seatedPlayers: RoomPlayer[];
   compact?: boolean;
   fourColorSuits: boolean;
   currentPlayerId: string | null;
-  flatTableRotate: boolean;
+  flatTableRotate?: boolean;
   onToggleFlatTableRotate?: () => void;
   onHighlightSeatPlayer: (playerId: string | null) => void;
   onSpawnDeck: (preset: DeckPreset) => void;
@@ -57,11 +75,21 @@ interface CommunityTableSurfaceProps {
   onRollDice?: () => void;
   onToggleDieLock?: (dieId: string) => void;
   onSetDiceCount?: (count: number) => void;
+  /** Optional M4/M5 polish props */
+  zenMode?: boolean;
+  hideTurnSpotlight?: boolean;
+  turnDirection?: 1 | -1;
+  roundNumber?: number;
+  seatedPlayerCount?: number;
+  onOpenQr?: () => void;
+  onNotify?: (message: string) => void;
 }
 
 interface ActivePointerDrag {
   pointerId: number;
   cardId: string;
+  lastOriginEdge?: TableEdge;
+  displayRotation: number;
   startClientX: number;
   startClientY: number;
   startNormX: number;
@@ -74,8 +102,63 @@ interface ActivePointerDrag {
   hoveredSeatPlayerId: string | null;
 }
 
+const FLAT_TABLE_ROTATE_KEY = 'zark.pref.flatTableRotate';
+const FLIP_TIP_DISMISSED_KEY = 'zark.pref.doubleTapFlipTipDismissed';
+const DOUBLE_TAP_WINDOW_MS = 450;
+const CONFIRM_TIMEOUT_MS = 4000;
+const RESET_CHIPS_SUPPRESS_TTL_MS = 5000;
+
+type DestructiveActionId = 'new_round' | 'recall_all' | 'deck_52' | 'deck_32' | 'reset_chips';
+
 function clamp(v: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, v));
+}
+
+function readStoredBoolPref(key: string): boolean | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(key);
+    if (raw === 'true' || raw === '1') return true;
+    if (raw === 'false' || raw === '0') return false;
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+function saveBoolPref(key: string, value: boolean): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(key, value ? 'true' : 'false');
+  } catch {
+    // Ignore storage errors (private mode / quota)
+  }
+}
+
+function getEdgeRotationDeg(edge?: TableEdge): number {
+  switch (edge) {
+    case 'north':
+      return 180;
+    case 'east':
+      return -90;
+    case 'west':
+      return 90;
+    case 'south':
+    default:
+      return 0;
+  }
+}
+
+function getCardDisplayRotation(card: PublicCommunityCard, flatTableRotate: boolean): number {
+  if (!flatTableRotate) return card.rotation;
+  const edgeDeg = getEdgeRotationDeg(card.lastOriginEdge);
+  if (edgeDeg === 0) return card.rotation;
+  // Avoid double-rotating if server already baked 90°/180° orientation via rotateToSeat
+  if (Math.abs(card.rotation) > 25) {
+    const residualJitter = (((card.rotation % 90) + 135) % 90) - 45;
+    return edgeDeg + residualJitter;
+  }
+  return card.rotation + edgeDeg;
 }
 
 function findSeatPlayerAtPoint(clientX: number, clientY: number): string | null {
@@ -118,24 +201,454 @@ export function CommunityTableSurface({
   onRollDice,
   onToggleDieLock,
   onSetDiceCount,
+  zenMode = false,
+  hideTurnSpotlight = false,
+  turnDirection,
+  roundNumber,
+  seatedPlayerCount,
+  onOpenQr,
+  onNotify,
 }: CommunityTableSurfaceProps) {
   const { t } = useI18n();
-  const { itemScale } = useDisplayScale();
+  const { textScale, itemScale } = useDisplayScale();
   const { play } = useSound();
+  const isShortViewport = useShortViewport();
+  const compactCenterToolbar = !compact && textScale > 1.0;
+  const compactCenterToolbarChrome =
+    !compact && (isShortViewport || textScale > 1.0 || itemScale > 1.15);
+  const compactCenterSpotlight = !compact && textScale > 1.0;
+  const optionalAppActions = useOptionalAppActions();
+  const controlsTitleId = useId();
+
   const surfaceRef = useRef<HTMLDivElement | null>(null);
+  const controlsDialogRef = useRef<HTMLDivElement | null>(null);
+  const suppressResetChipsUntilRef = useRef<number>(0);
+  const seatedPlayersRef = useRef(seatedPlayers);
+  seatedPlayersRef.current = seatedPlayers;
+  const prevTabletopRef = useRef<TabletopClientState | null>(null);
   const dragsRef = useRef<Map<number, ActivePointerDrag>>(new Map());
   const lastTapRef = useRef<{ cardId: string; time: number } | null>(null);
+  const confirmTimerRef = useRef<number | null>(null);
+  const confettiTimerRef = useRef<number | null>(null);
 
   const [localOverrides, setLocalOverrides] = useState<
     Record<string, { x: number; y: number; pullBelow: boolean }>
   >({});
   const [pickerMode, setPickerMode] = useState<'none' | 'award_pot' | 'claim_trick'>('none');
   const [diceTrayOpen, setDiceTrayOpen] = useState(false);
+  const [controlsOpen, setControlsOpen] = useState(false);
+  const [pendingConfirm, setPendingConfirm] = useState<DestructiveActionId | null>(null);
+  const [selectedCardId, setSelectedCardId] = useState<string | null>(null);
+  const [flipTipDismissed, setFlipTipDismissed] = useState<boolean>(
+    () => readStoredBoolPref(FLIP_TIP_DISMISSED_KEY) === true,
+  );
+  const [celebrating, setCelebrating] = useState(false);
+  const [surfaceSize, setSurfaceSize] = useState<{ width: number; height: number } | null>(null);
+
+  // Per-device persisted flatTableRotate (reload-toggle-safe against ephemeral parent state)
+  const [localFlatRotate, setLocalFlatRotate] = useState<boolean>(() => {
+    const stored = readStoredBoolPref(FLAT_TABLE_ROTATE_KEY);
+    return stored !== null ? stored : Boolean(flatTableRotate);
+  });
+  const prevPropFlatRotateRef = useRef(flatTableRotate);
+  const ignoreNextPropSyncRef = useRef(false);
+
+  useEffect(() => {
+    if (flatTableRotate === prevPropFlatRotateRef.current) return;
+    prevPropFlatRotateRef.current = flatTableRotate;
+    if (ignoreNextPropSyncRef.current) {
+      ignoreNextPropSyncRef.current = false;
+      return;
+    }
+    if (typeof flatTableRotate === 'boolean') {
+      setLocalFlatRotate(flatTableRotate);
+      saveBoolPref(FLAT_TABLE_ROTATE_KEY, flatTableRotate);
+    }
+  }, [flatTableRotate]);
+
+  const handleToggleFlatTableRotate = useCallback(() => {
+    play('tap');
+    ignoreNextPropSyncRef.current = Boolean(onToggleFlatTableRotate);
+    setLocalFlatRotate((prev) => {
+      const next = !prev;
+      saveBoolPref(FLAT_TABLE_ROTATE_KEY, next);
+      return next;
+    });
+    onToggleFlatTableRotate?.();
+  }, [onToggleFlatTableRotate, play]);
+
+  const handleOpenQr = onOpenQr ?? optionalAppActions?.openQr;
+  const handleNotify = useCallback(
+    (message: string) => {
+      if (onNotify) {
+        onNotify(message);
+      } else if (optionalAppActions) {
+        optionalAppActions.notify(message, 'info');
+      }
+    },
+    [onNotify, optionalAppActions],
+  );
 
   const activePack = getGamePack(tabletop?.activeGameId ?? 'sandbox');
   const communityCards = tabletop?.communityCards ?? [];
   const drawPileCount = tabletop?.drawPileCount ?? 0;
-  const hasSeatedPlayers = seatedPlayers.length > 0;
+  const effectiveSeatedCount = seatedPlayerCount ?? seatedPlayers.length;
+  const hasSeatedPlayers = effectiveSeatedCount > 0;
+  const isCurrentPlayerSeated = Boolean(
+    currentPlayerId && seatedPlayers.some((p) => p.id === currentPlayerId),
+  );
+  const effectiveTurnDirection: 1 | -1 = turnDirection ?? tabletop?.turnDirection ?? 1;
+  const effectiveRoundNumber = roundNumber ?? tabletop?.roundNumber ?? 1;
+  const showRoundBadge = roundNumber !== undefined || effectiveRoundNumber > 1;
+
+  const turnPlayer = useMemo(() => {
+    if (!activePack.modules.turnTracker || !tabletop?.turnPlayerId) return null;
+    return seatedPlayers.find((p) => p.id === tabletop.turnPlayerId) ?? null;
+  }, [activePack.modules.turnTracker, seatedPlayers, tabletop?.turnPlayerId]);
+
+  const isMyTurn = Boolean(turnPlayer && currentPlayerId && turnPlayer.id === currentPlayerId);
+
+  const activeSelectedCard = useMemo(() => {
+    if (!selectedCardId) return null;
+    return communityCards.find((c) => c.id === selectedCardId) ?? null;
+  }, [communityCards, selectedCardId]);
+
+  const clearPendingConfirm = useCallback(() => {
+    if (confirmTimerRef.current !== null) {
+      window.clearTimeout(confirmTimerRef.current);
+      confirmTimerRef.current = null;
+    }
+    setPendingConfirm(null);
+  }, []);
+
+  const closeControlsSheet = useCallback(() => {
+    clearPendingConfirm();
+    setControlsOpen(false);
+  }, [clearPendingConfirm]);
+
+  const handleDestructiveAction = useCallback(
+    (actionId: DestructiveActionId, execute: () => void) => {
+      if (pendingConfirm === actionId) {
+        clearPendingConfirm();
+        if (actionId === 'reset_chips') {
+          suppressResetChipsUntilRef.current = Date.now() + RESET_CHIPS_SUPPRESS_TTL_MS;
+        }
+        execute();
+        setControlsOpen(false);
+        return;
+      }
+      clearPendingConfirm();
+      play('tap');
+      setPendingConfirm(actionId);
+      confirmTimerRef.current = window.setTimeout(() => {
+        confirmTimerRef.current = null;
+        setPendingConfirm(null);
+      }, CONFIRM_TIMEOUT_MS);
+    },
+    [clearPendingConfirm, pendingConfirm, play],
+  );
+
+  const dismissFlipTip = useCallback(() => {
+    setFlipTipDismissed(true);
+    saveBoolPref(FLIP_TIP_DISMISSED_KEY, true);
+  }, []);
+
+  const triggerCelebration = useCallback(() => {
+    if (confettiTimerRef.current !== null) {
+      window.clearTimeout(confettiTimerRef.current);
+    }
+    setCelebrating(true);
+    confettiTimerRef.current = window.setTimeout(() => {
+      confettiTimerRef.current = null;
+      setCelebrating(false);
+    }, 3200);
+  }, []);
+
+  // Clean up timers on unmount
+  useEffect(() => {
+    return () => {
+      if (confirmTimerRef.current !== null) {
+        window.clearTimeout(confirmTimerRef.current);
+        confirmTimerRef.current = null;
+      }
+      if (confettiTimerRef.current !== null) {
+        window.clearTimeout(confettiTimerRef.current);
+        confettiTimerRef.current = null;
+      }
+    };
+  }, []);
+
+  // Auto-close overlays when entering Zen mode
+  useEffect(() => {
+    if (!zenMode) return;
+    closeControlsSheet();
+    setPickerMode('none');
+    setDiceTrayOpen(false);
+  }, [closeControlsSheet, zenMode]);
+
+  // Escape key dismissal for Table Controls sheet (topmost modal only) and inline player picker
+  useEffect(() => {
+    if (!controlsOpen && pickerMode === 'none') return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      const openDialogs = document.querySelectorAll('[role="dialog"][aria-modal="true"]');
+      if (controlsOpen) {
+        const topDialog = openDialogs.length > 0 ? openDialogs[openDialogs.length - 1] : null;
+        if (controlsDialogRef.current && topDialog === controlsDialogRef.current) {
+          event.preventDefault();
+          event.stopImmediatePropagation();
+          closeControlsSheet();
+        }
+        return;
+      }
+      if (pickerMode !== 'none') {
+        if (openDialogs.length > 0) return;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        setPickerMode('none');
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown, true);
+    return () => window.removeEventListener('keydown', handleKeyDown, true);
+  }, [closeControlsSheet, controlsOpen, pickerMode]);
+
+  // Observe felt surface dimensions for 130%-200% zoom resilience & dynamic clamping
+  useEffect(() => {
+    const el = surfaceRef.current;
+    if (!el) return;
+    const update = () => {
+      const rect = el.getBoundingClientRect();
+      setSurfaceSize((prev) =>
+        prev !== null &&
+        Math.abs(prev.width - rect.width) < 1 &&
+        Math.abs(prev.height - rect.height) < 1
+          ? prev
+          : { width: rect.width, height: rect.height },
+      );
+    };
+    update();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  // Synced celebration detector for pot wins and card hand-out wins
+  const prevCelebrationSnapRef = useRef<{
+    gameId: GamePackId;
+    round: number;
+    pot: number;
+    chips: Record<string, number>;
+    playerBetsKeys: string[];
+    handCounts: Record<string, number>;
+    faceUpCount: number;
+    totalCommunityCards: number;
+  } | null>(null);
+
+  useEffect(() => {
+    if (!tabletop) {
+      prevTabletopRef.current = null;
+      prevCelebrationSnapRef.current = null;
+      suppressResetChipsUntilRef.current = 0;
+      return;
+    }
+
+    if (tabletop === prevTabletopRef.current) {
+      return;
+    }
+    prevTabletopRef.current = tabletop;
+
+    const snap = {
+      gameId: tabletop.activeGameId,
+      round: tabletop.roundNumber,
+      pot: tabletop.pot,
+      chips: { ...tabletop.chips },
+      playerBetsKeys: Object.keys(tabletop.playerBets),
+      handCounts: { ...tabletop.handCounts },
+      faceUpCount: tabletop.communityCards.filter((c) => c.faceUp).length,
+      totalCommunityCards: tabletop.communityCards.length,
+    };
+
+    const prev = prevCelebrationSnapRef.current;
+    if (!prev || prev.gameId !== snap.gameId || prev.round !== snap.round) {
+      suppressResetChipsUntilRef.current = 0;
+      prevCelebrationSnapRef.current = snap;
+      return;
+    }
+
+    // Clear stale reset suppression only from a pot-0 baseline (never while pot stays > 0)
+    if (prev.pot === 0 && snap.pot > 0) {
+      suppressResetChipsUntilRef.current = 0;
+    } else if (prev.pot === 0 && snap.pot === 0 && suppressResetChipsUntilRef.current > 0) {
+      const chipKeys = new Set([...Object.keys(prev.chips), ...Object.keys(snap.chips)]);
+      let anyChipChanged = false;
+      for (const pid of chipKeys) {
+        if ((prev.chips[pid] ?? 0) !== (snap.chips[pid] ?? 0)) {
+          anyChipChanged = true;
+          break;
+        }
+      }
+      if (anyChipChanged) {
+        suppressResetChipsUntilRef.current = 0;
+      }
+    }
+
+    let potAwarded = false;
+    if (prev.pot > 0 && snap.pot === 0) {
+      const suppressedByLocalReset =
+        suppressResetChipsUntilRef.current > 0 &&
+        Date.now() <= suppressResetChipsUntilRef.current;
+      suppressResetChipsUntilRef.current = 0;
+
+      if (!suppressedByLocalReset) {
+        const pack = getGamePack(snap.gameId);
+        const allChipPlayerIds = Array.from(
+          new Set([...Object.keys(prev.chips), ...Object.keys(snap.chips)]),
+        );
+        let exactWinnerCount = 0;
+        let otherNonZeroDelta = false;
+        for (const pid of allChipPlayerIds) {
+          const delta = (snap.chips[pid] ?? 0) - (prev.chips[pid] ?? 0);
+          if (delta === prev.pot) {
+            exactWinnerCount += 1;
+          } else if (delta !== 0) {
+            otherNonZeroDelta = true;
+          }
+        }
+
+        const snapBetKeySet = new Set(snap.playerBetsKeys);
+        const playerBetsShrank = prev.playerBetsKeys.some((pid) => !snapBetKeySet.has(pid));
+
+        const startingChips = pack.startingChips ?? (pack.modules.chipsPot ? 1000 : undefined);
+        const currentSeatedIds = seatedPlayersRef.current.map((p) => p.id);
+        const resetCheckIds =
+          snap.playerBetsKeys.length > 0
+            ? snap.playerBetsKeys
+            : currentSeatedIds.length > 0
+              ? currentSeatedIds
+              : allChipPlayerIds;
+        const allResetToStartingChips =
+          typeof startingChips === 'number' &&
+          resetCheckIds.length > 0 &&
+          resetCheckIds.every((pid) => (snap.chips[pid] ?? 0) === startingChips);
+
+        potAwarded =
+          exactWinnerCount === 1 &&
+          !otherNonZeroDelta &&
+          !playerBetsShrank &&
+          !allResetToStartingChips;
+      }
+    }
+
+    let handEmptiedWin = false;
+    if (
+      snap.gameId === 'color-match' ||
+      snap.gameId === 'mau-mau' ||
+      snap.gameId === 'rummy'
+    ) {
+      const prevPlayerIds = Object.keys(prev.handCounts);
+      const emptiedIds = prevPlayerIds.filter(
+        (pid) => (prev.handCounts[pid] ?? 0) > 0 && (snap.handCounts[pid] ?? 0) === 0,
+      );
+      if (emptiedIds.length === 1) {
+        const emptiedId = emptiedIds[0]!;
+        const isStillSeated = seatedPlayersRef.current.some((p) => p.id === emptiedId);
+        const playedCardToTable =
+          snap.faceUpCount > prev.faceUpCount ||
+          (prev.handCounts[emptiedId] === 1 &&
+            snap.totalCommunityCards > prev.totalCommunityCards);
+        if (isStillSeated && snap.faceUpCount >= prev.faceUpCount && playedCardToTable) {
+          handEmptiedWin = true;
+        }
+      }
+    }
+
+    if (potAwarded || handEmptiedWin) {
+      triggerCelebration();
+    }
+
+    prevCelebrationSnapRef.current = snap;
+  }, [tabletop, triggerCelebration]);
+
+  const baseCardW = compact ? 66 : 86;
+  const baseCardH = compact ? 92 : 120;
+  const hasCenterTurnSpotlight = !compact && !zenMode && hasSeatedPlayers && Boolean(turnPlayer);
+  // Strictly clears the Center Screen Turn Spotlight pill (46px at >1.00, 52px at 1.00) with >= 8px visual breathing room
+  const topSpotlightReservePx = hasCenterTurnSpotlight ? 60 : 8;
+  const bottomEdgePadPx = 8;
+  const availCardHeightPx =
+    surfaceSize === null
+      ? 0
+      : Math.max(1, surfaceSize.height - topSpotlightReservePx - bottomEdgePadPx);
+  const maxFitHeightPx =
+    surfaceSize === null
+      ? 0
+      : hasCenterTurnSpotlight
+        ? Math.min(surfaceSize.height * 0.68, Math.max(baseCardH * 0.65, availCardHeightPx * 0.85))
+        : surfaceSize.height * 0.68;
+  const maxFitScale =
+    surfaceSize === null
+      ? 1.0
+      : surfaceSize.width > 0 && surfaceSize.height > 0
+        ? Math.min((surfaceSize.width * 0.42) / baseCardW, maxFitHeightPx / baseCardH)
+        : 0.65;
+  const effectiveCardScale = clamp(itemScale, 0.65, Math.max(0.65, Math.min(2.0, maxFitScale)));
+
+  const getCardBounds = useCallback(
+    (edge?: TableEdge, rotationDeg?: number, scaleMultiplier = 1) => {
+      if (!surfaceSize || surfaceSize.width <= 0 || surfaceSize.height <= 0) {
+        return { minX: 0.06, maxX: 0.94, minY: 0.08, maxY: 0.92 };
+      }
+      const effectiveRot =
+        typeof rotationDeg === 'number'
+          ? rotationDeg
+          : localFlatRotate && (edge === 'east' || edge === 'west')
+            ? 90
+            : 0;
+      const rad = (Math.abs(effectiveRot) * Math.PI) / 180;
+      const cos = Math.abs(Math.cos(rad));
+      const sin = Math.abs(Math.sin(rad));
+      const rawW = baseCardW * effectiveCardScale * scaleMultiplier;
+      const rawH = baseCardH * effectiveCardScale * scaleMultiplier;
+      const cardW = rawW * cos + rawH * sin;
+      const cardH = rawW * sin + rawH * cos;
+      // Add 8px edge margin (and topSpotlightReservePx below Center Screen Turn Spotlight) so cards NEVER protrude or overlap the spotlight
+      const padX = clamp((cardW / 2 + 8) / surfaceSize.width, 0.05, 0.49);
+      const rawMinY = (cardH / 2 + topSpotlightReservePx) / surfaceSize.height;
+      const rawMaxY = 1 - (cardH / 2 + bottomEdgePadPx) / surfaceSize.height;
+      let minY: number;
+      let maxY: number;
+      if (rawMinY <= rawMaxY) {
+        minY = clamp(rawMinY, 0.06, 0.94);
+        maxY = clamp(rawMaxY, minY, 0.94);
+      } else {
+        const safeCenter = clamp(
+          (topSpotlightReservePx + (surfaceSize.height - bottomEdgePadPx)) /
+            2 /
+            surfaceSize.height,
+          0.06,
+          0.94,
+        );
+        minY = safeCenter;
+        maxY = safeCenter;
+      }
+      return { minX: padX, maxX: 1 - padX, minY, maxY };
+    },
+    [
+      baseCardH,
+      baseCardW,
+      bottomEdgePadPx,
+      effectiveCardScale,
+      localFlatRotate,
+      surfaceSize,
+      topSpotlightReservePx,
+    ],
+  );
+
+  const potChipSize = Math.round(clamp(34 * itemScale, 28, compact ? 48 : 64));
+  const potAmountFontPx = Math.round(
+    clamp(20 * Math.min(itemScale, compact ? 1.4 : 1.75), 16, compact ? 28 : 34),
+  );
 
   const drawZone = activePack.zones.find((z) => z.kind === 'draw');
   const drawX = drawZone?.x ?? 0.24;
@@ -193,6 +706,20 @@ export function CommunityTableSurface({
     [],
   );
 
+  const handleTapPullToHand = useCallback(() => {
+    if (!currentPlayerId || !isCurrentPlayerSeated) return;
+    play('card');
+    if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
+      navigator.vibrate?.(14);
+    }
+    if (activeSelectedCard) {
+      onPullToHand({ cardId: activeSelectedCard.id, targetPlayerId: currentPlayerId });
+      setSelectedCardId(null);
+    } else {
+      onPullToHand({ targetPlayerId: currentPlayerId });
+    }
+  }, [activeSelectedCard, currentPlayerId, isCurrentPlayerSeated, onPullToHand, play]);
+
   const handleCardPointerDown = (e: PointerEvent<HTMLDivElement>, card: PublicCommunityCard) => {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     e.stopPropagation();
@@ -209,6 +736,8 @@ export function CommunityTableSurface({
     const drag: ActivePointerDrag = {
       pointerId: e.pointerId,
       cardId: card.id,
+      lastOriginEdge: card.lastOriginEdge,
+      displayRotation: getCardDisplayRotation(card, localFlatRotate),
       startClientX: e.clientX,
       startClientY: e.clientY,
       startNormX: card.x,
@@ -248,8 +777,17 @@ export function CommunityTableSurface({
     if (!drag.moved) return;
 
     const rect = surface.getBoundingClientRect();
-    const normX = clamp(drag.startNormX + dxPx / Math.max(rect.width, 1), 0.06, 0.94);
-    const normY = clamp(drag.startNormY + dyPx / Math.max(rect.height, 1), 0.08, 0.92);
+    const bounds = getCardBounds(drag.lastOriginEdge, drag.displayRotation, 1.08);
+    const normX = clamp(
+      drag.startNormX + dxPx / Math.max(rect.width, 1),
+      bounds.minX,
+      bounds.maxX,
+    );
+    const normY = clamp(
+      drag.startNormY + dyPx / Math.max(rect.height, 1),
+      bounds.minY,
+      bounds.maxY,
+    );
 
     drag.currentNormX = normX;
     drag.currentNormY = normY;
@@ -295,20 +833,26 @@ export function CommunityTableSurface({
 
       const now = Date.now();
       const prevTap = lastTapRef.current;
-      if (prevTap && prevTap.cardId === drag.cardId && now - prevTap.time < 320) {
+      if (prevTap && prevTap.cardId === drag.cardId && now - prevTap.time < DOUBLE_TAP_WINDOW_MS) {
         lastTapRef.current = null;
+        setSelectedCardId(null);
+        dismissFlipTip();
         if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
           navigator.vibrate?.(12);
         }
         onFlipCard(drag.cardId);
       } else {
         lastTapRef.current = { cardId: drag.cardId, time: now };
+        if (isCurrentPlayerSeated) {
+          setSelectedCardId((prev) => (prev === drag.cardId ? null : drag.cardId));
+        }
       }
       return;
     }
 
     const dropSeatPlayerId = drag.hoveredSeatPlayerId ?? findSeatPlayerAtPoint(e.clientX, e.clientY);
     if (dropSeatPlayerId) {
+      setSelectedCardId(null);
       if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
         navigator.vibrate?.(18);
       }
@@ -317,6 +861,7 @@ export function CommunityTableSurface({
     }
 
     if (drag.pullBelowActive && currentPlayerId) {
+      setSelectedCardId(null);
       if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
         navigator.vibrate?.(18);
       }
@@ -336,221 +881,222 @@ export function CommunityTableSurface({
           ? t.assisted.dealRiver
           : t.assisted.boardComplete;
 
+  const turnAccent = turnPlayer ? getSeatAccent(turnPlayer.accentId) : null;
+
+  const renderConfirmedActionButton = (opts: {
+    id: DestructiveActionId;
+    label: string;
+    icon: typeof RefreshCw;
+    toneClass: string;
+    primaryHeight?: boolean;
+    onConfirm: () => void;
+  }) => {
+    const isArmed = pendingConfirm === opts.id;
+    const IconComp = isArmed ? AlertTriangle : opts.icon;
+    return (
+      <button
+        type="button"
+        aria-live="polite"
+        onClick={() => handleDestructiveAction(opts.id, opts.onConfirm)}
+        className={`btn-tactile inline-flex min-w-[48px] items-center justify-center gap-2 rounded-2xl px-4 py-2.5 text-sm font-extrabold ${
+          opts.primaryHeight ? 'min-h-[56px]' : 'min-h-[48px]'
+        } ${isArmed ? 'btn-tactile-rose' : opts.toneClass}`}
+      >
+        <IconComp className="h-4 w-4 shrink-0" aria-hidden="true" />
+        <span className="text-center leading-tight">
+          {isArmed ? `${t.ux.tapAgainConfirm} · ${opts.label}` : opts.label}
+        </span>
+      </button>
+    );
+  };
+
+  const tbIconCls = compactCenterToolbar ? 'h-[18px] w-[18px] shrink-0' : 'h-4 w-4 shrink-0';
+  const tbPrimaryBtnCls = compact
+    ? 'btn-tactile inline-flex min-h-[48px] min-w-[48px] items-center gap-[4px] rounded-[12px] px-[10px] py-[4px] text-[13px] leading-tight font-extrabold sm:px-3 sm:text-sm'
+    : compactCenterToolbar
+      ? 'btn-tactile inline-flex min-h-[56px] min-w-[48px] items-center gap-[6px] whitespace-nowrap rounded-[14px] px-[12px] py-[4px] text-[17px] leading-tight font-extrabold'
+      : compactCenterToolbarChrome
+        ? 'btn-tactile inline-flex min-h-[56px] min-w-[48px] items-center gap-1.5 rounded-[14px] px-3.5 py-[4px] text-sm font-extrabold'
+        : 'btn-tactile inline-flex min-h-[56px] min-w-[48px] items-center gap-1.5 rounded-2xl px-4 py-2 text-sm font-extrabold';
+  const tbSecondaryBtnCls = compact
+    ? 'btn-tactile inline-flex min-h-[48px] min-w-[48px] items-center gap-[4px] rounded-[12px] px-[10px] py-[4px] text-[13px] leading-tight font-extrabold sm:px-3 sm:text-sm'
+    : compactCenterToolbar
+      ? 'btn-tactile inline-flex min-h-[48px] min-w-[48px] items-center gap-[6px] whitespace-nowrap rounded-[14px] px-[10px] py-[4px] text-[16px] leading-tight font-extrabold'
+      : compactCenterToolbarChrome
+        ? 'btn-tactile inline-flex min-h-[48px] min-w-[48px] items-center gap-1.5 rounded-[14px] px-3 py-[4px] text-sm font-extrabold'
+        : 'btn-tactile inline-flex min-h-[48px] min-w-[48px] items-center gap-1.5 rounded-2xl px-3.5 py-2 text-sm font-extrabold';
+
   return (
     <div className="flex h-full min-h-0 w-full flex-1 flex-col">
-      {/* Democratic Game-Aware Tabletop Toolbar (works on Center Screen AND Phones per REQ-001) */}
-      <div className="zark-panel relative z-30 flex shrink-0 flex-wrap items-center justify-between gap-2 border-b-2 px-3 py-2.5 backdrop-blur-md">
-        {/* Left Controls: Game Actions + Deal */}
-        <div className="flex flex-wrap items-center gap-2">
-          {activePack.id === 'sandbox' || activePack.id === 'mau-mau' ? (
-            <>
+      {/* 1. Streamlined Live-Turn Tabletop Toolbar (z-30, hidden in Zen Mode) */}
+      {!zenMode && (
+        <div
+          className={`zark-panel zark-landscape-tight relative z-30 flex shrink-0 flex-wrap items-center justify-between border-b-2 backdrop-blur-md ${
+            compact
+              ? 'gap-[4px] px-[8px] py-[4px]'
+              : compactCenterToolbarChrome
+                ? 'gap-[6px] px-[10px] py-[4px]'
+                : 'gap-2 px-2.5 py-2 sm:px-3'
+          }`}
+        >
+          {/* Left: Primary Live Turn Actions ONLY */}
+          <div
+            className={`flex min-w-0 flex-wrap items-center ${
+              compact ? 'gap-[4px]' : compactCenterToolbarChrome ? 'gap-[6px]' : 'gap-2'
+            }`}
+          >
+            {activePack.modules.holdemBoard && (
               <button
                 type="button"
-                onClick={() => {
-                  play('shuffle');
-                  onSpawnDeck('standard-52');
-                }}
-                className={`btn-tactile inline-flex min-h-[48px] items-center gap-1.5 rounded-2xl px-3.5 py-2 text-sm font-extrabold ${
-                  tabletop?.deckPreset === 'standard-52' ? 'btn-tactile-gold' : 'btn-tactile-surface'
-                }`}
-              >
-                <Layers className="h-4 w-4" />
-                {t.tabletop.deck52}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  play('shuffle');
-                  onSpawnDeck('skat-32');
-                }}
-                className={`btn-tactile inline-flex min-h-[48px] items-center gap-1.5 rounded-2xl px-3.5 py-2 text-sm font-extrabold ${
-                  tabletop?.deckPreset === 'skat-32' ? 'btn-tactile-gold' : 'btn-tactile-surface'
-                }`}
-              >
-                <Layers className="h-4 w-4" />
-                {t.tabletop.deck32}
-              </button>
-            </>
-          ) : null}
-
-          {activePack.id !== 'sandbox' && (
-            <button
-              type="button"
-              onClick={() => {
-                play('shuffle');
-                onNewRound();
-              }}
-              className="btn-tactile btn-tactile-gold inline-flex min-h-[48px] items-center gap-1.5 rounded-2xl px-4 py-2 text-sm font-extrabold"
-            >
-              <RefreshCw className="h-4 w-4" />
-              {t.assisted.newRound}
-            </button>
-          )}
-
-          {activePack.modules.holdemBoard && (
-            <button
-              type="button"
-              disabled={tabletop?.holdemStage === 'river'}
-              onClick={() => {
-                play('card');
-                onDealHoldemStage();
-              }}
-              className="btn-tactile btn-tactile-emerald inline-flex min-h-[48px] items-center gap-1.5 rounded-2xl px-4 py-2 text-sm font-extrabold disabled:opacity-40"
-            >
-              <Sparkles className="h-4 w-4" />
-              {holdemStageLabel}
-            </button>
-          )}
-
-          {activePack.modules.chipsPot && (
-            <button
-              type="button"
-              disabled={!hasSeatedPlayers}
-              onClick={() => {
-                play('tap');
-                setPickerMode((m) => (m === 'award_pot' ? 'none' : 'award_pot'));
-              }}
-              className={`btn-tactile inline-flex min-h-[48px] items-center gap-1.5 rounded-2xl px-4 py-2 text-sm font-extrabold disabled:opacity-40 ${
-                pickerMode === 'award_pot' ? 'btn-tactile-gold' : 'btn-tactile-surface'
-              }`}
-            >
-              <Coins className="h-4 w-4 text-[var(--zark-accent)]" />
-              {t.assisted.awardPot}
-            </button>
-          )}
-
-          {activePack.modules.trickSweeper && (
-            <button
-              type="button"
-              disabled={!hasSeatedPlayers}
-              onClick={() => {
-                play('tap');
-                setPickerMode((m) => (m === 'claim_trick' ? 'none' : 'claim_trick'));
-              }}
-              className={`btn-tactile inline-flex min-h-[48px] items-center gap-1.5 rounded-2xl px-4 py-2 text-sm font-extrabold disabled:opacity-40 ${
-                pickerMode === 'claim_trick' ? 'btn-tactile-gold' : 'btn-tactile-surface'
-              }`}
-            >
-              <Trophy className="h-4 w-4 text-[var(--zark-accent)]" />
-              {t.assisted.claimTrick}
-            </button>
-          )}
-
-          <div className="inline-flex min-h-[48px] items-center overflow-hidden rounded-2xl border-2 border-[var(--zark-border)] bg-[var(--zark-panel-alt)]">
-            <span className="px-3 text-sm font-bold text-[var(--zark-text-muted)]">
-              {t.tabletop.dealLabel}
-            </span>
-            {[1, 5].map((count) => (
-              <button
-                key={count}
-                type="button"
-                disabled={!hasSeatedPlayers || communityCards.length === 0}
+                disabled={tabletop?.holdemStage === 'river'}
                 onClick={() => {
                   play('card');
-                  onDealCards(count);
+                  onDealHoldemStage();
                 }}
-                className="flex h-11 min-w-[44px] items-center justify-center border-l border-[var(--zark-border)] px-3 font-mono text-sm font-extrabold text-[var(--zark-secondary)] transition hover:bg-black/15 disabled:opacity-35"
+                className={`${tbPrimaryBtnCls} btn-tactile-emerald disabled:opacity-40`}
               >
-                +{count}
+                <Sparkles className={tbIconCls} aria-hidden="true" />
+                <span>{holdemStageLabel}</span>
               </button>
-            ))}
+            )}
+
+            {activePack.modules.chipsPot && (
+              <button
+                type="button"
+                disabled={!hasSeatedPlayers}
+                onClick={() => {
+                  play('tap');
+                  setPickerMode((m) => (m === 'award_pot' ? 'none' : 'award_pot'));
+                }}
+                className={`${tbSecondaryBtnCls} disabled:opacity-40 ${
+                  pickerMode === 'award_pot' ? 'btn-tactile-gold' : 'btn-tactile-surface'
+                }`}
+              >
+                <Coins
+                  className={`${tbIconCls} ${
+                    pickerMode === 'award_pot' ? '' : 'text-[var(--zark-accent)]'
+                  }`}
+                  aria-hidden="true"
+                />
+                <span>{t.assisted.awardPot}</span>
+              </button>
+            )}
+
+            {activePack.modules.trickSweeper && (
+              <button
+                type="button"
+                disabled={!hasSeatedPlayers}
+                onClick={() => {
+                  play('tap');
+                  setPickerMode((m) => (m === 'claim_trick' ? 'none' : 'claim_trick'));
+                }}
+                className={`${tbSecondaryBtnCls} disabled:opacity-40 ${
+                  pickerMode === 'claim_trick' ? 'btn-tactile-gold' : 'btn-tactile-surface'
+                }`}
+              >
+                <Trophy
+                  className={`${tbIconCls} ${
+                    pickerMode === 'claim_trick' ? '' : 'text-[var(--zark-accent)]'
+                  }`}
+                  aria-hidden="true"
+                />
+                <span>{t.assisted.claimTrick}</span>
+              </button>
+            )}
+
+            {activePack.modules.turnTracker && hasSeatedPlayers && (
+              <button
+                type="button"
+                onClick={() => {
+                  play('tap');
+                  onAdvanceTurn();
+                }}
+                className={`${tbPrimaryBtnCls} btn-tactile-emerald`}
+              >
+                <span>{t.assisted.nextTurn}</span>
+                <ChevronRight className={tbIconCls} aria-hidden="true" />
+              </button>
+            )}
+
+            {activePack.modules.reverseDirection && (
+              <button
+                type="button"
+                onClick={() => {
+                  play('tap');
+                  onReverseDirection();
+                }}
+                className={`${tbSecondaryBtnCls} btn-tactile-surface`}
+                title={t.assisted.reverse}
+                aria-label={t.assisted.reverse}
+              >
+                <ArrowLeftRight
+                  className={`${tbIconCls} text-[var(--zark-danger)]`}
+                  aria-hidden="true"
+                />
+                <span className={compactCenterToolbar ? 'font-mono text-[17px] font-extrabold' : 'font-mono text-base font-extrabold'}>
+                  {effectiveTurnDirection === -1 ? '↺' : '↻'}
+                </span>
+              </button>
+            )}
+
+            {activePack.modules.diceTray && onRollDice && (
+              <button
+                type="button"
+                onClick={() => {
+                  play('tap');
+                  setDiceTrayOpen((v) => !v);
+                }}
+                aria-expanded={diceTrayOpen}
+                className={`${
+                  activePack.id === 'sandbox' ? tbPrimaryBtnCls : tbSecondaryBtnCls
+                } ${diceTrayOpen ? 'btn-tactile-gold' : 'btn-tactile-surface'}`}
+              >
+                <Dices
+                  className={compactCenterToolbar ? 'h-[20px] w-[20px] shrink-0' : 'h-5 w-5 shrink-0'}
+                  aria-hidden="true"
+                />
+                <span>{t.board.diceTray}</span>
+              </button>
+            )}
+          </div>
+
+          {/* Right: Desktop/TV Quick Zoom (!compact) + 1-Tap Table Controls Sheet Trigger */}
+          <div className={`flex flex-wrap items-center ${compactCenterToolbar ? 'gap-[6px]' : 'gap-2'}`}>
+            {!compact && (
+              <div className="hidden md:inline-flex">
+                <QuickItemScaleButtons />
+              </div>
+            )}
+
+            <button
+              type="button"
+              onClick={() => {
+                play('tap');
+                setControlsOpen(true);
+              }}
+              aria-expanded={controlsOpen}
+              aria-haspopup="dialog"
+              className={`${tbSecondaryBtnCls} ${
+                controlsOpen ? 'btn-tactile-gold' : 'btn-tactile-surface'
+              }`}
+            >
+              <Settings2
+                className={`${tbIconCls} ${controlsOpen ? '' : 'text-[var(--zark-accent)]'}`}
+                aria-hidden="true"
+              />
+              <span>{t.ux.tableControls}</span>
+            </button>
           </div>
         </div>
+      )}
 
-        {/* Right Controls: Turn + Reverse + Shuffle + Recall + Dice + Item Zoom */}
-        <div className="flex flex-wrap items-center gap-2">
-          {activePack.modules.turnTracker && hasSeatedPlayers && (
-            <button
-              type="button"
-              onClick={() => {
-                play('tap');
-                onAdvanceTurn();
-              }}
-              className="btn-tactile btn-tactile-emerald inline-flex min-h-[48px] items-center gap-1.5 rounded-2xl px-4 py-2 text-sm font-extrabold"
-            >
-              <span>{t.assisted.nextTurn}</span>
-              <ChevronRight className="h-4 w-4" />
-            </button>
-          )}
-
-          {activePack.modules.reverseDirection && (
-            <button
-              type="button"
-              onClick={() => {
-                play('tap');
-                onReverseDirection();
-              }}
-              className="btn-tactile btn-tactile-surface inline-flex min-h-[48px] items-center gap-1.5 rounded-2xl px-3.5 py-2 text-sm font-bold"
-              title={t.assisted.reverse}
-            >
-              <ArrowLeftRight className="h-4 w-4 text-rose-400" />
-              <span className="font-mono text-base font-extrabold">
-                {tabletop?.turnDirection === -1 ? '↺' : '↻'}
-              </span>
-            </button>
-          )}
-
-          <button
-            type="button"
-            onClick={() => {
-              play('shuffle');
-              onShuffleDeck();
-            }}
-            disabled={communityCards.length === 0}
-            className="btn-tactile btn-tactile-surface inline-flex min-h-[48px] items-center gap-1.5 rounded-2xl px-3.5 py-2 text-sm font-bold disabled:opacity-35"
-          >
-            <Shuffle className="h-4 w-4 text-[var(--zark-accent)]" />
-            <span className="hidden sm:inline">{t.tabletop.shuffle}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              play('shuffle');
-              onRecallAll();
-            }}
-            className="btn-tactile btn-tactile-surface flex h-12 w-12 items-center justify-center rounded-2xl"
-            title={t.tabletop.recallAll}
-          >
-            <RotateCcw className="h-5 w-5 text-[var(--zark-accent)]" />
-          </button>
-
-          {activePack.modules.diceTray && onRollDice && (
-            <button
-              type="button"
-              onClick={() => {
-                play('tap');
-                setDiceTrayOpen((v) => !v);
-              }}
-              className={`btn-tactile inline-flex min-h-[48px] items-center gap-1.5 rounded-2xl px-3.5 py-2 text-sm font-extrabold ${
-                diceTrayOpen ? 'btn-tactile-gold' : 'btn-tactile-surface'
-              }`}
-            >
-              <Dices className="h-5 w-5" />
-              {t.board.diceTray}
-            </button>
-          )}
-
-          <QuickItemScaleButtons />
-
-          {onToggleFlatTableRotate && (
-            <button
-              type="button"
-              onClick={onToggleFlatTableRotate}
-              className={`btn-tactile flex h-12 w-12 items-center justify-center rounded-2xl ${
-                flatTableRotate ? 'btn-tactile-emerald' : 'btn-tactile-surface'
-              }`}
-              title={t.tabletop.flatTableMode}
-            >
-              <RotateCw className="h-5 w-5" />
-            </button>
-          )}
-        </div>
-      </div>
-
-      {/* Inline Quick Player Picker Bar for Award Pot or Claim Trick */}
-      {pickerMode !== 'none' && (
-        <div className="zark-panel relative z-30 flex shrink-0 flex-wrap items-center justify-between gap-2.5 border-b-2 px-4 py-3 text-sm">
+      {/* 2. Inline Award Pot / Claim Trick Player Picker (z-30, hidden in Zen Mode) */}
+      {!zenMode && pickerMode !== 'none' && (
+        <div
+          className={`zark-panel relative z-30 flex shrink-0 flex-wrap items-center justify-between border-b-2 text-sm ${
+            compactCenterToolbar ? 'gap-[8px] px-[10px] py-[6px]' : 'gap-2.5 px-3 py-2.5 sm:px-4'
+          }`}
+        >
           <span className="font-display text-base font-bold text-[var(--zark-text)]">
             {pickerMode === 'award_pot' ? t.assisted.awardPotTo : t.assisted.claimTrickFor}:
           </span>
@@ -563,156 +1109,521 @@ export function CommunityTableSurface({
                   type="button"
                   onClick={() => {
                     play('win');
-                    if (pickerMode === 'award_pot') onAwardPot(p.id);
-                    if (pickerMode === 'claim_trick') onClaimTrick(p.id);
+                    if (pickerMode === 'award_pot') {
+                      suppressResetChipsUntilRef.current = 0;
+                      if ((tabletop?.pot ?? 0) > 0) {
+                        triggerCelebration();
+                      }
+                      onAwardPot(p.id);
+                    }
+                    if (pickerMode === 'claim_trick') {
+                      onClaimTrick(p.id);
+                    }
                     setPickerMode('none');
                   }}
-                  className="btn-tactile inline-flex min-h-[46px] items-center gap-2 rounded-2xl border-2 bg-[var(--zark-panel-alt)] px-3.5 py-1.5 text-sm font-extrabold text-[var(--zark-text)] hover:scale-105"
+                  className="btn-tactile inline-flex min-h-[48px] min-w-[48px] items-center gap-2 rounded-2xl border-2 bg-[var(--zark-panel-alt)] px-3.5 py-1.5 text-sm font-extrabold text-[var(--zark-text)] hover:scale-105"
                   style={{ borderColor: accent.hex }}
                 >
-                  <PlayerAvatarIcon avatarId={p.avatarId} className="h-6 w-6" />
-                  {p.name}
+                  <PlayerAvatarIcon avatarId={p.avatarId} className="h-6 w-6 shrink-0" />
+                  <span>{p.name}</span>
                 </button>
               );
             })}
-            {pickerMode === 'award_pot' && (
-              <button
-                type="button"
-                onClick={() => {
-                  onResetChips();
-                  setPickerMode('none');
-                }}
-                className="btn-tactile btn-tactile-surface min-h-[46px] rounded-2xl px-3.5 py-1.5 text-sm font-bold"
-              >
-                {t.assisted.resetChips}
-              </button>
-            )}
+
+            <button
+              type="button"
+              onClick={() => {
+                play('tap');
+                setPickerMode('none');
+              }}
+              aria-label={t.assisted.close}
+              title={t.assisted.close}
+              className="btn-tactile btn-tactile-surface flex min-h-[48px] min-w-[48px] shrink-0 items-center justify-center rounded-2xl"
+            >
+              <X className="h-5 w-5" aria-hidden="true" />
+            </button>
           </div>
         </div>
       )}
 
-      {/* Reusable 1-6 Dice Tray Widget (Freeplay Sandbox) */}
-      {diceTrayOpen && activePack.modules.diceTray && tabletop && onRollDice && onToggleDieLock && onSetDiceCount && (
-        <DiceTrayWidget
-          diceState={tabletop.dice}
-          onRoll={onRollDice}
-          onToggleLock={onToggleDieLock}
-          onSetCount={onSetDiceCount}
-          onClose={() => setDiceTrayOpen(false)}
-        />
-      )}
+      {/* 3. Reusable 1-6 Dice Tray Widget (z-30 inside DiceTrayWidget, hidden in Zen Mode) */}
+      {!zenMode &&
+        diceTrayOpen &&
+        activePack.modules.diceTray &&
+        tabletop &&
+        onRollDice &&
+        onToggleDieLock &&
+        onSetDiceCount && (
+          <DiceTrayWidget
+            diceState={tabletop.dice}
+            compact={compact}
+            onRoll={onRollDice}
+            onToggleLock={onToggleDieLock}
+            onSetCount={onSetDiceCount}
+            onClose={() => setDiceTrayOpen(false)}
+          />
+        )}
 
-      {/* Interactive Multi-Touch Card Felt Surface */}
+      {/* 4. Felt Stage Wrapper: isolated z-0 card plane + sibling z-20 HUD overlays */}
       <div
-        ref={surfaceRef}
-        className={`relative min-h-0 flex-1 touch-none select-none overflow-visible ${
-          compact ? 'min-h-[240px]' : ''
+        className={`relative flex flex-1 flex-col ${
+          compact
+            ? textScale >= 1.3
+              ? 'min-h-[210px]'
+              : 'min-h-[150px] sm:min-h-[185px]'
+            : 'min-h-0'
         }`}
       >
-        {/* Declarative Gold-Trimmed Felt Mat Zones */}
-        {activePack.zones.map((zone) => {
-          const isPot = zone.kind === 'pot';
-          return (
-            <div
-              key={zone.id}
-              className={`pointer-events-none absolute flex flex-col items-center rounded-2xl border-2 border-dashed ${
-                isPot
-                  ? 'justify-center border-amber-300/75 bg-amber-400/15 shadow-[inset_0_0_24px_rgba(251,191,36,0.2)]'
-                  : zone.kind === 'trump' || zone.kind === 'blind'
-                    ? 'justify-start border-amber-200/50 bg-black/15 pt-1.5'
-                    : 'justify-start border-white/25 bg-black/15 pt-1.5'
-              }`}
-              style={{
-                left: `${zone.x * 100}%`,
-                top: `${zone.y * 100}%`,
-                width: `${zone.w * 100}%`,
-                height: `${zone.h * 100}%`,
-                transform: 'translate(-50%, -50%)',
-              }}
-            >
-              {isPot ? (
-                <div className="flex items-center gap-2.5 text-amber-100">
-                  <PokerChipSvg label="$" color="amber" size={34} />
-                  <div className="text-left">
-                    <div className="text-xs font-extrabold uppercase tracking-widest text-amber-200">
-                      {t.zones.pot}
-                    </div>
-                    <div className="font-display text-xl font-bold leading-none text-white">
-                      {(tabletop?.pot ?? 0).toLocaleString()}
+        {/* 4A. Isolated Multi-Touch Card Felt Surface (`isolate z-0` traps ALL card zIndex!) */}
+        <div
+          ref={surfaceRef}
+          onPointerDown={() => setSelectedCardId(null)}
+          className="relative isolate z-0 min-h-0 flex-1 touch-none select-none overflow-visible"
+        >
+          {/* Declarative Gold-Trimmed Felt Mat Zones */}
+          {activePack.zones.map((zone) => {
+            const isPot = zone.kind === 'pot';
+            return (
+              <div
+                key={zone.id}
+                className={`pointer-events-none absolute flex flex-col items-center rounded-2xl border-2 border-dashed ${
+                  isPot
+                    ? 'justify-center border-amber-300/75 bg-amber-400/15 shadow-[inset_0_0_24px_rgba(251,191,36,0.2)]'
+                    : zone.kind === 'trump' || zone.kind === 'blind'
+                      ? 'justify-start border-amber-200/50 bg-black/15 pt-1.5'
+                      : 'justify-start border-white/25 bg-black/15 pt-1.5'
+                }`}
+                style={{
+                  left: `${zone.x * 100}%`,
+                  top: `${zone.y * 100}%`,
+                  width: `${zone.w * 100}%`,
+                  height: `${zone.h * 100}%`,
+                  transform: 'translate(-50%, -50%)',
+                }}
+              >
+                {isPot ? (
+                  <div className="flex items-center gap-2.5 text-amber-100">
+                    <PokerChipSvg label="$" color="amber" size={potChipSize} />
+                    <div className="text-left">
+                      <div className="text-xs font-extrabold uppercase tracking-widest text-amber-200">
+                        {t.zones.pot}
+                      </div>
+                      <div
+                        className="font-display font-bold leading-none text-white tabular-nums"
+                        style={{ fontSize: `${potAmountFontPx}px` }}
+                      >
+                        {(tabletop?.pot ?? 0).toLocaleString()}
+                      </div>
                     </div>
                   </div>
-                </div>
-              ) : (
-                <span className="font-display text-xs font-bold uppercase tracking-widest text-white/65">
-                  {t.zones[zone.kind]}
+                ) : (
+                  <span className="font-display rounded-md bg-black/30 px-2 py-0.5 text-xs font-bold uppercase tracking-widest text-white">
+                    {t.zones[zone.kind]}
+                  </span>
+                )}
+              </div>
+            );
+          })}
+
+          {/* Empty table prompt */}
+          {communityCards.length === 0 && (
+            <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-6 text-center">
+              <Sparkles className="h-7 w-7 text-amber-300/80" aria-hidden="true" />
+              <p className="mt-2 max-w-sm text-base font-bold text-white/85">
+                {t.tabletop.emptyTableHint}
+              </p>
+            </div>
+          )}
+
+          {/* Rendered Handcrafted Community Cards */}
+          {visibleCards.map((card) => {
+            const override = localOverrides[card.id];
+            const rawX = override ? override.x : card.x;
+            const rawY = override ? override.y : card.y;
+            const isLocalDrag = Boolean(override);
+            const isRemoteDrag = Boolean(card.lockedBy);
+            const displayRotation = getCardDisplayRotation(card, localFlatRotate);
+            const bounds = getCardBounds(card.lastOriginEdge, displayRotation);
+            const displayX = isLocalDrag ? rawX : clamp(rawX, bounds.minX, bounds.maxX);
+            const displayY = isLocalDrag ? rawY : clamp(rawY, bounds.minY, bounds.maxY);
+            const isSelected = Boolean(activeSelectedCard && activeSelectedCard.id === card.id);
+
+            return (
+              <div
+                key={card.id}
+                onPointerDown={(e) => handleCardPointerDown(e, card)}
+                onPointerMove={handleCardPointerMove}
+                onPointerUp={(e) => finishCardPointer(e, false)}
+                onPointerCancel={(e) => finishCardPointer(e, true)}
+                className={`card-enter absolute touch-none ${
+                  isLocalDrag ? 'cursor-grabbing' : 'cursor-grab'
+                }`}
+                style={{
+                  left: `${displayX * 100}%`,
+                  top: `${displayY * 100}%`,
+                  zIndex: isLocalDrag ? 9999 : card.zIndex,
+                  transform: `translate(-50%, -50%) rotate(${displayRotation}deg) scale(${
+                    (isLocalDrag ? 1.08 : 1) * effectiveCardScale
+                  })`,
+                  transition: isLocalDrag
+                    ? 'none'
+                    : 'left 140ms cubic-bezier(0.22, 1, 0.36, 1), top 140ms cubic-bezier(0.22, 1, 0.36, 1), transform 160ms ease-out',
+                }}
+              >
+                <PlayingCard
+                  face={card.face}
+                  faceUp={card.faceUp}
+                  backStyle={card.backStyle}
+                  fourColorSuits={fourColorSuits}
+                  size={compact ? 'sm' : 'md'}
+                  selected={isSelected}
+                  dragging={isLocalDrag || isRemoteDrag}
+                  dragAccentId={card.lockedBy?.accentId ?? (isLocalDrag ? 'amber' : undefined)}
+                  stackBadge={card.id === topDrawCardId ? drawPileCount : undefined}
+                />
+              </div>
+            );
+          })}
+        </div>
+
+        {/* 4B. Sibling Felt HUD Overlay Layer (z-20 — NEVER obscured by z-0 cards!) */}
+        <div className="pointer-events-none absolute inset-0 z-20">
+          {/* Top-Center Slot: Floating Turn Spotlight Pill OR 0-Player QR Guidance Chip */}
+          {!zenMode && !hideTurnSpotlight && hasSeatedPlayers && turnPlayer && turnAccent && (
+            <div
+              data-turn-spotlight="true"
+              aria-live="polite"
+              className={`absolute left-1/2 flex max-w-[calc(100%-16px)] -translate-x-1/2 items-center overflow-hidden rounded-full border-2 bg-[var(--zark-panel-solid)] shadow-xl ${
+                compactCenterSpotlight
+                  ? 'top-[6px] gap-[8px] px-[12px] py-[4px]'
+                  : 'top-2 gap-2 px-3 py-1.5'
+              }`}
+              style={{
+                borderColor: turnAccent.hex,
+                boxShadow: `0 4px 18px ${turnAccent.glow}`,
+              }}
+            >
+              <span
+                className={`flex shrink-0 items-center justify-center rounded-full border-2 border-white/80 shadow-sm ${
+                  compactCenterSpotlight ? 'h-[28px] w-[28px]' : 'h-7 w-7'
+                }`}
+                style={{ backgroundColor: turnAccent.hex }}
+              >
+                <PlayerAvatarIcon
+                  avatarId={turnPlayer.avatarId}
+                  className={compactCenterSpotlight ? 'h-[20px] w-[20px]' : 'h-5 w-5'}
+                />
+              </span>
+              <span
+                className={`min-w-0 truncate font-extrabold text-[var(--zark-text)] ${
+                  compactCenterSpotlight
+                    ? 'max-w-[200px] text-[15px] leading-tight'
+                    : 'max-w-[130px] text-sm sm:max-w-[200px]'
+                }`}
+              >
+                {turnPlayer.name}
+              </span>
+              <span
+                className={`min-w-0 truncate font-extrabold uppercase tracking-wide text-[var(--zark-accent)] ${
+                  compactCenterSpotlight ? 'text-[13px] leading-tight' : 'text-xs'
+                }`}
+              >
+                {isMyTurn ? t.ux.yourTurn : t.ux.playerTurn}
+              </span>
+              <span
+                aria-hidden="true"
+                className={`shrink-0 font-mono font-extrabold text-[var(--zark-secondary)] ${
+                  compactCenterSpotlight ? 'text-[15px] leading-none' : 'text-sm'
+                }`}
+              >
+                {effectiveTurnDirection === -1 ? '↺' : '↻'}
+              </span>
+              {showRoundBadge && (
+                <span
+                  title={`${t.assisted.round} ${effectiveRoundNumber}`}
+                  className={`shrink-0 rounded-full border border-[var(--zark-border)] bg-[var(--zark-panel-alt)] font-mono font-extrabold tabular-nums text-[var(--zark-text-muted)] ${
+                    compactCenterSpotlight
+                      ? 'px-[8px] py-[2px] text-[12px] leading-none'
+                      : 'px-2 py-0.5 text-[11px]'
+                  }`}
+                >
+                  #{effectiveRoundNumber}
                 </span>
               )}
             </div>
-          );
-        })}
+          )}
 
-        {/* Empty table prompt */}
-        {communityCards.length === 0 && (
-          <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-6 text-center">
-            <Sparkles className="h-7 w-7 text-amber-300/80" />
-            <p className="mt-2 max-w-sm text-base font-bold text-white/80">
-              {t.tabletop.emptyTableHint}
-            </p>
-          </div>
-        )}
-
-        {/* Rendered Handcrafted Community Cards */}
-        {visibleCards.map((card) => {
-          const override = localOverrides[card.id];
-          const x = override ? override.x : card.x;
-          const y = override ? override.y : card.y;
-          const isLocalDrag = Boolean(override);
-          const isRemoteDrag = Boolean(card.lockedBy);
-
-          return (
-            <div
-              key={card.id}
-              onPointerDown={(e) => handleCardPointerDown(e, card)}
-              onPointerMove={handleCardPointerMove}
-              onPointerUp={(e) => finishCardPointer(e, false)}
-              onPointerCancel={(e) => finishCardPointer(e, true)}
-              className={`card-enter absolute touch-none ${
-                isLocalDrag ? 'cursor-grabbing' : 'cursor-grab'
-              }`}
-              style={{
-                left: `${x * 100}%`,
-                top: `${y * 100}%`,
-                zIndex: isLocalDrag ? 9999 : card.zIndex,
-                transform: `translate(-50%, -50%) rotate(${card.rotation}deg) scale(${
-                  (isLocalDrag ? 1.08 : 1) * itemScale
-                })`,
-                transition: isLocalDrag
-                  ? 'none'
-                  : 'left 140ms cubic-bezier(0.22, 1, 0.36, 1), top 140ms cubic-bezier(0.22, 1, 0.36, 1), transform 160ms ease-out',
-              }}
-            >
-              <PlayingCard
-                face={card.face}
-                faceUp={card.faceUp}
-                backStyle={card.backStyle}
-                fourColorSuits={fourColorSuits}
-                size={compact ? 'sm' : 'md'}
-                dragging={isLocalDrag || isRemoteDrag}
-                dragAccentId={card.lockedBy?.accentId ?? (isLocalDrag ? 'amber' : undefined)}
-                stackBadge={card.id === topDrawCardId ? drawPileCount : undefined}
-              />
+          {!zenMode && !hasSeatedPlayers && handleOpenQr && (
+            <div className="absolute left-1/2 top-2 max-w-[calc(100%-1rem)] -translate-x-1/2">
+              <button
+                type="button"
+                onClick={() => {
+                  play('tap');
+                  handleOpenQr();
+                }}
+                className="btn-tactile btn-tactile-gold pointer-events-auto inline-flex min-h-[48px] min-w-[48px] items-center gap-2 rounded-full px-4 py-2 text-sm font-extrabold shadow-xl"
+              >
+                <QrCode className="h-5 w-5 shrink-0" aria-hidden="true" />
+                <span className="truncate">{t.ux.scanQrToDeal}</span>
+              </button>
             </div>
-          );
-        })}
+          )}
 
-        {/* Split-Mode Pull-Down Target Banner (Phones-Only REQ-001) */}
-        {anyPullBelow && (
-          <div className="pointer-events-none absolute inset-x-3 bottom-3 z-50 flex items-center justify-center gap-2 rounded-2xl border-2 border-amber-300 bg-amber-500/90 px-4 py-2.5 text-sm font-extrabold text-[#1f1408] shadow-xl">
-            <ArrowDown className="h-5 w-5 animate-bounce" />
-            {t.tabletop.dropToPullHand}
-          </div>
-        )}
+          {/* Bottom Controls Row: Seated Tap-to-Pull Accessibility Button + Dismissible Flip Tip */}
+          {!anyPullBelow && (
+            <div className="absolute inset-x-2 bottom-2 flex flex-wrap items-end justify-between gap-2">
+              {!zenMode && isCurrentPlayerSeated && communityCards.length > 0 ? (
+                <button
+                  type="button"
+                  onClick={handleTapPullToHand}
+                  className={`btn-tactile pointer-events-auto inline-flex min-h-[48px] min-w-[48px] items-center gap-1.5 rounded-2xl px-3.5 py-2 text-sm font-extrabold shadow-lg ${
+                    activeSelectedCard ? 'btn-tactile-gold' : 'btn-tactile-surface'
+                  }`}
+                >
+                  <ArrowDown className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>{t.ux.pullToHand}</span>
+                </button>
+              ) : (
+                <span />
+              )}
+
+              {!zenMode && !compact && !flipTipDismissed && communityCards.length > 0 && (
+                <div className="pointer-events-auto inline-flex max-w-full items-center gap-2 rounded-2xl border-2 border-[var(--zark-border-strong)] bg-[var(--zark-panel-solid)]/95 py-1 pl-3 pr-1 text-xs font-bold text-[var(--zark-text)] shadow-xl backdrop-blur-md">
+                  <span className="leading-snug">{t.ux.doubleTapFlipTip}</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      play('tap');
+                      dismissFlipTip();
+                    }}
+                    className="btn-tactile btn-tactile-surface inline-flex min-h-[48px] min-w-[48px] shrink-0 items-center justify-center rounded-xl px-3 text-xs font-extrabold"
+                  >
+                    {t.ux.dismissTip}
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Split-Mode Pull-Down Target Banner (z-20 strictly above z-0 cards!) */}
+          {anyPullBelow && (
+            <div className="pointer-events-none absolute inset-x-3 bottom-3 flex items-center justify-center gap-2 rounded-2xl border-2 border-amber-300 bg-amber-500/95 px-4 py-2.5 text-sm font-extrabold text-[#1f1408] shadow-xl">
+              <ArrowDown className="h-5 w-5 animate-bounce" aria-hidden="true" />
+              <span>{t.tabletop.dropToPullHand}</span>
+            </div>
+          )}
+        </div>
       </div>
+
+      {/* 5. Portaled 1-Tap "Table Controls" Sheet (z-50 on document.body -> NEVER clips!) */}
+      {!zenMode &&
+        controlsOpen &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-50 flex items-end justify-center bg-black/65 backdrop-blur-sm sm:items-center zark-safe-all"
+            onClick={closeControlsSheet}
+          >
+            <div
+              ref={controlsDialogRef}
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby={controlsTitleId}
+              className="zark-panel max-h-[90dvh] w-full max-w-lg overflow-y-auto overscroll-contain rounded-3xl border-2 p-4 shadow-2xl sm:p-5"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {/* Sheet Header */}
+              <div className="mb-4 flex min-w-0 flex-wrap items-center justify-between gap-2 border-b border-[var(--zark-border)] pb-3">
+                <div className="flex min-w-0 flex-1 items-center gap-2">
+                  <Settings2
+                    className="h-5 w-5 shrink-0 text-[var(--zark-accent)]"
+                    aria-hidden="true"
+                  />
+                  <h2
+                    id={controlsTitleId}
+                    className="font-display truncate text-lg font-bold text-[var(--zark-text)]"
+                  >
+                    {t.ux.tableControls}
+                  </h2>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    play('tap');
+                    closeControlsSheet();
+                  }}
+                  aria-label={t.ux.closeDialog}
+                  title={t.ux.closeDialog}
+                  className="btn-tactile btn-tactile-surface flex min-h-[48px] min-w-[48px] shrink-0 items-center justify-center rounded-2xl"
+                >
+                  <X className="h-5 w-5" aria-hidden="true" />
+                </button>
+              </div>
+
+              <div className="flex min-w-0 flex-col gap-4">
+                {/* Group 1: Deal & Shuffle (+ 0-Player QR CTA) */}
+                <div className="flex min-w-0 flex-wrap items-center gap-2.5">
+                  <div className="inline-flex max-w-full min-h-[48px] flex-wrap items-center overflow-hidden rounded-2xl border-2 border-[var(--zark-border)] bg-[var(--zark-panel-alt)]">
+                    <span className="px-2.5 text-sm font-bold text-[var(--zark-text-muted)]">
+                      {t.tabletop.dealLabel}
+                    </span>
+                    {[1, 5].map((count) => (
+                      <button
+                        key={count}
+                        type="button"
+                        disabled={!hasSeatedPlayers || communityCards.length === 0}
+                        onClick={() => {
+                          play('card');
+                          onDealCards(count);
+                        }}
+                        aria-label={`${t.tabletop.dealLabel} +${count}`}
+                        className="flex min-h-[48px] min-w-[48px] items-center justify-center border-l border-[var(--zark-border)] px-3 font-mono text-sm font-extrabold text-[var(--zark-text)] transition hover:bg-[var(--zark-accent-soft)] disabled:opacity-35"
+                      >
+                        +{count}
+                      </button>
+                    ))}
+                  </div>
+
+                  <button
+                    type="button"
+                    disabled={communityCards.length === 0}
+                    onClick={() => {
+                      play('shuffle');
+                      onShuffleDeck();
+                      handleNotify(t.tabletop.shuffle);
+                    }}
+                    className="btn-tactile btn-tactile-surface inline-flex min-h-[48px] min-w-[48px] max-w-full items-center gap-2 rounded-2xl px-4 py-2 text-sm font-extrabold disabled:opacity-35"
+                  >
+                    <Shuffle
+                      className="h-4 w-4 shrink-0 text-[var(--zark-accent)]"
+                      aria-hidden="true"
+                    />
+                    <span>{t.tabletop.shuffle}</span>
+                  </button>
+
+                  {!hasSeatedPlayers && handleOpenQr && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        play('tap');
+                        closeControlsSheet();
+                        handleOpenQr();
+                      }}
+                      className="btn-tactile btn-tactile-gold inline-flex min-h-[48px] min-w-[48px] max-w-full items-center gap-2 rounded-2xl px-4 py-2 text-sm font-extrabold"
+                    >
+                      <QrCode className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      <span>{t.ux.scanQrToDeal}</span>
+                    </button>
+                  )}
+                </div>
+
+                {/* Group 2: Display & Surface (Flat Table Rotate + Quick Item Scale) */}
+                <div className="flex min-w-0 flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-[var(--zark-border)] bg-[var(--zark-panel-alt)]/60 p-3">
+                  <button
+                    type="button"
+                    aria-pressed={localFlatRotate}
+                    onClick={handleToggleFlatTableRotate}
+                    className={`btn-tactile inline-flex min-h-[48px] min-w-[48px] max-w-full items-center gap-2 rounded-2xl px-3.5 py-2 text-sm font-extrabold ${
+                      localFlatRotate ? 'btn-tactile-emerald' : 'btn-tactile-surface'
+                    }`}
+                  >
+                    <RotateCw className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span>{t.tabletop.flatTableMode}</span>
+                  </button>
+
+                  <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
+                    <span className="min-w-0 text-xs font-bold text-[var(--zark-text-muted)]">
+                      {t.displayScale.itemSize}
+                    </span>
+                    <QuickItemScaleButtons />
+                  </div>
+                </div>
+
+                {/* Group 3: 2-Tap Confirmed Actions */}
+                <div className="grid min-w-0 grid-cols-1 gap-2.5 border-t border-[var(--zark-border)] pt-3 sm:grid-cols-2">
+                  {activePack.id !== 'sandbox' &&
+                    renderConfirmedActionButton({
+                      id: 'new_round',
+                      label: t.assisted.newRound,
+                      icon: RefreshCw,
+                      toneClass: 'btn-tactile-gold',
+                      primaryHeight: true,
+                      onConfirm: () => {
+                        play('shuffle');
+                        onNewRound();
+                        handleNotify(t.assisted.newRound);
+                      },
+                    })}
+
+                  {renderConfirmedActionButton({
+                    id: 'recall_all',
+                    label: t.tabletop.recallAll,
+                    icon: RotateCcw,
+                    toneClass: 'btn-tactile-surface',
+                    onConfirm: () => {
+                      play('shuffle');
+                      onRecallAll();
+                      handleNotify(t.tabletop.recallAll);
+                    },
+                  })}
+
+                  {(activePack.id === 'sandbox' || activePack.id === 'mau-mau') && (
+                    <>
+                      {renderConfirmedActionButton({
+                        id: 'deck_52',
+                        label: t.tabletop.deck52,
+                        icon: Layers,
+                        toneClass:
+                          tabletop?.deckPreset === 'standard-52'
+                            ? 'btn-tactile-gold'
+                            : 'btn-tactile-surface',
+                        onConfirm: () => {
+                          play('shuffle');
+                          onSpawnDeck('standard-52');
+                          handleNotify(t.tabletop.deck52);
+                        },
+                      })}
+
+                      {renderConfirmedActionButton({
+                        id: 'deck_32',
+                        label: t.tabletop.deck32,
+                        icon: Layers,
+                        toneClass:
+                          tabletop?.deckPreset === 'skat-32'
+                            ? 'btn-tactile-gold'
+                            : 'btn-tactile-surface',
+                        onConfirm: () => {
+                          play('shuffle');
+                          onSpawnDeck('skat-32');
+                          handleNotify(t.tabletop.deck32);
+                        },
+                      })}
+                    </>
+                  )}
+
+                  {activePack.modules.chipsPot &&
+                    renderConfirmedActionButton({
+                      id: 'reset_chips',
+                      label: t.assisted.resetChips,
+                      icon: Coins,
+                      toneClass: 'btn-tactile-surface',
+                      onConfirm: () => {
+                        play('tap');
+                        onResetChips();
+                        handleNotify(t.assisted.resetChips);
+                      },
+                    })}
+                </div>
+              </div>
+            </div>
+          </div>,
+          document.body,
+        )}
+
+      {/* 6. Portaled Celebration Confetti (z-50 on document.body) */}
+      {celebrating &&
+        typeof document !== 'undefined' &&
+        createPortal(<ConfettiBurst active={true} />, document.body)}
     </div>
   );
 }

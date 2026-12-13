@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import { EyeOff } from 'lucide-react';
 import {
   getSeatAccent,
@@ -8,8 +9,9 @@ import {
   type ColorCardColor,
   type ColorCardValue,
 } from '@zark/shared';
+import { useI18n } from '../i18n';
 
-interface PlayingCardProps {
+export interface PlayingCardProps {
   face?: CardFace;
   faceUp: boolean;
   backStyle?: CardBackStyle;
@@ -174,7 +176,7 @@ function CourtEmblem({ rank, suit, color }: { rank: CardRank; suit: CardSuit; co
   }
 
   return (
-    <div className="flex h-full w-full flex-col items-center justify-center px-3 py-4">
+    <div className="flex h-full w-full flex-col items-center justify-center px-[10px] py-[14px]">
       <div
         className="flex h-[68%] w-[74%] flex-col items-center justify-center gap-0.5 rounded-xl border-2"
         style={{
@@ -247,7 +249,7 @@ const COLOR_CARD_STYLE: Record<
     glow: '#34d399',
   },
   yellow: {
-    bg: 'from-[#fde047] via-[#f59e0b] to-[#b45309]',
+    bg: 'from-[#f59e0b] via-[#eab308] to-[#b45309]',
     rim: 'border-amber-100',
     glow: '#fbbf24',
   },
@@ -284,28 +286,53 @@ const SIZE_CLASSES: Record<
     cornerSuit: string;
     pipSize: string;
     colorCenter: string;
+    specialLabel: string;
   }
 > = {
   sm: {
     box: 'h-[92px] w-[66px] rounded-xl',
     cornerRank: 'text-[13px] leading-none',
-    cornerSuit: 'h-2.5 w-2.5',
-    pipSize: 'h-2.5 w-2.5',
-    colorCenter: 'text-2xl',
+    cornerSuit: 'h-[10px] w-[10px]',
+    pipSize: 'h-[10px] w-[10px]',
+    colorCenter: 'text-[22px] leading-none',
+    specialLabel: 'text-[8px] tracking-tight',
   },
   md: {
     box: 'h-[120px] w-[86px] rounded-2xl',
     cornerRank: 'text-[16px] leading-none',
-    cornerSuit: 'h-3.5 w-3.5',
-    pipSize: 'h-3.5 w-3.5',
-    colorCenter: 'text-3xl',
+    cornerSuit: 'h-[14px] w-[14px]',
+    pipSize: 'h-[14px] w-[14px]',
+    colorCenter: 'text-[28px] leading-none',
+    specialLabel: 'text-[9.5px] tracking-wide',
   },
   lg: {
     box: 'h-[144px] w-[104px] rounded-2xl',
     cornerRank: 'text-[19px] leading-none',
-    cornerSuit: 'h-4 w-4',
-    pipSize: 'h-4 w-4',
-    colorCenter: 'text-4xl',
+    cornerSuit: 'h-[16px] w-[16px]',
+    pipSize: 'h-[16px] w-[16px]',
+    colorCenter: 'text-[36px] leading-none',
+    specialLabel: 'text-[11px] tracking-wider',
+  },
+};
+
+const OWNER_PEEK_STYLES: Record<
+  'sm' | 'md' | 'lg',
+  { overlay: string; badge: string; icon: string }
+> = {
+  sm: {
+    overlay: 'px-[3px]',
+    badge: 'gap-[2px] rounded-[10px] border-[1.5px] px-[4px] py-[4px] text-[8.5px]',
+    icon: 'h-[11px] w-[11px]',
+  },
+  md: {
+    overlay: 'px-[3px]',
+    badge: 'gap-[2.5px] rounded-[12px] border-[1.5px] px-[5px] py-[4px] text-[9.5px]',
+    icon: 'h-[12px] w-[12px]',
+  },
+  lg: {
+    overlay: 'px-[5px]',
+    badge: 'gap-[3px] rounded-[12px] border-2 px-[7px] py-[5px] text-[10.5px]',
+    icon: 'h-[13px] w-[13px]',
   },
 };
 
@@ -346,7 +373,11 @@ export function PlayingCard({
   dragAccentId,
   stackBadge,
 }: PlayingCardProps) {
+  const { t } = useI18n();
+  const rawId = useId();
+  const patternId = `zark-filigree-${backStyle}-${rawId.replace(/:/g, '')}`;
   const dims = SIZE_CLASSES[size];
+  const ownerPeekStyle = OWNER_PEEK_STYLES[size];
   const backTheme = BACK_THEMES[backStyle];
   const showFront = Boolean(face && (faceUp || ownerPeek));
   const isHiddenPlayInHand = ownerPeek && !faceUp;
@@ -370,18 +401,18 @@ export function PlayingCard({
 
           {/* Jumbo Corner Indices */}
           <span
-            className={`font-display absolute left-2 top-1.5 font-black drop-shadow-[0_2px_2px_rgba(0,0,0,0.45)] ${dims.cornerRank}`}
+            className={`font-display absolute left-[7px] top-[5px] font-black drop-shadow-[0_2px_3px_rgba(0,0,0,0.68)] ${dims.cornerRank}`}
           >
             {symbol}
           </span>
           <span
-            className={`font-display absolute bottom-1.5 right-2 rotate-180 font-black drop-shadow-[0_2px_2px_rgba(0,0,0,0.45)] ${dims.cornerRank}`}
+            className={`font-display absolute bottom-[5px] right-[7px] rotate-180 font-black drop-shadow-[0_2px_3px_rgba(0,0,0,0.68)] ${dims.cornerRank}`}
           >
             {symbol}
           </span>
 
           {/* Classic tilted glossy emblem oval */}
-          <div className="flex h-full w-full items-center justify-center p-2.5">
+          <div className="flex h-full w-full items-center justify-center p-[9px]">
             <div
               className={`flex h-[74%] w-[82%] -rotate-12 items-center justify-center rounded-full border-[3px] shadow-inner ${
                 isWild
@@ -390,7 +421,7 @@ export function PlayingCard({
               }`}
             >
               <span
-                className={`font-display rotate-12 font-black tracking-tight drop-shadow-[0_3px_3px_rgba(0,0,0,0.45)] ${dims.colorCenter}`}
+                className={`font-display rotate-12 font-black tracking-tight drop-shadow-[0_2px_3px_rgba(0,0,0,0.68)] ${dims.colorCenter}`}
               >
                 {symbol}
               </span>
@@ -406,17 +437,17 @@ export function PlayingCard({
         wizard: {
           bg: 'from-[#312e81] via-[#5b21b6] to-[#1e1b4b] border-amber-300 text-amber-200',
           code: 'W',
-          label: 'WIZARD',
+          label: t.ux.wizardCard,
         },
         jester: {
           bg: 'from-[#0369a1] via-[#0f766e] to-[#134e4a] border-sky-200 text-amber-100',
           code: '0',
-          label: 'JESTER',
+          label: t.ux.jesterCard,
         },
         joker: {
           bg: 'from-[#f59e0b] via-[#e11d48] to-[#7c3aed] border-amber-200 text-white',
           code: '★',
-          label: 'JOKER',
+          label: t.ux.jokerCard,
         },
       }[face.kind];
 
@@ -424,17 +455,19 @@ export function PlayingCard({
         <div
           className={`card-side overflow-hidden rounded-[inherit] border-[3px] bg-gradient-to-br ${spec.bg}`}
         >
-          <span className={`font-display absolute left-2 top-1.5 font-black ${dims.cornerRank}`}>
-            {spec.code}
-          </span>
           <span
-            className={`font-display absolute bottom-1.5 right-2 rotate-180 font-black ${dims.cornerRank}`}
+            className={`font-display absolute left-[7px] top-[5px] font-black drop-shadow-[0_1px_2px_rgba(0,0,0,0.6)] ${dims.cornerRank}`}
           >
             {spec.code}
           </span>
-          <div className="flex h-full w-full flex-col items-center justify-center gap-1 p-2">
+          <span
+            className={`font-display absolute bottom-[5px] right-[7px] rotate-180 font-black drop-shadow-[0_1px_2px_rgba(0,0,0,0.6)] ${dims.cornerRank}`}
+          >
+            {spec.code}
+          </span>
+          <div className="flex h-full w-full flex-col items-center justify-center gap-[2px] px-[3px] py-[6px]">
             {face.kind === 'wizard' && (
-              <svg viewBox="0 0 64 64" className="h-[52%] w-[64%]" aria-hidden="true">
+              <svg viewBox="0 0 64 64" className="h-[48%] w-[60%] shrink-0" aria-hidden="true">
                 <path
                   d="M14 48 L32 8 L50 48 Z"
                   fill="#4338ca"
@@ -447,7 +480,7 @@ export function PlayingCard({
               </svg>
             )}
             {face.kind === 'jester' && (
-              <svg viewBox="0 0 64 64" className="h-[52%] w-[64%]" aria-hidden="true">
+              <svg viewBox="0 0 64 64" className="h-[48%] w-[60%] shrink-0" aria-hidden="true">
                 <path
                   d="M10 30 Q20 12 32 32 Q44 12 54 30 L46 48 L18 48 Z"
                   fill="#fbbf24"
@@ -461,7 +494,7 @@ export function PlayingCard({
               </svg>
             )}
             {face.kind === 'joker' && (
-              <svg viewBox="0 0 64 64" className="h-[52%] w-[64%]" aria-hidden="true">
+              <svg viewBox="0 0 64 64" className="h-[48%] w-[60%] shrink-0" aria-hidden="true">
                 <path
                   d="M32 6 L39 22 L56 24 L43 36 L47 54 L32 45 L17 54 L21 36 L8 24 L25 22 Z"
                   fill="#fde047"
@@ -471,7 +504,9 @@ export function PlayingCard({
                 />
               </svg>
             )}
-            <span className="font-display text-[10px] font-bold tracking-wider opacity-95">
+            <span
+              className={`font-display max-w-full truncate text-center font-bold uppercase leading-tight opacity-95 drop-shadow-[0_1px_2px_rgba(0,0,0,0.55)] ${dims.specialLabel}`}
+            >
               {spec.label}
             </span>
           </div>
@@ -486,14 +521,14 @@ export function PlayingCard({
 
     return (
       <div
-        className="card-side overflow-hidden rounded-[inherit] border-2 border-[#d8c7ab] bg-gradient-to-br from-[#fffefb] via-[#fffaf0] to-[#f4ead7]"
+        className="card-side overflow-hidden rounded-[inherit] border-2 border-[#bfa882] bg-gradient-to-br from-[#fffefb] via-[#fffaf0] to-[#f4ead7]"
         style={{ color: suitHex }}
       >
         {/* Subtle Warm Linen Inner Frame */}
         <div className="pointer-events-none absolute inset-[3px] rounded-[inherit] border border-[#e8dcc6]" />
 
         {/* Jumbo Top-Left Index */}
-        <div className="absolute left-1.5 top-1.5 flex flex-col items-center gap-0.5 font-extrabold">
+        <div className="absolute left-[6px] top-[6px] flex flex-col items-center gap-[2px] font-extrabold">
           <span className={`font-display tracking-tighter ${dims.cornerRank}`}>{face.rank}</span>
           <SuitSvg suit={face.suit} color={suitHex} className={dims.cornerSuit} />
         </div>
@@ -520,7 +555,7 @@ export function PlayingCard({
         )}
 
         {/* Jumbo Bottom-Right Mirrored Index */}
-        <div className="absolute bottom-1.5 right-1.5 flex rotate-180 flex-col items-center gap-0.5 font-extrabold">
+        <div className="absolute bottom-[6px] right-[6px] flex rotate-180 flex-col items-center gap-[2px] font-extrabold">
           <span className={`font-display tracking-tighter ${dims.cornerRank}`}>{face.rank}</span>
           <SuitSvg suit={face.suit} color={suitHex} className={dims.cornerSuit} />
         </div>
@@ -569,10 +604,16 @@ export function PlayingCard({
 
           {/* Owner Peek Overlay when card is marked for Face-Down play */}
           {isHiddenPlayInHand && (
-            <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-slate-950/65 backdrop-blur-[1px]">
-              <span className="inline-flex items-center gap-1 rounded-full border-2 border-amber-300/80 bg-slate-950/90 px-2 py-1 text-xs font-bold text-amber-200 shadow">
-                <EyeOff className="h-3.5 w-3.5" />
-                {hiddenPlayLabel ?? 'Hidden'}
+            <div
+              className={`absolute inset-0 z-10 flex flex-col items-center justify-center bg-slate-950/65 backdrop-blur-[1px] ${ownerPeekStyle.overlay}`}
+            >
+              <span
+                className={`inline-flex max-w-full flex-col items-center justify-center border-amber-300/80 bg-slate-950/90 text-center font-bold leading-[1.15] text-amber-200 shadow ${ownerPeekStyle.badge}`}
+              >
+                <EyeOff className={`${ownerPeekStyle.icon} shrink-0`} aria-hidden="true" />
+                <span className="max-w-full break-words">
+                  {hiddenPlayLabel ?? t.ux.hiddenCardLabel}
+                </span>
               </span>
             </div>
           )}
@@ -580,7 +621,7 @@ export function PlayingCard({
 
         {/* BACK FACE (Ornate Heritage Filigree Pattern) */}
         <div
-          className={`card-side card-side-back overflow-hidden rounded-[inherit] border-2 bg-gradient-to-br p-1.5 ${backTheme.bg} ${backTheme.border}`}
+          className={`card-side card-side-back overflow-hidden rounded-[inherit] border-2 bg-gradient-to-br p-[6px] ${backTheme.bg} ${backTheme.border}`}
         >
           <div
             className="relative flex h-full w-full items-center justify-center overflow-hidden rounded-lg border-2"
@@ -592,7 +633,7 @@ export function PlayingCard({
             <svg viewBox="0 0 60 84" className="h-full w-full" aria-hidden="true">
               <defs>
                 <pattern
-                  id={`zark-filigree-${backStyle}`}
+                  id={patternId}
                   width="12"
                   height="12"
                   patternUnits="userSpaceOnUse"
@@ -607,7 +648,7 @@ export function PlayingCard({
                   <circle cx="6" cy="6" r="1.1" fill={backTheme.ornament} fillOpacity="0.45" />
                 </pattern>
               </defs>
-              <rect width="60" height="84" fill={`url(#zark-filigree-${backStyle})`} />
+              <rect width="60" height="84" fill={`url(#${patternId})`} />
               {/* Ornamental Center Medallion */}
               <ellipse
                 cx="30"
@@ -633,7 +674,7 @@ export function PlayingCard({
 
       {/* Large High-Contrast Stack Count Pill */}
       {typeof stackBadge === 'number' && stackBadge > 1 && (
-        <span className="font-display pointer-events-none absolute -right-2.5 -top-2.5 z-20 flex min-h-[28px] min-w-[28px] items-center justify-center rounded-full border-2 border-[#fffdf7] bg-[#d97706] px-1.5 font-mono text-xs font-black text-white shadow-lg">
+        <span className="font-display pointer-events-none absolute -right-[8px] -top-[8px] z-20 flex min-h-[28px] min-w-[28px] items-center justify-center rounded-full border-2 border-[#fffdf7] bg-[#92400e] px-[6px] font-mono text-[12px] font-black leading-none text-white shadow-lg">
           {stackBadge}
         </span>
       )}

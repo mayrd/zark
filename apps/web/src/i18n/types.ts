@@ -1,4 +1,4 @@
-import type { RoomErrorCode, SupportedLocale, TableEdge } from '@zark/shared';
+import type { RoomErrorCode, SupportedLocale, TableEdge, TabletopErrorCode } from '@zark/shared';
 
 export type Locale = SupportedLocale;
 
@@ -267,8 +267,117 @@ export interface TranslationDict {
     tableSection: string;
     diagnosticsLink: string;
   };
-  errors: Record<RoomErrorCode, string> & {
+  errors: Record<RoomErrorCode | TabletopErrorCode, string> & {
     CONNECTION_LOST: string;
     ROOM_EXPIRED: string;
+    REMOVED_FROM_ROOM: string;
+  };
+  ux: {
+    // Group A: Start 3-mode & deep link
+    startCenterScreen: string;
+    startCenterScreenDesc: string;
+    startPhonesOnly: string;
+    startPhonesOnlyDesc: string;
+    roomPreviewOnline: string;
+    roomPreviewPhonesOnly: string;
+    roomPreviewNotFound: string;
+    roomPreviewChecking: string;
+    roomPreviewInGame: string;
+    roomPreviewInLobby: string;
+    normalizedCodeHint: string;
+    joinDirectlyCta: string;
+    quickJoinAs: string;
+
+    // Group B: Lobby
+    resumeActiveGame: string;
+    resumeActiveGameHint: string;
+    readyToPlay: string;
+    soloDemo: string;
+    needsPlayers: string;
+    tableSeatMapHint: string;
+    showQr: string;
+    hideQr: string;
+    enlargeQr: string;
+    joinUrlLabel: string;
+    shareInvite: string;
+    copyCode: string;
+    codeCopied: string;
+    linkCopied: string;
+    copyFailed: string;
+    editProfile: string;
+    hideProfile: string;
+    fullscreen: string;
+    exitFullscreen: string;
+    awayBadge: string;
+    removeAwayPlayer: string;
+    assignSeat: string;
+    unseatPlayer: string;
+
+    // Group C: Tabletop & Phones-Only
+    viewSplit: string;
+    viewTable: string;
+    viewHand: string;
+    tableControls: string;
+    cleanMode: string;
+    exitCleanMode: string;
+    yourTurn: string;
+    playerTurn: string;
+    tapAgainConfirm: string;
+    setWizardBid: string;
+    oneCardLeft: string;
+    scanQrToDeal: string;
+    tvConnectedToast: string;
+    tvDisconnectedToast: string;
+    hideTableAction: string;
+    allInConfirm: string;
+    pullToHand: string;
+    doubleTapFlipTip: string;
+    dismissTip: string;
+    spectateLabel: string;
+    seatControls: string;
+    emptyScoreboardHint: string;
+    liveBetLabel: string;
+    bidProgressLabel: string;
+    scoreShortLabel: string;
+    showGestures: string;
+    hideGestures: string;
+    moveCardLeft: string;
+    moveCardRight: string;
+    shortBack: string;
+    shortTable: string;
+    shortBoard: string;
+    shortScore: string;
+    shortSeat: string;
+    handLayoutRows: string;
+    handLayoutStrip: string;
+    handScrollHint: string;
+    yourSeatSection: string;
+
+    // Group D: Ludo & Pieces
+    cornerRed: string;
+    cornerBlue: string;
+    cornerGreen: string;
+    cornerYellow: string;
+    bonusRollBanner: string;
+    capturedBanner: string;
+    wizardCard: string;
+    jesterCard: string;
+    jokerCard: string;
+    dieAriaLabel: string;
+    hiddenCardLabel: string;
+
+    // Group E: Shell / Banners / Accessibility / Diagnostics
+    serverAndProxy: string;
+    refreshDiagnostics: string;
+    documentTitle: string;
+    reconnectingBanner: string;
+    offlineBanner: string;
+    removedFromRoomBanner: string;
+    dismissNotification: string;
+    keyboardShortcutsHint: string;
+    closeDialog: string;
+    shareRoomText: string;
+    shareRoomTitle: string;
+    seatRequiredError: string;
   };
 }

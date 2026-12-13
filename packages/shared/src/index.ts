@@ -117,6 +117,7 @@ export interface ServerToClientEvents {
   'diagnostics:clients': (count: number) => void;
   'room:state': (room: RoomState) => void;
   'room:closed': (payload: { code: string; reason: 'expired' | 'closed' }) => void;
+  'room:removed': (payload: { code: string; reason: 'removed_by_table' }) => void;
   'tabletop:state': (state: TabletopClientState) => void;
   'tabletop:card_moved': (event: CardLiveMovedEvent) => void;
 }

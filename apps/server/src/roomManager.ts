@@ -337,7 +337,10 @@ export class RoomManager {
     return { ok: true, room: this.serializePublicRoom(room) };
   }
 
-  leaveSeat(socketId: string, targetPlayerId?: string): RoomActionResponse {
+  leaveSeat(
+    socketId: string,
+    targetPlayerId?: string,
+  ): RoomActionResponse & { tabletopChanged?: boolean } {
     const binding = this.socketBindings.get(socketId);
     if (!binding) return { ok: false, error: 'NOT_IN_ROOM' };
 
@@ -350,15 +353,22 @@ export class RoomManager {
     const player = room.players.get(playerId);
     if (!player) return { ok: false, error: 'PLAYER_NOT_FOUND' };
 
+    const seatedBefore = this.getSeatedPlayerIds(room);
     const previousEdge = player.seat?.edge ?? null;
     player.seat = null;
     if (previousEdge) {
       this.repackEdgeSlots(room, previousEdge);
     }
+    const seatedAfter = this.getSeatedPlayerIds(room);
+    const tabletopChanged = room.tabletop.handlePlayerRemovedFromSeats(
+      playerId,
+      seatedBefore,
+      seatedAfter,
+    );
 
     room.updatedAt = Date.now();
     this.persistRoom(room);
-    return { ok: true, room: this.serializePublicRoom(room) };
+    return { ok: true, room: this.serializePublicRoom(room), tabletopChanged };
   }
 
   updateProfile(
@@ -397,7 +407,7 @@ export class RoomManager {
   removePlayer(
     socketId: string,
     targetPlayerId: string,
-  ): RoomActionResponse & { tabletopChanged?: boolean } {
+  ): RoomActionResponse & { tabletopChanged?: boolean; evictedSocketIds?: string[] } {
     const binding = this.socketBindings.get(socketId);
     if (!binding) return { ok: false, error: 'NOT_IN_ROOM' };
 
@@ -407,20 +417,36 @@ export class RoomManager {
     const target = room.players.get(targetPlayerId);
     if (!target) return { ok: false, error: 'PLAYER_NOT_FOUND' };
 
+    const seatedBefore = this.getSeatedPlayerIds(room);
     const previousEdge = target.seat?.edge ?? null;
-    for (const sockId of target.socketIds) {
-      room.tabletop.releaseLocksForSocket(sockId);
+    const evictedSocketIds = Array.from(target.socketIds);
+    let tabletopChanged = false;
+    for (const sockId of evictedSocketIds) {
+      if (room.tabletop.releaseLocksForSocket(sockId)) {
+        tabletopChanged = true;
+      }
       this.socketBindings.delete(sockId);
     }
-    const tabletopChanged = room.tabletop.returnPlayerCardsToTable(targetPlayerId);
+    if (room.tabletop.returnPlayerCardsToTable(targetPlayerId)) {
+      tabletopChanged = true;
+    }
     room.players.delete(targetPlayerId);
     if (previousEdge) {
       this.repackEdgeSlots(room, previousEdge);
     }
+    const seatedAfter = this.getSeatedPlayerIds(room);
+    if (room.tabletop.handlePlayerRemovedFromSeats(targetPlayerId, seatedBefore, seatedAfter)) {
+      tabletopChanged = true;
+    }
 
     room.updatedAt = Date.now();
     this.persistRoom(room);
-    return { ok: true, room: this.serializePublicRoom(room), tabletopChanged };
+    return {
+      ok: true,
+      room: this.serializePublicRoom(room),
+      tabletopChanged,
+      evictedSocketIds,
+    };
   }
 
   setPhase(socketId: string, phase: RoomPhase): RoomActionResponse {
@@ -538,7 +564,18 @@ export class RoomManager {
     allIn?: boolean,
   ): { code?: string; result: TabletopActionResponse } {
     const ctx = this.resolveRoom(socketId);
-    if (!ctx || !ctx.binding.playerId) return { result: { ok: false, error: 'PLAYER_NOT_FOUND' } };
+    if (!ctx) return { result: { ok: false, error: 'NOT_IN_ROOM' } };
+    if (!ctx.binding.playerId) {
+      return { code: ctx.room.code, result: { ok: false, error: 'PLAYER_NOT_FOUND' } };
+    }
+
+    const player = ctx.room.players.get(ctx.binding.playerId);
+    if (!player) {
+      return { code: ctx.room.code, result: { ok: false, error: 'PLAYER_NOT_FOUND' } };
+    }
+    if (player.seat === null) {
+      return { code: ctx.room.code, result: { ok: false, error: 'SEAT_REQUIRED' } };
+    }
 
     const result = ctx.room.tabletop.betChips(ctx.binding.playerId, amount, allIn);
     if (result.ok) {
@@ -838,9 +875,23 @@ export class RoomManager {
     const ctx = this.resolveRoom(socketId);
     if (!ctx) return { result: { ok: false, error: 'NOT_IN_ROOM' } };
 
+    if (ctx.binding.role === 'player' && ctx.binding.playerId) {
+      const caller = ctx.room.players.get(ctx.binding.playerId);
+      if (!caller) {
+        return { code: ctx.room.code, result: { ok: false, error: 'PLAYER_NOT_FOUND' } };
+      }
+      if (caller.seat === null) {
+        return { code: ctx.room.code, result: { ok: false, error: 'SEAT_REQUIRED' } };
+      }
+    }
+
     const resolvedPlayerId = targetPlayerId ?? ctx.binding.playerId;
-    if (!resolvedPlayerId || !ctx.room.players.has(resolvedPlayerId)) {
+    const targetPlayer = resolvedPlayerId ? ctx.room.players.get(resolvedPlayerId) : undefined;
+    if (!resolvedPlayerId || !targetPlayer) {
       return { code: ctx.room.code, result: { ok: false, error: 'PLAYER_NOT_FOUND' } };
+    }
+    if (targetPlayer.seat === null) {
+      return { code: ctx.room.code, result: { ok: false, error: 'SEAT_REQUIRED' } };
     }
 
     const result = ctx.room.tabletop.pullToHand(resolvedPlayerId, cardId);
@@ -900,12 +951,23 @@ export class RoomManager {
         const previousEdge = player.seat?.edge ?? null;
         player.socketIds.delete(socketId);
         if (player.socketIds.size === 0) {
+          const seatedBefore = this.getSeatedPlayerIds(room);
           if (room.tabletop.returnPlayerCardsToTable(binding.playerId)) {
             tabletopChanged = true;
           }
           room.players.delete(binding.playerId);
           if (previousEdge) {
             this.repackEdgeSlots(room, previousEdge);
+          }
+          const seatedAfter = this.getSeatedPlayerIds(room);
+          if (
+            room.tabletop.handlePlayerRemovedFromSeats(
+              binding.playerId,
+              seatedBefore,
+              seatedAfter,
+            )
+          ) {
+            tabletopChanged = true;
           }
         }
       }

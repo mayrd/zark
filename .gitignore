@@ -24,3 +24,7 @@ Thumbs.db
 .vscode/
 .idea/
 *.log
+
+# Python E2E cache
+__pycache__/
+*.py[cod]

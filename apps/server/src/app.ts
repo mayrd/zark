@@ -170,6 +170,9 @@ export async function createZarkApp(config: ServerConfig): Promise<ZarkApp> {
       const result = roomManager.claimSeat(socket.id, payload.edge, payload.playerId);
       if (result.ok) {
         io.to(result.room.code).emit('room:state', result.room);
+        if (result.room.phase === 'tabletop') {
+          broadcastTabletop(result.room.code);
+        }
       }
       ack?.(result);
     });
@@ -178,6 +181,11 @@ export async function createZarkApp(config: ServerConfig): Promise<ZarkApp> {
       const result = roomManager.leaveSeat(socket.id, payload.playerId);
       if (result.ok) {
         io.to(result.room.code).emit('room:state', result.room);
+        if (result.tabletopChanged) {
+          broadcastTabletop(result.room.code);
+        }
+        ack?.({ ok: true, room: result.room });
+        return;
       }
       ack?.(result);
     });
@@ -193,10 +201,22 @@ export async function createZarkApp(config: ServerConfig): Promise<ZarkApp> {
     socket.on('room:remove_player', (payload, ack) => {
       const result = roomManager.removePlayer(socket.id, payload.playerId);
       if (result.ok) {
+        for (const evictedSocketId of result.evictedSocketIds ?? []) {
+          const evictedSocket = io.sockets.sockets.get(evictedSocketId);
+          if (evictedSocket) {
+            evictedSocket.emit('room:removed', {
+              code: result.room.code,
+              reason: 'removed_by_table',
+            });
+            void evictedSocket.leave(result.room.code);
+          }
+        }
         io.to(result.room.code).emit('room:state', result.room);
         if (result.tabletopChanged) {
           broadcastTabletop(result.room.code);
         }
+        ack?.({ ok: true, room: result.room });
+        return;
       }
       ack?.(result);
     });

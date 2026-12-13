@@ -418,4 +418,243 @@ describe('Zark Milestone 1 — Rooms, Seating, Reconnect & Hybrid Sync', () => {
       db.close();
     }
   });
+
+  it('emits room:removed to all evicted sockets, detaches them from broadcasts, blocks further mutations, and keeps acks clean', async () => {
+    const tableSocket = await connectSocket(baseUrl);
+    const p1SocketA = await connectSocket(baseUrl);
+    const p1SocketB = await connectSocket(baseUrl);
+    const p2Socket = await connectSocket(baseUrl);
+
+    try {
+      const created = await emitWithAck<RoomSessionResponse>((cb) =>
+        tableSocket.emit('room:create', { role: 'table' }, cb),
+      );
+      if (!created.ok) throw new Error('create failed');
+      const code = created.room.code;
+
+      const p1JoinA = await emitWithAck<RoomSessionResponse>((cb) =>
+        p1SocketA.emit('room:join', { code, role: 'player', playerName: 'EvictMe' }, cb),
+      );
+      if (!p1JoinA.ok || !p1JoinA.playerId || !p1JoinA.playerToken) throw new Error('p1 join failed');
+
+      // Second concurrent socket for the same player using their playerToken
+      const p1JoinB = await emitWithAck<RoomSessionResponse>((cb) =>
+        p1SocketB.emit(
+          'room:join',
+          { code, role: 'player', playerToken: p1JoinA.playerToken },
+          cb,
+        ),
+      );
+      expect(p1JoinB.ok).toBe(true);
+
+      const p2Join = await emitWithAck<RoomSessionResponse>((cb) =>
+        p2Socket.emit('room:join', { code, role: 'player', playerName: 'Stays' }, cb),
+      );
+      if (!p2Join.ok || !p2Join.playerId) throw new Error('p2 join failed');
+
+      const p2InitialTabletopP = new Promise<{ turnPlayerId: string | null }>((resolve) => {
+        p2Socket.once('tabletop:state', resolve);
+      });
+      await emitWithAck((cb) => tableSocket.emit('room:launch_game', { gameId: 'color-match' }, cb));
+      const p2InitialTabletop = await p2InitialTabletopP;
+      expect(p2InitialTabletop.turnPlayerId).toBe(p1JoinA.playerId);
+
+      // Listen for room:removed on BOTH of EvictMe's sockets
+      const removedAP = new Promise<{ code: string; reason: 'removed_by_table' }>((resolve) => {
+        p1SocketA.once('room:removed', resolve);
+      });
+      const removedBP = new Promise<{ code: string; reason: 'removed_by_table' }>((resolve) => {
+        p1SocketB.once('room:removed', resolve);
+      });
+      const p2TurnUpdateP = new Promise<{ turnPlayerId: string | null }>((resolve) => {
+        p2Socket.once('tabletop:state', resolve);
+      });
+
+      const removeAck = await emitWithAck<RoomActionResponse>((cb) =>
+        tableSocket.emit('room:remove_player', { playerId: p1JoinA.playerId! }, cb),
+      );
+      expect(removeAck.ok).toBe(true);
+      // Verify internal fields (tabletopChanged / evictedSocketIds) are NOT leaked in ack
+      expect(Object.keys(removeAck).sort()).toEqual(['ok', 'room']);
+
+      const [removedA, removedB, p2Tabletop] = await Promise.all([
+        removedAP,
+        removedBP,
+        p2TurnUpdateP,
+      ]);
+      expect(removedA).toEqual({ code, reason: 'removed_by_table' });
+      expect(removedB).toEqual({ code, reason: 'removed_by_table' });
+      // Orphaned turnPlayerId automatically advanced from EvictMe to Stays
+      expect(p2Tabletop.turnPlayerId).toBe(p2Join.playerId);
+
+      // Evicted sockets must NOT receive subsequent room:state / tabletop:state broadcasts
+      let receivedAfterEviction = false;
+      p1SocketA.on('room:state', () => {
+        receivedAfterEviction = true;
+      });
+      p1SocketA.on('tabletop:state', () => {
+        receivedAfterEviction = true;
+      });
+      p1SocketB.on('room:state', () => {
+        receivedAfterEviction = true;
+      });
+      p1SocketB.on('tabletop:state', () => {
+        receivedAfterEviction = true;
+      });
+
+      await emitWithAck((cb) => tableSocket.emit('tabletop:advance_turn', {}, cb));
+      await emitWithAck((cb) => p2Socket.emit('room:update_profile', { name: 'Stays Updated' }, cb));
+      await new Promise((r) => setTimeout(r, 80));
+      expect(receivedAfterEviction).toBe(false);
+
+      // Further mutating emits from evicted sockets are rejected with NOT_IN_ROOM
+      const evictedClaim = await emitWithAck<RoomActionResponse>((cb) =>
+        p1SocketA.emit('room:claim_seat', { edge: 'south' }, cb),
+      );
+      expect(evictedClaim).toEqual({ ok: false, error: 'NOT_IN_ROOM' });
+
+      const evictedPull = await emitWithAck((cb) =>
+        p1SocketA.emit('tabletop:pull_to_hand', {}, cb),
+      );
+      expect(evictedPull).toEqual({ ok: false, error: 'NOT_IN_ROOM' });
+
+      const evictedBet = await emitWithAck((cb) =>
+        p1SocketB.emit('tabletop:bet_chips', { amount: 50 }, cb),
+      );
+      expect(evictedBet).toEqual({ ok: false, error: 'NOT_IN_ROOM' });
+    } finally {
+      tableSocket.disconnect();
+      p1SocketA.disconnect();
+      p1SocketB.disconnect();
+      p2Socket.disconnect();
+    }
+  });
+
+  it('auto-advances orphaned turnPlayerId on leaveSeat, leaveRoom (clockwise, reversed, last player, SQLite), and releases Ludo corners cleanly', async () => {
+    // 1. Socket.IO integration for room:leave_seat (advances turn & broadcasts tabletop:state, clean ack)
+    const tableSocket = await connectSocket(baseUrl);
+    const p1Socket = await connectSocket(baseUrl);
+    const p2Socket = await connectSocket(baseUrl);
+    try {
+      const created = await emitWithAck<RoomSessionResponse>((cb) =>
+        tableSocket.emit('room:create', { role: 'table' }, cb),
+      );
+      if (!created.ok) throw new Error('create failed');
+      const code = created.room.code;
+
+      const p1 = await emitWithAck<RoomSessionResponse>((cb) =>
+        p1Socket.emit('room:join', { code, role: 'player', playerName: 'Alpha' }, cb),
+      );
+      const p2 = await emitWithAck<RoomSessionResponse>((cb) =>
+        p2Socket.emit('room:join', { code, role: 'player', playerName: 'Beta' }, cb),
+      );
+      if (!p1.ok || !p2.ok || !p1.playerId || !p2.playerId) throw new Error('join failed');
+
+      const initialTabletopP = new Promise<{ turnPlayerId: string | null }>((resolve) => {
+        tableSocket.once('tabletop:state', resolve);
+      });
+      await emitWithAck((cb) => tableSocket.emit('room:launch_game', { gameId: 'color-match' }, cb));
+      const initialTabletop = await initialTabletopP;
+      expect(initialTabletop.turnPlayerId).toBe(p1.playerId);
+
+      // Alpha leaves their seat -> turn auto-advances to Beta and tabletop:state is broadcast
+      const afterLeaveSeatP = new Promise<{ turnPlayerId: string | null }>((resolve) => {
+        tableSocket.once('tabletop:state', resolve);
+      });
+      const leaveSeatAck = await emitWithAck<RoomActionResponse>((cb) =>
+        p1Socket.emit('room:leave_seat', {}, cb),
+      );
+      expect(leaveSeatAck.ok).toBe(true);
+      expect(Object.keys(leaveSeatAck).sort()).toEqual(['ok', 'room']);
+
+      const afterLeaveSeat = await afterLeaveSeatP;
+      expect(afterLeaveSeat.turnPlayerId).toBe(p2.playerId);
+    } finally {
+      tableSocket.disconnect();
+      p1Socket.disconnect();
+      p2Socket.disconnect();
+    }
+
+    // 2. RoomManager unit checks: clockwise, counter-clockwise, last seated player -> null, SQLite reload
+    const db = initDatabase(':memory:');
+    try {
+      const manager = new RoomManager(db);
+      const created = manager.createRoom('t1', { role: 'table' });
+      if (!created.ok) throw new Error('create failed');
+      const code = created.room.code;
+
+      // Seat 3 players in clockwise order: south (p1), west (p2), north (p3)
+      const p1 = manager.joinRoom('p1', { code, role: 'player', playerName: 'One' });
+      const p2 = manager.joinRoom('p2', { code, role: 'player', playerName: 'Two' });
+      const p3 = manager.joinRoom('p3', { code, role: 'player', playerName: 'Three' });
+      if (!p1.ok || !p2.ok || !p3.ok || !p1.playerId || !p2.playerId || !p3.playerId) {
+        throw new Error('join failed');
+      }
+      manager.claimSeat('p1', 'south');
+      manager.claimSeat('p2', 'west');
+      manager.claimSeat('p3', 'north');
+
+      manager.launchGame('t1', 'color-match');
+      // Advance turn to Two (west), then reverse direction (-1) -> leaving Two should pass turn to One (south)
+      manager.advanceTurn('t1', p2.playerId);
+      manager.reverseDirection('t1');
+      const leftTwo = manager.leaveRoom('p2');
+      expect(leftTwo?.tabletopChanged).toBe(true);
+      expect(manager.getTabletopStateForClient(code, 'table')!.turnPlayerId).toBe(p1.playerId);
+
+      // Restore clockwise (+1) and leave One -> passes turn to Three
+      manager.reverseDirection('t1');
+      const leftOne = manager.leaveRoom('p1');
+      expect(leftOne?.tabletopChanged).toBe(true);
+      expect(manager.getTabletopStateForClient(code, 'table')!.turnPlayerId).toBe(p3.playerId);
+
+      // Verify persistence in SQLite
+      const reloadedMid = new RoomManager(db);
+      expect(reloadedMid.getTabletopStateForClient(code, 'table')!.turnPlayerId).toBe(p3.playerId);
+
+      // Last seated player leaves -> turnPlayerId becomes null
+      const leftThree = manager.leaveRoom('p3');
+      expect(leftThree?.tabletopChanged).toBe(true);
+      expect(manager.getTabletopStateForClient(code, 'table')!.turnPlayerId).toBeNull();
+
+      // 3. Seated Ludo -> departing players release corners and last departure transitions cleanly to 0-player cycling
+      const lp1 = manager.joinRoom('lp1', { code, role: 'player', playerName: 'LudoA' });
+      const lp2 = manager.joinRoom('lp2', { code, role: 'player', playerName: 'LudoB' });
+      if (!lp1.ok || !lp2.ok || !lp1.playerId || !lp2.playerId) throw new Error('join failed');
+      manager.launchGame('t1', 'ludo');
+
+      let ludoState = manager.getTabletopStateForClient(code, 'table')!;
+      expect(ludoState.turnPlayerId).toBe(lp1.playerId);
+      expect(ludoState.ludo!.corners[0]).toBe(lp1.playerId);
+      expect(ludoState.ludo!.corners[2]).toBe(lp2.playerId);
+      expect(ludoState.ludo!.activeCorner).toBe(0);
+
+      // LudoA leaves seat -> corner 0 released, turn advances to LudoB (corner 2)
+      const ludoLeave1 = manager.leaveSeat('lp1');
+      expect(ludoLeave1.ok).toBe(true);
+      expect(ludoLeave1.tabletopChanged).toBe(true);
+      ludoState = manager.getTabletopStateForClient(code, 'table')!;
+      expect(ludoState.turnPlayerId).toBe(lp2.playerId);
+      expect(ludoState.ludo!.corners[0]).toBeNull();
+      expect(ludoState.ludo!.corners[2]).toBe(lp2.playerId);
+      expect(ludoState.ludo!.activeCorner).toBe(2);
+
+      // LudoB removed -> corner 2 released, falls back to 0-player cycling populated corners [0, 2]
+      const ludoRemove2 = manager.removePlayer('t1', lp2.playerId);
+      expect(ludoRemove2.ok).toBe(true);
+      expect(ludoRemove2.tabletopChanged).toBe(true);
+      ludoState = manager.getTabletopStateForClient(code, 'table')!;
+      expect(ludoState.turnPlayerId).toBeNull();
+      expect(ludoState.ludo!.corners[2]).toBeNull();
+      expect(ludoState.ludo!.activeCorner).toBe(0);
+
+      // Next turn in 0-player fallback cycles only populated corners: 0 -> 2 -> 0
+      expect(manager.advanceTurn('t1').result).toEqual({ ok: true });
+      expect(manager.getTabletopStateForClient(code, 'table')!.ludo!.activeCorner).toBe(2);
+      expect(manager.advanceTurn('t1').result).toEqual({ ok: true });
+      expect(manager.getTabletopStateForClient(code, 'table')!.ludo!.activeCorner).toBe(0);
+    } finally {
+      db.close();
+    }
+  });
 });

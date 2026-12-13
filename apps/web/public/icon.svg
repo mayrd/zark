@@ -1,17 +1,74 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="128" y2="128" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#111827" />
-      <stop offset="100%" stop-color="#080b12" />
+    <linearGradient id="walnutBg" x1="0" y1="0" x2="128" y2="128" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#2b2017" />
+      <stop offset="100%" stop-color="#1b1410" />
     </linearGradient>
-    <linearGradient id="accent" x1="24" y1="24" x2="104" y2="104" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#22d3ee" />
-      <stop offset="100%" stop-color="#a78bfa" />
+    <linearGradient id="goldBorder" x1="8" y1="8" x2="120" y2="120" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#fbbf24" />
+      <stop offset="100%" stop-color="#d97706" />
     </linearGradient>
+    <radialGradient id="emeraldFelt" cx="64" cy="58" r="48" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1d6b4d" />
+      <stop offset="100%" stop-color="#144d37" />
+    </radialGradient>
   </defs>
-  <rect width="128" height="128" rx="28" fill="url(#bg)" />
-  <rect x="6" y="6" width="116" height="116" rx="24" stroke="url(#accent)" stroke-opacity="0.35" stroke-width="2" />
-  <rect x="26" y="34" width="44" height="60" rx="8" transform="rotate(-10 26 34)" fill="#161f33" stroke="#22d3ee" stroke-width="2.5" />
-  <rect x="54" y="30" width="44" height="60" rx="8" transform="rotate(8 54 30)" fill="#1c1836" stroke="#a78bfa" stroke-width="2.5" />
-  <path d="M64 52L74 62L64 72L54 62Z" fill="url(#accent)" />
+
+  <!-- Maskable Walnut Background -->
+  <rect width="128" height="128" rx="28" fill="url(#walnutBg)" />
+  <rect
+    x="6"
+    y="6"
+    width="116"
+    height="116"
+    rx="23"
+    stroke="url(#goldBorder)"
+    stroke-opacity="0.72"
+    stroke-width="3"
+  />
+
+  <!-- Inner Emerald Felt Medallion (safe within maskable zone) -->
+  <circle cx="64" cy="64" r="44" fill="url(#emeraldFelt)" stroke="#f59e0b" stroke-opacity="0.65" stroke-width="2.5" />
+
+  <!-- Left Fanned Ivory Playing Card -->
+  <g transform="rotate(-12 52 64)">
+    <rect
+      x="31"
+      y="37"
+      width="36"
+      height="52"
+      rx="7"
+      fill="#fffdf7"
+      stroke="#78350f"
+      stroke-width="3"
+    />
+    <path d="M49 54L55 63L49 72L43 63Z" fill="#f59e0b" />
+  </g>
+
+  <!-- Right Fanned Ivory Playing Card with Vector Crimson Heart -->
+  <g transform="rotate(10 75 64)">
+    <rect
+      x="59"
+      y="37"
+      width="36"
+      height="52"
+      rx="7"
+      fill="#fffdf7"
+      stroke="#78350f"
+      stroke-width="3"
+    />
+    <path
+      d="M77 73.5C77 73.5 66.5 66.6 66.5 59.3C66.5 55.6 69.3 53 72.6 53C74.6 53 76.2 54.1 77 55.6C77.8 54.1 79.4 53 81.4 53C84.7 53 87.5 55.6 87.5 59.3C87.5 66.6 77 73.5 77 73.5Z"
+      fill="#dc2626"
+    />
+  </g>
+
+  <!-- Gold Diamond Sparkle Accent -->
+  <path
+    d="M64 26L67 32.5L73.5 35.5L67 38.5L64 45L61 38.5L54.5 35.5L61 32.5L64 26Z"
+    fill="#fbbf24"
+    stroke="#78350f"
+    stroke-width="1.2"
+    stroke-linejoin="round"
+  />
 </svg>

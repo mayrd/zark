@@ -95,18 +95,21 @@ export function useTheme(): ThemeContextValue {
   return ctx;
 }
 
-const THEME_PREVIEW: Record<ZarkThemeId, { swatch: string; rim: string }> = {
+const THEME_PREVIEW: Record<ZarkThemeId, { swatch: string; rim: string; iconColor: string }> = {
   walnut: {
     swatch: 'linear-gradient(135deg, #165940 0%, #0f3d2b 60%, #4e3524 100%)',
     rim: '#f59e0b',
+    iconColor: '#fef3c7',
   },
   sunlit: {
     swatch: 'linear-gradient(135deg, #fbf6ec 0%, #ebd8bc 60%, #d4a373 100%)',
     rim: '#d97706',
+    iconColor: '#78350f',
   },
   midnight: {
     swatch: 'linear-gradient(135deg, #1b2a4a 0%, #10192f 60%, #312e81 100%)',
     rim: '#fbbf24',
+    iconColor: '#fde68a',
   },
 };
 
@@ -129,6 +132,7 @@ export function ThemePickerGrid() {
           <button
             key={id}
             type="button"
+            aria-pressed={active}
             onClick={() => setTheme(id)}
             className={`btn-tactile flex min-h-[60px] items-center gap-3 rounded-2xl border-2 px-4 py-3 text-left transition ${
               active
@@ -137,8 +141,12 @@ export function ThemePickerGrid() {
             }`}
           >
             <span
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border-2 text-white shadow-md"
-              style={{ background: preview.swatch, borderColor: preview.rim }}
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border-2 shadow-md"
+              style={{
+                background: preview.swatch,
+                borderColor: preview.rim,
+                color: preview.iconColor,
+              }}
             >
               {renderIcon(id)}
             </span>

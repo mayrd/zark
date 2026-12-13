@@ -15,6 +15,10 @@ function clamp(v: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, v));
 }
 
+function isLudoCorner(value: unknown): value is LudoCorner {
+  return value === 0 || value === 1 || value === 2 || value === 3;
+}
+
 export class DiceEngine {
   private dice: DieItem[] = [{ id: 'die_1', value: 1, locked: false }];
   private rollNonce = 0;
@@ -101,6 +105,8 @@ export class DiceEngine {
 export class LudoEngine {
   private corners: Record<LudoCorner, string | null> = { 0: null, 1: null, 2: null, 3: null };
   private pawns: LudoPawn[] = [];
+  private activeCorner: LudoCorner | null = null;
+  private winnerCorner: LudoCorner | null = null;
   private winnerPlayerId: string | null = null;
   private lastCapture?: { capturedPawnId: string; byPlayerId: string | null; at: number };
 
@@ -110,6 +116,35 @@ export class LudoEngine {
       this.pawns = persisted.pawns.map((p) => ({ ...p, pos: { ...p.pos } }));
       this.winnerPlayerId = persisted.winnerPlayerId;
       this.lastCapture = persisted.lastCapture ? { ...persisted.lastCapture } : undefined;
+
+      const populated = this.getPopulatedCorners();
+      if (isLudoCorner(persisted.activeCorner) && populated.includes(persisted.activeCorner)) {
+        this.activeCorner = persisted.activeCorner;
+      } else {
+        this.activeCorner = populated[0] ?? null;
+      }
+
+      if (isLudoCorner(persisted.winnerCorner)) {
+        this.winnerCorner = persisted.winnerCorner;
+      } else if (this.winnerPlayerId) {
+        const ownedCorner = this.getCornerForPlayer(this.winnerPlayerId);
+        if (ownedCorner !== null) {
+          this.winnerCorner = ownedCorner;
+        } else {
+          const match = /^corner-([0-3])$/.exec(this.winnerPlayerId);
+          if (match) {
+            this.winnerCorner = Number(match[1]) as LudoCorner;
+          } else {
+            const finishedCorner = ([0, 1, 2, 3] as const).find((c) => {
+              const cornerPawns = this.pawns.filter((p) => p.corner === c);
+              return cornerPawns.length === 4 && cornerPawns.every((p) => p.pos.kind === 'finish');
+            });
+            this.winnerCorner = finishedCorner ?? null;
+          }
+        }
+      } else {
+        this.winnerCorner = null;
+      }
     }
   }
 
@@ -123,6 +158,8 @@ export class LudoEngine {
   setup(seatedPlayerIds: string[]): void {
     this.corners = { 0: null, 1: null, 2: null, 3: null };
     this.pawns = [];
+    this.activeCorner = 0;
+    this.winnerCorner = null;
     this.winnerPlayerId = null;
     this.lastCapture = undefined;
 
@@ -180,16 +217,83 @@ export class LudoEngine {
     return null;
   }
 
+  getWinnerPlayerId(): string | null {
+    return this.winnerPlayerId;
+  }
+
+  getPopulatedCorners(): LudoCorner[] {
+    return ([0, 1, 2, 3] as const).filter((c) => this.pawns.some((p) => p.corner === c));
+  }
+
+  resolveActiveCorner(activePlayerId: string | null): LudoCorner | null {
+    if (this.getActivePlayerIds().length === 0) {
+      const populated = this.getPopulatedCorners();
+      if (populated.length === 0) return null;
+      if (this.activeCorner !== null && populated.includes(this.activeCorner)) {
+        return this.activeCorner;
+      }
+      return populated[0] ?? null;
+    }
+    return this.getCornerForPlayer(activePlayerId);
+  }
+
+  advanceActiveCorner(direction: 1 | -1 = 1): LudoCorner | null {
+    const populated = this.getPopulatedCorners();
+    if (populated.length === 0) {
+      this.activeCorner = null;
+      return null;
+    }
+    const current =
+      this.activeCorner !== null && populated.includes(this.activeCorner)
+        ? this.activeCorner
+        : populated[0]!;
+    const currentIdx = populated.indexOf(current);
+    const len = populated.length;
+    const nextIdx = (currentIdx + direction + len) % len;
+    this.activeCorner = populated[nextIdx]!;
+    return this.activeCorner;
+  }
+
+  releasePlayerCorner(playerId: string, direction: 1 | -1 = 1): LudoCorner | null {
+    const corner = this.getCornerForPlayer(playerId);
+    if (corner === null) return null;
+
+    this.corners[corner] = null;
+    for (const pawn of this.pawns) {
+      if (pawn.corner === corner) {
+        pawn.playerId = null;
+      }
+    }
+
+    if (this.getActivePlayerIds().length === 0) {
+      const populated = this.getPopulatedCorners();
+      if (populated.length === 0) {
+        this.activeCorner = null;
+      } else {
+        const idx = populated.indexOf(corner);
+        if (idx === -1) {
+          this.activeCorner = populated[0]!;
+        } else {
+          const len = populated.length;
+          this.activeCorner = populated[(idx + direction + len) % len]!;
+        }
+      }
+    }
+
+    return corner;
+  }
+
   computeValidMoves(activePlayerId: string | null, dieValue: number | null): LudoValidMove[] {
     if (this.winnerPlayerId || dieValue === null || dieValue < 1 || dieValue > 6) {
       return [];
     }
 
-    const activeCorner = this.getCornerForPlayer(activePlayerId);
-    const candidatePawns =
-      activeCorner !== null
-        ? this.pawns.filter((p) => p.corner === activeCorner)
-        : this.pawns;
+    const activeCorner = this.resolveActiveCorner(activePlayerId);
+    if (activeCorner === null) {
+      return [];
+    }
+
+    const candidatePawns = this.pawns.filter((p) => p.corner === activeCorner);
 
     const moves: LudoValidMove[] = [];
     for (const pawn of candidatePawns) {
@@ -254,7 +358,11 @@ export class LudoEngine {
 
     const sanitized = this.sanitizePosition(target);
     this.applyPawnPlacement(pawn, sanitized, actorPlayerId ?? pawn.playerId);
-    this.checkCornerVictory(pawn.corner);
+    const won = this.checkCornerVictory(pawn.corner);
+    if (!won && this.winnerCorner === pawn.corner) {
+      this.winnerCorner = null;
+      this.winnerPlayerId = null;
+    }
     return true;
   }
 
@@ -263,6 +371,8 @@ export class LudoEngine {
       corners: { ...this.corners },
       pawns: this.pawns.map((p) => ({ ...p, pos: { ...p.pos } })),
       validMoves: this.computeValidMoves(activePlayerId, activeRollValue),
+      activeCorner: this.resolveActiveCorner(activePlayerId),
+      winnerCorner: this.winnerCorner,
       winnerPlayerId: this.winnerPlayerId,
       lastCapture: this.lastCapture ? { ...this.lastCapture } : undefined,
     };
@@ -336,6 +446,7 @@ export class LudoEngine {
   private checkCornerVictory(corner: LudoCorner): boolean {
     const cornerPawns = this.pawns.filter((p) => p.corner === corner);
     if (cornerPawns.length === 4 && cornerPawns.every((p) => p.pos.kind === 'finish')) {
+      this.winnerCorner = corner;
       this.winnerPlayerId = this.corners[corner] ?? `corner-${corner}`;
       return true;
     }

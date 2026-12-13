@@ -318,4 +318,133 @@ describe('Zark Milestone 2 — Tabletop Engine, Zero-Trust Projection & Gestures
       db.close();
     }
   });
+
+  it('rejects spectator pull_to_hand and bet_chips with SEAT_REQUIRED without state mutation, and unlocks once seated', async () => {
+    const tableSocket = await connectSocket(baseUrl);
+    const seatedSocket = await connectSocket(baseUrl);
+    const spectatorSocket = await connectSocket(baseUrl);
+
+    try {
+      const created = await emitWithAck<RoomSessionResponse>((cb) =>
+        tableSocket.emit('room:create', { role: 'table' }, cb),
+      );
+      if (!created.ok) throw new Error('create failed');
+      const code = created.room.code;
+
+      const seatedJoin = await emitWithAck<RoomSessionResponse>((cb) =>
+        seatedSocket.emit('room:join', { code, role: 'player', playerName: 'SeatedSam' }, cb),
+      );
+      const spectatorJoin = await emitWithAck<RoomSessionResponse>((cb) =>
+        spectatorSocket.emit(
+          'room:join',
+          { code, role: 'player', playerName: 'Watcher', spectate: true },
+          cb,
+        ),
+      );
+      if (
+        !seatedJoin.ok ||
+        !spectatorJoin.ok ||
+        !seatedJoin.playerId ||
+        !spectatorJoin.playerId
+      ) {
+        throw new Error('join failed');
+      }
+
+      const launchedP = nextTabletopState(tableSocket);
+      await emitWithAck((cb) => tableSocket.emit('room:launch_game', { gameId: 'texas-holdem' }, cb));
+      const before = await launchedP;
+      const sampleCardId = before.communityCards[0]!.id;
+
+      // 1. Spectator pull_to_hand (default, specific cardId, and targeting seated player) -> SEAT_REQUIRED
+      const pullDefault = await emitWithAck<TabletopActionResponse>((cb) =>
+        spectatorSocket.emit('tabletop:pull_to_hand', {}, cb),
+      );
+      expect(pullDefault).toEqual({ ok: false, error: 'SEAT_REQUIRED' });
+
+      const pullSpecific = await emitWithAck<TabletopActionResponse>((cb) =>
+        spectatorSocket.emit('tabletop:pull_to_hand', { cardId: sampleCardId }, cb),
+      );
+      expect(pullSpecific).toEqual({ ok: false, error: 'SEAT_REQUIRED' });
+
+      const pullForSeated = await emitWithAck<TabletopActionResponse>((cb) =>
+        spectatorSocket.emit(
+          'tabletop:pull_to_hand',
+          { cardId: sampleCardId, targetPlayerId: seatedJoin.playerId! },
+          cb,
+        ),
+      );
+      expect(pullForSeated).toEqual({ ok: false, error: 'SEAT_REQUIRED' });
+
+      // 2. Spectator bet_chips (fixed amount and allIn) -> SEAT_REQUIRED
+      const betFixed = await emitWithAck<TabletopActionResponse>((cb) =>
+        spectatorSocket.emit('tabletop:bet_chips', { amount: 100 }, cb),
+      );
+      expect(betFixed).toEqual({ ok: false, error: 'SEAT_REQUIRED' });
+
+      const betAllIn = await emitWithAck<TabletopActionResponse>((cb) =>
+        spectatorSocket.emit('tabletop:bet_chips', { amount: 0, allIn: true }, cb),
+      );
+      expect(betAllIn).toEqual({ ok: false, error: 'SEAT_REQUIRED' });
+
+      // 3. Center Table pulling to spectator -> SEAT_REQUIRED
+      const tablePullToSpectator = await emitWithAck<TabletopActionResponse>((cb) =>
+        tableSocket.emit(
+          'tabletop:pull_to_hand',
+          { cardId: sampleCardId, targetPlayerId: spectatorJoin.playerId! },
+          cb,
+        ),
+      );
+      expect(tablePullToSpectator).toEqual({ ok: false, error: 'SEAT_REQUIRED' });
+
+      // Verify ZERO state mutation after all rejected attempts
+      const mid = app.roomManager.getTabletopStateForClient(code, 'table')!;
+      expect(mid.communityCards).toHaveLength(before.communityCards.length);
+      expect(mid.drawPileCount).toBe(before.drawPileCount);
+      expect(mid.handCounts[spectatorJoin.playerId]).toBeUndefined();
+      expect(mid.handCounts[seatedJoin.playerId]).toBe(2);
+      expect(mid.pot).toBe(0);
+      expect(mid.chips[spectatorJoin.playerId]).toBeUndefined();
+
+      // 4. Center Table pulling to a seated player still succeeds
+      const tablePullToSeated = await emitWithAck<TabletopActionResponse>((cb) =>
+        tableSocket.emit(
+          'tabletop:pull_to_hand',
+          { cardId: sampleCardId, targetPlayerId: seatedJoin.playerId! },
+          cb,
+        ),
+      );
+      expect(tablePullToSeated).toEqual({ ok: true });
+
+      // 5. Non-finite chip bet from seated player is rejected cleanly
+      const nanBet = await emitWithAck<TabletopActionResponse>((cb) =>
+        seatedSocket.emit('tabletop:bet_chips', { amount: Number.NaN }, cb),
+      );
+      expect(nanBet).toEqual({ ok: false, error: 'INSUFFICIENT_CHIPS' });
+
+      // 6. Once spectator claims a seat, both pull_to_hand and bet_chips succeed!
+      const claimed = await emitWithAck((cb) =>
+        spectatorSocket.emit('room:claim_seat', { edge: 'north' }, cb),
+      );
+      expect(claimed).toMatchObject({ ok: true });
+
+      const pullAfterSeat = await emitWithAck<TabletopActionResponse>((cb) =>
+        spectatorSocket.emit('tabletop:pull_to_hand', {}, cb),
+      );
+      expect(pullAfterSeat).toEqual({ ok: true });
+
+      const betAfterSeat = await emitWithAck<TabletopActionResponse>((cb) =>
+        spectatorSocket.emit('tabletop:bet_chips', { amount: 100 }, cb),
+      );
+      expect(betAfterSeat).toEqual({ ok: true });
+
+      const finalState = app.roomManager.getTabletopStateForClient(code, 'table')!;
+      expect(finalState.handCounts[spectatorJoin.playerId]).toBe(1);
+      expect(finalState.pot).toBe(100);
+      expect(finalState.chips[spectatorJoin.playerId]).toBe(900);
+    } finally {
+      tableSocket.disconnect();
+      seatedSocket.disconnect();
+      spectatorSocket.disconnect();
+    }
+  });
 });
