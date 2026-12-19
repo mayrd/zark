@@ -1,6 +1,7 @@
+import type { SupportedLocale } from './room.js';
 import type { DeckPreset } from './tabletop.js';
 
-export type GamePackId =
+export type BuiltInGamePackId =
   | 'ludo'
   | 'color-match'
   | 'texas-holdem'
@@ -10,6 +11,8 @@ export type GamePackId =
   | 'doppelkopf'
   | 'wizard'
   | 'sandbox';
+
+export type GamePackId = BuiltInGamePackId | (string & {});
 
 export type GameCategory = 'board' | 'action' | 'casino' | 'classic' | 'trick-taking' | 'sandbox';
 
@@ -65,6 +68,22 @@ export interface GamePackDef {
   startingChips?: number;
   zones: readonly TableZoneDef[];
   modules: GamePackModules;
+}
+
+export interface CustomGamePackLocalizedText {
+  title?: string;
+  description?: string;
+  rulesSummary?: string;
+  rulesSteps?: string[];
+}
+
+export interface CustomGamePackDef extends GamePackDef {
+  isCustom: true;
+  title: string;
+  description: string;
+  localized?: Partial<Record<SupportedLocale, CustomGamePackLocalizedText>>;
+  rulesSummary?: string;
+  rulesSteps?: string[];
 }
 
 export const GAME_PACKS: readonly GamePackDef[] = [
@@ -249,6 +268,10 @@ export const GAME_PACKS: readonly GamePackDef[] = [
   },
 ] as const;
 
-export function getGamePack(id: GamePackId): GamePackDef {
-  return GAME_PACKS.find((p) => p.id === id) ?? GAME_PACKS[GAME_PACKS.length - 1]!;
+export function getGamePack(id: GamePackId, extraPacks?: readonly GamePackDef[]): GamePackDef {
+  return (
+    extraPacks?.find((p) => p.id === id) ??
+    GAME_PACKS.find((p) => p.id === id) ??
+    GAME_PACKS[GAME_PACKS.length - 1]!
+  );
 }

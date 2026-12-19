@@ -6,7 +6,9 @@ import {
   type GamePackId,
   type RoomState,
 } from '@zark/shared';
+import { useOptionalAppActions } from '../hooks/useAppActions';
 import { useI18n } from '../i18n';
+import { getGameMeta } from '../i18n/gameMeta';
 import { AdaptiveTableCanvas } from './AdaptiveTableCanvas';
 import { PlayerAvatarIcon } from './art/PlayerAvatarIcon';
 
@@ -28,7 +30,8 @@ export function TvPassiveLobby({
   canResumeActiveGame,
   activeGameId,
 }: TvPassiveLobbyProps) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  const appActions = useOptionalAppActions();
   const seatedCount = room.players.filter((p) => p.seat !== null).length;
 
   return (
@@ -58,7 +61,9 @@ export function TvPassiveLobby({
               <RotateCcw className="h-4 w-4 shrink-0 text-[var(--zark-secondary)]" aria-hidden="true" />
               <span>
                 {t.ux.tvLobbyPausedGameHint}
-                {activeGameId ? ` (${t.games[activeGameId].title})` : ''}
+                {activeGameId
+                  ? ` (${getGameMeta(t, locale, activeGameId, appActions?.customPacks).title})`
+                  : ''}
               </span>
             </span>
           )}

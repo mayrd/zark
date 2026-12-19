@@ -14,16 +14,21 @@ import type {
   SetDiceCountPayload,
   ToggleDieLockPayload,
 } from './board.js';
+import type { CustomGamePackDef } from './gamePacks.js';
 import type {
   ClaimSeatPayload,
   ClaimTvPayload,
+  DeleteSavedGamePayload,
   LeaveSeatPayload,
+  LoadSavedGamePayload,
+  RecordHistoryPayload,
   RemovePlayerPayload,
   RoomActionResponse,
   RoomCreatePayload,
   RoomJoinPayload,
   RoomSessionResponse,
   RoomState,
+  SaveGamePayload,
   SetPhasePayload,
   TvDisplayUpdatePayload,
   TvLinkedEvent,
@@ -52,7 +57,12 @@ import type {
   TabletopClientState,
 } from './tabletop.js';
 
-export const ZARK_VERSION = '0.6.0';
+export const ZARK_VERSION = '0.7.0';
+
+export interface ServerPublicConfig {
+  pinRequired: boolean;
+  customPacks: CustomGamePackDef[];
+}
 
 /**
  * Modern Dark Studio neon seat accent palette.
@@ -169,6 +179,22 @@ export interface ClientToServerEvents {
   ) => void;
   'tv:claim': (
     payload: ClaimTvPayload,
+    ack?: (response: RoomActionResponse) => void,
+  ) => void;
+  'room:save_game': (
+    payload: SaveGamePayload,
+    ack?: (response: RoomActionResponse) => void,
+  ) => void;
+  'room:load_saved_game': (
+    payload: LoadSavedGamePayload,
+    ack?: (response: RoomActionResponse) => void,
+  ) => void;
+  'room:delete_saved_game': (
+    payload: DeleteSavedGamePayload,
+    ack?: (response: RoomActionResponse) => void,
+  ) => void;
+  'room:record_history': (
+    payload: RecordHistoryPayload,
     ack?: (response: RoomActionResponse) => void,
   ) => void;
   'room:leave': (ack?: (response: { ok: true }) => void) => void;

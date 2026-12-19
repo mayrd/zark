@@ -1,5 +1,6 @@
 import { Clock, Gamepad2, Play, Users } from 'lucide-react';
 import {
+  type CustomGamePackDef,
   type DeviceRole,
   type GameCategory,
   type GamePackDef,
@@ -7,6 +8,7 @@ import {
 } from '@zark/shared';
 import type { SoundEffectName } from '../../hooks/useSound';
 import { useI18n } from '../../i18n';
+import { getGameMeta } from '../../i18n/gameMeta';
 import { GameCoverArt } from '../art/GameCoverArt';
 
 type ReadinessKind = 'ready' | 'solo' | 'needs';
@@ -25,6 +27,7 @@ export interface GameLibrarySectionProps {
   selectedCategory: 'all' | GameCategory;
   onSelectCategory: (cat: 'all' | GameCategory) => void;
   filteredPacks: readonly GamePackDef[];
+  customPacks?: readonly CustomGamePackDef[];
   seatedCount: number;
   onLaunchGame: (gameId: GamePackId) => void;
   play: (effect: SoundEffectName) => void;
@@ -36,11 +39,12 @@ export function GameLibrarySection({
   selectedCategory,
   onSelectCategory,
   filteredPacks,
+  customPacks = [],
   seatedCount,
   onLaunchGame,
   play,
 }: GameLibrarySectionProps) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
 
   const formatDuration = (durationMinutes: string): string =>
     durationMinutes === '∞' ? '∞' : `${durationMinutes} ${t.library.minutesUnit}`;
@@ -105,7 +109,7 @@ export function GameLibrarySection({
         }`}
       >
         {filteredPacks.map((pack) => {
-          const copy = t.games[pack.id];
+          const copy = getGameMeta(t, locale, pack.id, customPacks);
           const readiness = getPackReadiness(pack, seatedCount);
           const readinessLabel =
             readiness === 'ready'
@@ -136,9 +140,16 @@ export function GameLibrarySection({
                   gameId={pack.id}
                   className="h-full w-full transition duration-300 group-hover:scale-105"
                 />
-                <span className="absolute left-3 top-3 rounded-xl border border-white/40 bg-black/70 px-3 py-1 text-xs font-extrabold uppercase tracking-wide text-white backdrop-blur-sm">
-                  {t.library.categories[pack.category]}
-                </span>
+                <div className="absolute left-3 top-3 flex flex-wrap items-center gap-1.5">
+                  <span className="rounded-xl border border-white/40 bg-black/70 px-3 py-1 text-xs font-extrabold uppercase tracking-wide text-white backdrop-blur-sm">
+                    {t.library.categories[pack.category]}
+                  </span>
+                  {copy.isCustom && (
+                    <span className="rounded-xl border border-amber-300/80 bg-amber-500/90 px-2.5 py-1 text-xs font-extrabold uppercase tracking-wide text-[#1f1408] shadow-sm">
+                      {t.ux.customPackBadge}
+                    </span>
+                  )}
+                </div>
               </div>
 
               <div className="flex min-w-0 flex-1 flex-col justify-between p-3.5 sm:p-4">

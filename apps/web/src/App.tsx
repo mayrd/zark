@@ -12,6 +12,7 @@ import {
 import { ZARK_VERSION } from '@zark/shared';
 import { ActiveTabletopView } from './components/ActiveTabletopView';
 import { DiagnosticsDrawer } from './components/DiagnosticsDrawer';
+import { GameNightHistoryModal } from './components/GameNightHistoryModal';
 import { LobbyView } from './components/LobbyView';
 import { QrModal } from './components/QrModal';
 import { StartScreen } from './components/StartScreen';
@@ -59,6 +60,7 @@ export function App() {
   const [diagOpen, setDiagOpen] = useState(false);
   const [optionsOpen, setOptionsOpen] = useState(false);
   const [qrOpen, setQrOpen] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
   const [showSeatPicker, setShowSeatPicker] = useState(false);
   const [fourColorSuits, setFourColorSuits] = useState<boolean>(() => loadFourColorSuits());
   const [toasts, setToasts] = useState<ToastItem[]>([]);
@@ -147,10 +149,11 @@ export function App() {
     }
   }, [viewKey]);
 
-  // Close QR modal automatically if the room ends or user leaves/is removed
+  // Close QR & History modals automatically if the room ends or user leaves/is removed
   useEffect(() => {
     if (!zark.room) {
       setQrOpen(false);
+      setHistoryOpen(false);
     }
   }, [zark.room]);
 
@@ -261,6 +264,7 @@ export function App() {
   const openQr = useCallback(() => setQrOpen(true), []);
   const openOptions = useCallback(() => setOptionsOpen(true), []);
   const openDiagnostics = useCallback(() => setDiagOpen(true), []);
+  const openHistory = useCallback(() => setHistoryOpen(true), []);
   const resumeActiveGame = useCallback(() => zark.setPhase('tabletop'), [zark.setPhase]);
   const createCenterTableQuick = useCallback(
     () => zark.createRoom({ role: 'table', locale }),
@@ -276,9 +280,12 @@ export function App() {
       openQr,
       openOptions,
       openDiagnostics,
+      openHistory,
       notify,
       connState: zark.connState,
       initialRoute: zark.initialRoute,
+      pinRequired: zark.pinRequired,
+      customPacks: zark.customPacks,
       canResumeActiveGame: zark.canResumeActiveGame,
       activeGameId: zark.tabletop?.activeGameId ?? null,
       resumeActiveGame,
@@ -299,6 +306,7 @@ export function App() {
       fourColorSuits,
       notify,
       openDiagnostics,
+      openHistory,
       openOptions,
       openQr,
       resumeActiveGame,
@@ -307,9 +315,11 @@ export function App() {
       zark.claimSeat,
       zark.claimTv,
       zark.connState,
+      zark.customPacks,
       zark.initialRoute,
       zark.isPassiveTv,
       zark.leaveSeat,
+      zark.pinRequired,
       zark.removePlayer,
       zark.tabletop?.activeGameId,
       zark.updateTvDisplay,
@@ -651,7 +661,7 @@ export function App() {
           />
         )}
 
-        {/* Global Table & Comfort Settings Drawer (Theme, Scale, Language, Sound, 4-Color, Seat & Hints, QR, Diagnostics) */}
+        {/* Global Table & Comfort Settings Drawer (Theme, Scale, Language, Sound, 4-Color, Seat & Hints, QR, History, Diagnostics) */}
         <TableOptionsDrawer
           open={optionsOpen}
           onClose={() => setOptionsOpen(false)}
@@ -664,10 +674,40 @@ export function App() {
           onToggleFourColor={toggleFourColor}
           roomCode={zark.room?.code ?? null}
           onOpenQr={zark.room ? openQr : undefined}
+          onOpenHistory={zark.room ? openHistory : undefined}
           showPlayerSeatTools={Boolean(isPlayerTabletop && !isLudoActive)}
           currentSeatEdge={currentPlayer?.seat?.edge ?? null}
           onOpenSeatPicker={() => setShowSeatPicker(true)}
           onLeaveSeat={zark.leaveSeat}
+        />
+
+        {/* Saved Games & Game-Night Leaderboard Modal */}
+        <GameNightHistoryModal
+          open={historyOpen}
+          onClose={() => setHistoryOpen(false)}
+          room={zark.room}
+          customPacks={zark.customPacks}
+          canSaveTable={Boolean(zark.tabletop)}
+          onSaveGame={async (label) => {
+            const ok = await zark.saveGame(label);
+            if (ok) notify(t.ux.savedGameSuccess, 'success');
+            return ok;
+          }}
+          onLoadSavedGame={async (saveId) => {
+            const ok = await zark.loadSavedGame(saveId);
+            if (ok) notify(t.ux.loadedSaveSuccess, 'success');
+            return ok;
+          }}
+          onDeleteSavedGame={async (saveId) => {
+            const ok = await zark.deleteSavedGame(saveId);
+            if (ok) notify(t.ux.deletedSaveSuccess, 'info');
+            return ok;
+          }}
+          onRecordHistory={async () => {
+            const ok = await zark.recordSessionHistory();
+            if (ok) notify(t.ux.historyLoggedSuccess, 'success');
+            return ok;
+          }}
         />
 
         {/* Diagnostics Drawer */}

@@ -243,7 +243,10 @@ export function CommunityTableSurface({
     [onNotify, optionalAppActions],
   );
 
-  const activePack = getGamePack(tabletop?.activeGameId ?? 'sandbox');
+  const activePack = getGamePack(
+    tabletop?.activeGameId ?? 'sandbox',
+    optionalAppActions?.customPacks,
+  );
   const communityCards = tabletop?.communityCards ?? [];
   const drawPileCount = tabletop?.drawPileCount ?? 0;
   const effectiveSeatedCount = seatedPlayerCount ?? seatedPlayers.length;
@@ -476,7 +479,7 @@ export function CommunityTableSurface({
       suppressResetChipsUntilRef.current = 0;
 
       if (!suppressedByLocalReset) {
-        const pack = getGamePack(snap.gameId);
+        const pack = getGamePack(snap.gameId, optionalAppActions?.customPacks);
         const allChipPlayerIds = Array.from(
           new Set([...Object.keys(prev.chips), ...Object.keys(snap.chips)]),
         );
@@ -543,7 +546,7 @@ export function CommunityTableSurface({
     }
 
     prevCelebrationSnapRef.current = snap;
-  }, [tabletop, triggerCelebration]);
+  }, [optionalAppActions?.customPacks, tabletop, triggerCelebration]);
 
   const baseCardW = compact ? 66 : 86;
   const baseCardH = compact ? 92 : 120;

@@ -269,6 +269,34 @@ export function GameCoverArt({ gameId, className = 'h-32 w-full' }: GameCoverArt
 
     case 'sandbox':
     default:
+      if (gameId.startsWith('custom:')) {
+        return (
+          <svg viewBox="0 0 320 140" className={className} aria-hidden="true" preserveAspectRatio="xMidYMid slice">
+            <defs>
+              <linearGradient id="customPackBg" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stopColor="#92400e" />
+                <stop offset="55%" stopColor="#b45309" />
+                <stop offset="100%" stopColor="#451a03" />
+              </linearGradient>
+            </defs>
+            <rect width="320" height="140" fill="url(#customPackBg)" />
+            <circle cx="272" cy="24" r="48" fill="rgba(253,230,138,0.16)" />
+            <circle cx="52" cy="118" r="44" fill="rgba(251,191,36,0.12)" />
+            <g transform="translate(102, 22) rotate(-10)">
+              <rect width="60" height="88" rx="10" fill="#fffdf7" stroke="#fbbf24" strokeWidth="3" />
+              <text x="30" y="55" textAnchor="middle" fill="#b45309" fontSize="34" fontWeight="900">
+                ★
+              </text>
+            </g>
+            <g transform="translate(158, 22) rotate(10)">
+              <rect width="60" height="88" rx="10" fill="#fef3c7" stroke="#f59e0b" strokeWidth="3" />
+              <text x="30" y="55" textAnchor="middle" fill="#92400e" fontSize="30" fontWeight="900">
+                ♦
+              </text>
+            </g>
+          </svg>
+        );
+      }
       return (
         <svg viewBox="0 0 320 140" className={className} aria-hidden="true" preserveAspectRatio="xMidYMid slice">
           <defs>

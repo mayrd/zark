@@ -5,6 +5,7 @@ import {
   type CardLiveMovedEvent,
   type DeckPreset,
   type DeviceRole,
+  type GamePackDef,
   type GamePackId,
   type HoldemStage,
   type LudoPosition,
@@ -55,7 +56,10 @@ export class TabletopEngine {
   private updatedAt = Date.now();
   private cards = new Map<string, InternalCard>();
 
-  constructor(persisted?: PersistedTabletopState) {
+  constructor(
+    persisted?: PersistedTabletopState,
+    private readonly extraPacks: readonly GamePackDef[] = [],
+  ) {
     if (persisted) {
       this.activeGameId = persisted.activeGameId ?? 'sandbox';
       this.deckPreset = persisted.deckPreset;
@@ -94,8 +98,27 @@ export class TabletopEngine {
     return this.activeGameId;
   }
 
+  getRoundNumber(): number {
+    return this.roundNumber;
+  }
+
+  getScores(): Record<string, number> {
+    return { ...this.scores };
+  }
+
+  getChips(): Record<string, number> {
+    return { ...this.chips };
+  }
+
+  getLudoWinnerInfo(): { winnerPlayerId: string | null; winnerCorner: number | null } | null {
+    if (!this.ludoEngine) return null;
+    const proj = this.ludoEngine.project(this.turnPlayerId, null);
+    if (!proj.winnerPlayerId && proj.winnerCorner === null) return null;
+    return { winnerPlayerId: proj.winnerPlayerId, winnerCorner: proj.winnerCorner };
+  }
+
   private getDrawAnchor(): { x: number; y: number } {
-    const pack = getGamePack(this.activeGameId);
+    const pack = getGamePack(this.activeGameId, this.extraPacks);
     const drawZone = pack.zones.find((z) => z.kind === 'draw');
     if (drawZone) {
       return { x: drawZone.x, y: drawZone.y };
@@ -108,7 +131,7 @@ export class TabletopEngine {
     seatedPlayerIds: string[],
     options: { resetMatchState?: boolean } = {},
   ): void {
-    const pack = getGamePack(gameId);
+    const pack = getGamePack(gameId, this.extraPacks);
     const resetMatch = options.resetMatchState ?? true;
 
     this.activeGameId = pack.id;
@@ -254,7 +277,7 @@ export class TabletopEngine {
   }
 
   ensurePlayerTracked(playerId: string): void {
-    const pack = getGamePack(this.activeGameId);
+    const pack = getGamePack(this.activeGameId, this.extraPacks);
     if (this.scores[playerId] === undefined) {
       this.scores[playerId] = 0;
     }
@@ -347,7 +370,7 @@ export class TabletopEngine {
    */
   dealHoldemStage(): TabletopActionResponse {
     const candidates = this.getDrawCandidates();
-    const pack = getGamePack(this.activeGameId);
+    const pack = getGamePack(this.activeGameId, this.extraPacks);
     const flopZone = pack.zones.find((z) => z.kind === 'flop');
     const turnZone = pack.zones.find((z) => z.kind === 'turn');
     const riverZone = pack.zones.find((z) => z.kind === 'river');
@@ -554,7 +577,7 @@ export class TabletopEngine {
    */
   claimTrick(winnerPlayerId: string): TabletopActionResponse {
     this.ensurePlayerTracked(winnerPlayerId);
-    const pack = getGamePack(this.activeGameId);
+    const pack = getGamePack(this.activeGameId, this.extraPacks);
     const trumpZone = pack.zones.find((z) => z.kind === 'trump');
 
     const isTrumpCard = (c: InternalCard): boolean => {
@@ -851,7 +874,7 @@ export class TabletopEngine {
       cardsToMove.push(card);
     }
 
-    const pack = getGamePack(this.activeGameId);
+    const pack = getGamePack(this.activeGameId, this.extraPacks);
     const primaryTargetZone =
       pack.zones.find((z) => z.kind === 'discard') ??
       pack.zones.find((z) => z.kind === 'trick') ??

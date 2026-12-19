@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { createPortal } from 'react-dom';
 import {
   AlertTriangle,
+  History,
   RefreshCw,
   Sparkles,
   Tv,
@@ -79,7 +80,16 @@ export function PhoneTvDealerSheet({
 }: PhoneTvDealerSheetProps) {
   const { t } = useI18n();
   const { play } = useSound();
-  const { notify, updateTvDisplay, claimTv, claimSeat, leaveSeat, removePlayer } = useAppActions();
+  const {
+    notify,
+    updateTvDisplay,
+    claimTv,
+    claimSeat,
+    leaveSeat,
+    removePlayer,
+    customPacks,
+    openHistory,
+  } = useAppActions();
 
   const titleId = useId();
   const tvCodeInputId = useId();
@@ -127,7 +137,7 @@ export function PhoneTvDealerSheet({
 
   const hasTv = room.tableScreenCount > 0;
   const tvDisplay = room.tvDisplay;
-  const activePack = getGamePack(tabletop?.activeGameId ?? 'sandbox');
+  const activePack = getGamePack(tabletop?.activeGameId ?? 'sandbox', customPacks);
   const isLudoMode = activePack.modules.mode === 'ludo' && Boolean(tabletop?.ludo);
   const seatedPlayers = room.players.filter((p) => p.seat !== null);
   const hasSeatedPlayers = seatedPlayers.length > 0;
@@ -250,17 +260,33 @@ export function PhoneTvDealerSheet({
             </h2>
           </div>
 
-          <button
-            type="button"
-            onClick={() => {
-              play('tap');
-              onClose();
-            }}
-            aria-label={t.ux.closeDialog}
-            className="btn-tactile btn-tactile-surface flex min-h-[48px] min-w-[48px] shrink-0 items-center justify-center rounded-2xl"
-          >
-            <X className="h-5 w-5" aria-hidden="true" />
-          </button>
+          <div className="flex shrink-0 items-center gap-1.5">
+            <button
+              type="button"
+              data-open-history-btn="sheet"
+              onClick={() => {
+                play('tap');
+                onClose();
+                openHistory();
+              }}
+              aria-label={t.ux.historyButton}
+              title={t.ux.historyButton}
+              className="btn-tactile btn-tactile-surface flex min-h-[48px] min-w-[48px] shrink-0 items-center justify-center rounded-2xl"
+            >
+              <History className="h-5 w-5 text-[var(--zark-accent)]" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                play('tap');
+                onClose();
+              }}
+              aria-label={t.ux.closeDialog}
+              className="btn-tactile btn-tactile-surface flex min-h-[48px] min-w-[48px] shrink-0 items-center justify-center rounded-2xl"
+            >
+              <X className="h-5 w-5" aria-hidden="true" />
+            </button>
+          </div>
         </div>
 
         {/* 2-Tab Switcher during Active Tabletop */}

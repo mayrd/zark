@@ -1,20 +1,30 @@
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import Fastify, { type FastifyInstance } from 'fastify';
 import fastifyStatic from '@fastify/static';
 import { Server as SocketIOServer } from 'socket.io';
 import {
+  GAME_PACKS,
   ZARK_VERSION,
   type ClientToServerEvents,
   type DiagnosticsPongPayload,
   type HealthResponse,
   type RoomLookupResponse,
+  type ServerPublicConfig,
   type ServerToClientEvents,
 } from '@zark/shared';
 import type { ServerConfig } from './config.js';
+import { loadCustomGamePacks } from './customPacks.js';
 import { initDatabase, type ZarkDatabase } from './db.js';
 import { SlidingWindowRateLimiter } from './rateLimiter.js';
 import { RoomManager } from './roomManager.js';
+
+function verifyLobbyPin(expectedPin: string, providedPin: string | undefined): boolean {
+  const expectedDigest = crypto.createHash('sha256').update(expectedPin, 'utf8').digest();
+  const providedDigest = crypto.createHash('sha256').update((providedPin ?? '').trim(), 'utf8').digest();
+  return crypto.timingSafeEqual(expectedDigest, providedDigest);
+}
 
 export interface ZarkApp {
   fastify: FastifyInstance;
@@ -27,13 +37,24 @@ export interface ZarkApp {
 
 export async function createZarkApp(config: ServerConfig): Promise<ZarkApp> {
   const database = initDatabase(config.dataDir);
-  const roomManager = new RoomManager(database);
+  const customPacks = loadCustomGamePacks(config.dataDir);
+  const roomManager = new RoomManager(database, customPacks);
   const roomRateLimiter = new SlidingWindowRateLimiter(30, 60_000);
+  const httpRateLimiter = new SlidingWindowRateLimiter(60, 60_000);
+  const normalizedLobbyPin = config.lobbyPin?.trim() || null;
   const startedAt = Date.now();
 
   const fastify = Fastify({
     logger: config.nodeEnv !== 'test',
     trustProxy: config.trustProxy,
+  });
+
+  fastify.addHook('onSend', async (_request, reply, payload) => {
+    reply.header('X-Content-Type-Options', 'nosniff');
+    reply.header('Referrer-Policy', 'same-origin');
+    reply.header('X-Frame-Options', 'SAMEORIGIN');
+    reply.header('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+    return payload;
   });
 
   const io = new SocketIOServer<ClientToServerEvents, ServerToClientEvents>(fastify.server, {
@@ -75,6 +96,7 @@ export async function createZarkApp(config: ServerConfig): Promise<ZarkApp> {
       io.to(code).emit('room:closed', { code, reason: 'expired' });
     }
     roomRateLimiter.prune();
+    httpRateLimiter.prune();
   }, 60_000);
   sweepTimer.unref();
 
@@ -116,6 +138,11 @@ export async function createZarkApp(config: ServerConfig): Promise<ZarkApp> {
       const ip = getClientIp(socket);
       if (config.nodeEnv !== 'test' && !roomRateLimiter.allow(`create:${ip}`)) {
         ack?.({ ok: false, error: 'RATE_LIMITED' });
+        return;
+      }
+
+      if (normalizedLobbyPin && !verifyLobbyPin(normalizedLobbyPin, payload.lobbyPin)) {
+        ack?.({ ok: false, error: 'INVALID_LOBBY_PIN' });
         return;
       }
 
@@ -264,6 +291,39 @@ export async function createZarkApp(config: ServerConfig): Promise<ZarkApp> {
         io.to(result.room.code).emit('room:state', result.room);
         ack?.({ ok: true, room: result.room });
         return;
+      }
+      ack?.(result);
+    });
+
+    socket.on('room:save_game', (payload, ack) => {
+      const result = roomManager.saveGame(socket.id, payload?.label ?? '');
+      if (result.ok) {
+        io.to(result.room.code).emit('room:state', result.room);
+      }
+      ack?.(result);
+    });
+
+    socket.on('room:load_saved_game', (payload, ack) => {
+      const result = roomManager.loadSavedGame(socket.id, payload?.saveId ?? '');
+      if (result.ok) {
+        io.to(result.room.code).emit('room:state', result.room);
+        broadcastTabletop(result.room.code);
+      }
+      ack?.(result);
+    });
+
+    socket.on('room:delete_saved_game', (payload, ack) => {
+      const result = roomManager.deleteSavedGame(socket.id, payload?.saveId ?? '');
+      if (result.ok) {
+        io.to(result.room.code).emit('room:state', result.room);
+      }
+      ack?.(result);
+    });
+
+    socket.on('room:record_history', (payload, ack) => {
+      const result = roomManager.recordSessionHistory(socket.id, payload?.winnerName);
+      if (result.ok) {
+        io.to(result.room.code).emit('room:state', result.room);
       }
       ack?.(result);
     });
@@ -463,14 +523,30 @@ export async function createZarkApp(config: ServerConfig): Promise<ZarkApp> {
     });
 
     socket.on('board:move_pawn', (payload, ack) => {
-      const { code, result } = roomManager.moveLudoPawn(socket.id, payload.pawnId);
-      if (result.ok && code) broadcastTabletop(code);
+      const { code, result, roomChanged } = roomManager.moveLudoPawn(socket.id, payload.pawnId);
+      if (result.ok && code) {
+        if (roomChanged) {
+          const room = roomManager.getPublicState(code);
+          if (room) io.to(code).emit('room:state', room);
+        }
+        broadcastTabletop(code);
+      }
       ack?.(result);
     });
 
     socket.on('board:drag_pawn', (payload, ack) => {
-      const { code, result } = roomManager.dragLudoPawn(socket.id, payload.pawnId, payload.target);
-      if (result.ok && code) broadcastTabletop(code);
+      const { code, result, roomChanged } = roomManager.dragLudoPawn(
+        socket.id,
+        payload.pawnId,
+        payload.target,
+      );
+      if (result.ok && code) {
+        if (roomChanged) {
+          const room = roomManager.getPublicState(code);
+          if (room) io.to(code).emit('room:state', room);
+        }
+        broadcastTabletop(code);
+      }
       ack?.(result);
     });
 
@@ -513,9 +589,27 @@ export async function createZarkApp(config: ServerConfig): Promise<ZarkApp> {
     };
   });
 
+  fastify.get('/api/config', async (): Promise<ServerPublicConfig> => {
+    return {
+      pinRequired: Boolean(normalizedLobbyPin),
+      customPacks,
+    };
+  });
+
+  fastify.get('/api/packs', async () => {
+    return {
+      builtIn: GAME_PACKS,
+      custom: customPacks,
+    };
+  });
+
   fastify.get<{ Params: { code: string } }>(
     '/api/rooms/:code',
-    async (request): Promise<RoomLookupResponse> => {
+    async (request, reply): Promise<RoomLookupResponse | { error: string }> => {
+      if (config.nodeEnv !== 'test' && !httpRateLimiter.allow(`lookup:${request.ip}`)) {
+        reply.code(429);
+        return { error: 'RATE_LIMITED' };
+      }
       return roomManager.lookupRoom(request.params.code);
     },
   );

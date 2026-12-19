@@ -16,6 +16,8 @@ services:
       DATA_DIR: /data
       # Idle room expiry in minutes (default 8 hours)
       ROOM_TTL_MINUTES: ${ROOM_TTL_MINUTES:-480}
+      # Optional: require a PIN to create new rooms
+      # LOBBY_PIN: ${LOBBY_PIN:-}
     volumes:
       - zark_data:/data
       # Optional: mount local custom game packs directory

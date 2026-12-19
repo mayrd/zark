@@ -46,6 +46,8 @@ export interface StartScreenProps {
     accentId?: string;
     avatarId?: PlayerAvatarId;
     locale?: SupportedLocale;
+    passiveTv?: boolean;
+    lobbyPin?: string;
   }) => void;
   onJoinRoom: (opts: {
     code: string;
@@ -95,11 +97,13 @@ export function StartScreen({
 }: StartScreenProps) {
   const { locale, t } = useI18n();
   const { play } = useSound();
-  const { createCenterTableQuick, createPassiveTvQuick, connState } = useAppActions();
+  const { createCenterTableQuick, createPassiveTvQuick, connState, pinRequired } = useAppActions();
 
   const roomCodeId = useId();
   const nicknameId = useId();
+  const lobbyPinId = useId();
   const previewRequestIdRef = useRef(0);
+  const [lobbyPin, setLobbyPin] = useState('');
 
   const isActiveTableDeepLink =
     initialRoute.mode === 'table' && isCurrentPathTableDeepLink();
@@ -151,7 +155,7 @@ export function StartScreen({
   // Auto-launch Center Screen once for /table and /host deep links once connected.
   useEffect(() => {
     if (!isActiveTableDeepLink || tableDeepLinkTriggered) return;
-    if (connState !== 'connected' || isBusy || isAutoReconnecting || errorCode) return;
+    if (connState !== 'connected' || isBusy || isAutoReconnecting || errorCode || pinRequired) return;
     tableDeepLinkTriggered = true;
     createCenterTableQuick();
   }, [
@@ -161,12 +165,13 @@ export function StartScreen({
     isActiveTableDeepLink,
     isAutoReconnecting,
     isBusy,
+    pinRequired,
   ]);
 
   // Auto-launch Passive TV room once for /tv and /display deep links once connected.
   useEffect(() => {
     if (!isActiveTvDeepLink || tvDeepLinkTriggered) return;
-    if (connState !== 'connected' || isBusy || isAutoReconnecting || errorCode) return;
+    if (connState !== 'connected' || isBusy || isAutoReconnecting || errorCode || pinRequired) return;
     tvDeepLinkTriggered = true;
     createPassiveTvQuick();
   }, [
@@ -176,6 +181,7 @@ export function StartScreen({
     isActiveTvDeepLink,
     isAutoReconnecting,
     isBusy,
+    pinRequired,
   ]);
 
   // Live optional GET /api/rooms/:code preview with debounce, AbortController & race guard.
@@ -232,6 +238,11 @@ export function StartScreen({
     tableDeepLinkTriggered = true;
     play('tap');
     onClearError();
+    if (pinRequired) {
+      setRole('table');
+      setPanel('create');
+      return;
+    }
     createCenterTableQuick();
   };
 
@@ -288,6 +299,8 @@ export function StartScreen({
       accentId: role === 'player' ? accentId : undefined,
       avatarId: role === 'player' ? avatarId : undefined,
       locale,
+      passiveTv: role === 'table' && isActiveTvDeepLink ? true : undefined,
+      lobbyPin: pinRequired && lobbyPin.trim() ? lobbyPin.trim() : undefined,
     });
   };
 
@@ -745,6 +758,28 @@ export function StartScreen({
                   </label>
                 )}
               </>
+            )}
+
+            {panel === 'create' && pinRequired && (
+              <div className="min-w-0">
+                <label
+                  htmlFor={lobbyPinId}
+                  className="block text-base font-bold text-[var(--zark-text)]"
+                >
+                  {t.ux.lobbyPinLabel}
+                </label>
+                <input
+                  id={lobbyPinId}
+                  type="password"
+                  inputMode="text"
+                  autoComplete="off"
+                  value={lobbyPin}
+                  onChange={(e) => setLobbyPin(e.target.value)}
+                  placeholder={t.ux.lobbyPinPlaceholder}
+                  required
+                  className="mt-2 min-h-[56px] w-full rounded-2xl border-2 border-[var(--zark-border-strong)] bg-[var(--zark-panel-alt)] px-4 py-3 text-lg font-bold tracking-widest text-[var(--zark-text)] placeholder:font-sans placeholder:text-base placeholder:font-normal placeholder:tracking-normal placeholder:text-[var(--zark-text-muted)]/85 focus:border-[var(--zark-accent)]"
+                />
+              </div>
             )}
 
             <button

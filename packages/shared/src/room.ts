@@ -35,13 +35,40 @@ export type RoomErrorCode =
   | 'ROOM_NOT_FOUND'
   | 'INVALID_CODE'
   | 'INVALID_NAME'
+  | 'INVALID_LOBBY_PIN'
   | 'ROOM_FULL'
   | 'EDGE_FULL'
   | 'PLAYER_NOT_FOUND'
   | 'RATE_LIMITED'
   | 'NOT_IN_ROOM'
   | 'TV_PAIR_CODE_NOT_FOUND'
-  | 'TV_ROOM_OCCUPIED';
+  | 'TV_ROOM_OCCUPIED'
+  | 'SAVE_NOT_FOUND';
+
+export interface SavedGameSummary {
+  id: string;
+  roomCode: string;
+  label: string;
+  gameId: string;
+  playerNames: string[];
+  createdAt: number;
+}
+
+export interface SessionStanding {
+  playerId: string | null;
+  name: string;
+  score: number;
+  accentId?: string;
+}
+
+export interface SessionHistoryEntry {
+  id: string;
+  roomCode: string;
+  gameId: string;
+  winnerName: string | null;
+  standings: SessionStanding[];
+  playedAt: number;
+}
 
 export type TvOverlayKind = 'none' | 'qr' | 'scoreboard';
 export type TvThemeId = 'walnut' | 'sunlit' | 'midnight';
@@ -141,6 +168,8 @@ export interface RoomState {
   tableScreenCount: number;
   tvDisplay: TvDisplaySettings;
   tvPairCode?: string | null;
+  savedGames?: SavedGameSummary[];
+  gameNightHistory?: SessionHistoryEntry[];
 }
 
 export interface RoomCreatePayload {
@@ -150,6 +179,7 @@ export interface RoomCreatePayload {
   avatarId?: PlayerAvatarId;
   locale?: SupportedLocale;
   passiveTv?: boolean;
+  lobbyPin?: string;
 }
 
 export interface RoomJoinPayload {
@@ -209,6 +239,22 @@ export interface SetPhasePayload {
 
 export interface ClaimTvPayload {
   pairCode: string;
+}
+
+export interface SaveGamePayload {
+  label: string;
+}
+
+export interface LoadSavedGamePayload {
+  saveId: string;
+}
+
+export interface DeleteSavedGamePayload {
+  saveId: string;
+}
+
+export interface RecordHistoryPayload {
+  winnerName?: string | null;
 }
 
 export interface TvLinkedEvent {

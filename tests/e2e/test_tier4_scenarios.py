@@ -544,3 +544,70 @@ class TestTier4RealWorldScenarios(ZarkE2ETestCase):
         time.sleep(0.35)
         assert_no_horizontal_overflow(tv.page, label="s10 Linked Passive TV Ludo after restart")
 
+    def test_s11_saved_games_and_game_night_leaderboard_flow(self) -> None:
+        """S11: Save table snapshot, switch games, resume snapshot, log current scores, check Leaderboard & DE mobile overflow."""
+        tv = self.open_device("tv_hd", label="s11-tv")
+        code = create_center_screen_room(tv.page)
+
+        p1 = self.open_device("phone_portrait", label="s11-p1")
+        join_room_via_url(p1.page, self.base_url, code, "Clara")
+
+        # Open History modal from desktop Lobby bar & save a color-match game mid-session
+        launch_game(tv.page, "color-match")
+        time.sleep(0.35)
+        tv.page.get_by_role("button", name=re.compile(r"options|optionen|opciones", re.I)).first.click()
+        tv.page.locator('[data-open-history-btn="options"]').click()
+        modal = tv.page.locator('[data-history-modal="true"]')
+        modal.wait_for(state="visible", timeout=5_000)
+
+        save_input = modal.locator('input[type="text"]').first
+        save_input.fill("Dinner Break")
+        modal.locator('[data-save-game-submit="true"]').click()
+        modal.locator('[data-saved-game-item]').first.wait_for(state="visible", timeout=5_000)
+        self.assertIn("Dinner Break", modal.inner_text())
+        assert_no_horizontal_overflow(tv.page, label="s11 TV history modal saves")
+        close_active_modal(tv.page, via_escape=True)
+
+        # Switch to Ludo, verify Ludo is active, then resume Dinner Break snapshot
+        return_to_lobby(tv.page)
+        launch_game(tv.page, "ludo")
+        tv.page.locator('[data-ludo-board="true"]').wait_for(state="visible", timeout=5_000)
+
+        return_to_lobby(tv.page)
+        tv.page.locator('[data-open-history-btn="lobby"]').click()
+        modal = tv.page.locator('[data-history-modal="true"]')
+        modal.wait_for(state="visible", timeout=5_000)
+        modal.locator('[data-load-save-id]').first.click()
+        modal.wait_for(state="hidden", timeout=5_000)
+
+        # Confirm Color Match was restored (Ludo board is gone)
+        time.sleep(0.4)
+        self.assertEqual(tv.page.locator('[data-ludo-board="true"]').count(), 0)
+
+        # Log current scores & verify Leaderboard tab displays the match
+        tv.page.get_by_role("button", name=re.compile(r"options|optionen|opciones", re.I)).first.click()
+        tv.page.locator('[data-open-history-btn="options"]').click()
+        modal = tv.page.locator('[data-history-modal="true"]')
+        modal.wait_for(state="visible", timeout=5_000)
+        modal.locator('[data-history-tab="leaderboard"]').click()
+        modal.locator('[data-log-history-btn="true"]').click()
+        time.sleep(0.35)
+        self.assertIn("Clara", modal.inner_text())
+        close_active_modal(tv.page, via_escape=True)
+
+        # Verify mobile phone (360x667) German History modal via TV & Dealer sheet has zero horizontal overflow
+        p_small = self.open_device("phone_small", label="s11-p-small-de")
+        join_room_via_url(p_small.page, self.base_url, code, "Jonas")
+        switch_language(p_small.page, "de")
+        time.sleep(0.25)
+        p_small.page.locator('[data-phone-tv-dealer-btn="true"]').click()
+        sheet = p_small.page.locator('[data-phone-tv-dealer-sheet="true"]')
+        sheet.wait_for(state="visible", timeout=5_000)
+        sheet.locator('[data-open-history-btn="sheet"]').click()
+        p_modal = p_small.page.locator('[data-history-modal="true"]')
+        p_modal.wait_for(state="visible", timeout=5_000)
+        assert_no_horizontal_overflow(p_small.page, label="s11 phone 360px DE saves tab")
+        p_modal.locator('[data-history-tab="leaderboard"]').click()
+        time.sleep(0.2)
+        assert_no_horizontal_overflow(p_small.page, label="s11 phone 360px DE leaderboard tab")
+        close_active_modal(p_small.page, via_escape=True)

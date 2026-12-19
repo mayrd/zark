@@ -13,6 +13,7 @@ import {
   type CardLiveMovedEvent,
   type DeckPreset,
   type DeviceRole,
+  type GamePackDef,
   type GamePackId,
   type LudoPosition,
   type PlayerAvatarId,
@@ -23,7 +24,10 @@ import {
   type RoomPhase,
   type RoomSessionResponse,
   type RoomState,
+  type SavedGameSummary,
   type SeatPosition,
+  type SessionHistoryEntry,
+  type SessionStanding,
   type TableEdge,
   type TabletopActionResponse,
   type TabletopClientState,
@@ -59,7 +63,10 @@ export class RoomManager {
   private readonly socketBindings = new Map<string, SocketBinding>();
   private readonly tvPairCodeToRoomCode = new Map<string, string>();
 
-  constructor(private readonly database: ZarkDatabase) {
+  constructor(
+    private readonly database: ZarkDatabase,
+    private readonly extraPacks: readonly GamePackDef[] = [],
+  ) {
     this.restoreFromDatabase();
   }
 
@@ -129,9 +136,10 @@ export class RoomManager {
       updatedAt: now,
       players: new Map(),
       tableSocketIds: new Set(),
-      tabletop: new TabletopEngine(),
+      tabletop: new TabletopEngine(undefined, this.extraPacks),
       tvDisplay: createDefaultTvDisplay(locale, passiveTv),
       tvPairCode: null,
+      lastRecordedOutcomeKey: null,
     };
 
     if (payload.role === 'player') {
@@ -456,11 +464,81 @@ export class RoomManager {
     const seatedPlayerIds = this.getSeatedPlayerIds(room);
     room.phase = 'tabletop';
     room.tvDisplay.activeOverlay = 'none';
+    room.lastRecordedOutcomeKey = null;
     room.tabletop.setupGame(gameId, seatedPlayerIds, { resetMatchState: true });
     this.syncTvPairCode(room);
     room.updatedAt = Date.now();
     this.persistRoom(room);
     return { ok: true, room: this.serializePublicRoom(room) };
+  }
+
+  saveGame(socketId: string, rawLabel: string): RoomActionResponse {
+    const ctx = this.resolveRoom(socketId);
+    if (!ctx) return { ok: false, error: 'NOT_IN_ROOM' };
+
+    const { room } = ctx;
+    const label = rawLabel.trim().replace(/\s+/g, ' ').slice(0, 48) || room.tabletop.getActiveGameId();
+    const playerNames = Array.from(room.players.values())
+      .sort((a, b) => a.joinedAt - b.joinedAt)
+      .map((p) => p.name);
+    const now = Date.now();
+    const id = `save_${crypto.randomBytes(8).toString('hex')}`;
+
+    this.database.saveGameSnapshot({
+      id,
+      roomCode: room.code,
+      label,
+      gameId: room.tabletop.getActiveGameId(),
+      playerNamesJson: JSON.stringify(playerNames),
+      stateJson: JSON.stringify(room.tabletop.serialize()),
+      createdAt: now,
+    });
+    room.updatedAt = now;
+    return { ok: true, room: this.serializePublicRoom(room) };
+  }
+
+  loadSavedGame(socketId: string, saveId: string): RoomActionResponse {
+    const ctx = this.resolveRoom(socketId);
+    if (!ctx) return { ok: false, error: 'NOT_IN_ROOM' };
+
+    const row = this.database.getSavedGame(saveId);
+    if (!row) return { ok: false, error: 'SAVE_NOT_FOUND' };
+
+    const { room } = ctx;
+    try {
+      const parsed = JSON.parse(row.stateJson) as ReturnType<TabletopEngine['serialize']>;
+      room.tabletop = new TabletopEngine(parsed, this.extraPacks);
+    } catch {
+      return { ok: false, error: 'SAVE_NOT_FOUND' };
+    }
+
+    room.phase = 'tabletop';
+    room.tvDisplay.activeOverlay = 'none';
+    room.lastRecordedOutcomeKey = null;
+    this.syncTvPairCode(room);
+    room.updatedAt = Date.now();
+    this.persistRoom(room);
+    return { ok: true, room: this.serializePublicRoom(room) };
+  }
+
+  deleteSavedGame(socketId: string, saveId: string): RoomActionResponse {
+    const ctx = this.resolveRoom(socketId);
+    if (!ctx) return { ok: false, error: 'NOT_IN_ROOM' };
+
+    const deleted = this.database.deleteSavedGame(saveId);
+    if (!deleted) return { ok: false, error: 'SAVE_NOT_FOUND' };
+
+    ctx.room.updatedAt = Date.now();
+    return { ok: true, room: this.serializePublicRoom(ctx.room) };
+  }
+
+  recordSessionHistory(socketId: string, explicitWinnerName?: string | null): RoomActionResponse {
+    const ctx = this.resolveRoom(socketId);
+    if (!ctx) return { ok: false, error: 'NOT_IN_ROOM' };
+
+    this.appendRoomHistoryEntry(ctx.room, explicitWinnerName ?? null);
+    ctx.room.updatedAt = Date.now();
+    return { ok: true, room: this.serializePublicRoom(ctx.room) };
   }
 
   updateTvDisplay(socketId: string, patch: TvDisplayUpdatePayload): RoomActionResponse {
@@ -594,6 +672,7 @@ export class RoomManager {
     const ctx = this.resolveRoom(socketId);
     if (!ctx) return { result: { ok: false, error: 'NOT_IN_ROOM' } };
 
+    ctx.room.lastRecordedOutcomeKey = null;
     ctx.room.tabletop.newRound(this.getSeatedPlayerIds(ctx.room));
     ctx.room.updatedAt = Date.now();
     this.persistRoom(ctx.room);
@@ -830,32 +909,39 @@ export class RoomManager {
     return { code: ctx.room.code, result };
   }
 
-  moveLudoPawn(socketId: string, pawnId: string): { code?: string; result: TabletopActionResponse } {
+  moveLudoPawn(
+    socketId: string,
+    pawnId: string,
+  ): { code?: string; result: TabletopActionResponse; roomChanged?: boolean } {
     const ctx = this.resolveRoom(socketId);
     if (!ctx) return { result: { ok: false, error: 'NOT_IN_ROOM' } };
 
     const result = ctx.room.tabletop.moveLudoPawn(pawnId, this.getSeatedPlayerIds(ctx.room));
+    let roomChanged = false;
     if (result.ok) {
+      roomChanged = this.maybeAutoRecordLudoWinner(ctx.room);
       ctx.room.updatedAt = Date.now();
       this.persistRoom(ctx.room);
     }
-    return { code: ctx.room.code, result };
+    return { code: ctx.room.code, result, roomChanged };
   }
 
   dragLudoPawn(
     socketId: string,
     pawnId: string,
     target: LudoPosition,
-  ): { code?: string; result: TabletopActionResponse } {
+  ): { code?: string; result: TabletopActionResponse; roomChanged?: boolean } {
     const ctx = this.resolveRoom(socketId);
     if (!ctx) return { result: { ok: false, error: 'NOT_IN_ROOM' } };
 
     const result = ctx.room.tabletop.dragLudoPawn(pawnId, target, ctx.binding.playerId ?? null);
+    let roomChanged = false;
     if (result.ok) {
+      roomChanged = this.maybeAutoRecordLudoWinner(ctx.room);
       ctx.room.updatedAt = Date.now();
       this.persistRoom(ctx.room);
     }
-    return { code: ctx.room.code, result };
+    return { code: ctx.room.code, result, roomChanged };
   }
 
   shuffleDeck(socketId: string): { code?: string; result: TabletopActionResponse } {
@@ -1284,8 +1370,123 @@ export class RoomManager {
     return undefined;
   }
 
+  private listRoomSavedGames(roomCode: string): SavedGameSummary[] {
+    return this.database.listSavedGames(roomCode).map((row) => {
+      let playerNames: string[] = [];
+      try {
+        const parsed = JSON.parse(row.playerNamesJson) as unknown;
+        if (Array.isArray(parsed)) {
+          playerNames = parsed.filter((n): n is string => typeof n === 'string');
+        }
+      } catch {
+        // Ignore malformed names JSON
+      }
+      return {
+        id: row.id,
+        roomCode: row.roomCode,
+        label: row.label,
+        gameId: row.gameId,
+        playerNames,
+        createdAt: row.createdAt,
+      };
+    });
+  }
+
+  private listRoomHistory(roomCode: string): SessionHistoryEntry[] {
+    return this.database.listSessionHistory(roomCode).map((row) => {
+      let standings: SessionStanding[] = [];
+      try {
+        const parsed = JSON.parse(row.standingsJson) as unknown;
+        if (Array.isArray(parsed)) {
+          standings = parsed.filter(
+            (s): s is SessionStanding =>
+              Boolean(s && typeof s === 'object' && typeof (s as SessionStanding).name === 'string'),
+          );
+        }
+      } catch {
+        // Ignore malformed standings JSON
+      }
+      return {
+        id: row.id,
+        roomCode: row.roomCode,
+        gameId: row.gameId,
+        winnerName: row.winnerName,
+        standings,
+        playedAt: row.playedAt,
+      };
+    });
+  }
+
+  private appendRoomHistoryEntry(
+    room: InternalRoom,
+    explicitWinnerName: string | null,
+    overrideStandings?: SessionStanding[],
+  ): void {
+    const scores = room.tabletop.getScores();
+    const chips = room.tabletop.getChips();
+    const gameId = room.tabletop.getActiveGameId();
+    const hasChipValues = Object.values(chips).some((v) => v !== 0);
+
+    const standings: SessionStanding[] =
+      overrideStandings ??
+      Array.from(room.players.values())
+        .map((p) => ({
+          playerId: p.id,
+          name: p.name,
+          score: gameId === 'texas-holdem' && hasChipValues ? (chips[p.id] ?? 0) : (scores[p.id] ?? 0),
+          accentId: p.accentId,
+        }))
+        .sort((a, b) => b.score - a.score);
+
+    const winnerName =
+      explicitWinnerName?.trim() ||
+      (standings.length > 0 && standings[0]!.score > 0 ? standings[0]!.name : null);
+
+    this.database.appendSessionHistory({
+      id: `hist_${crypto.randomBytes(8).toString('hex')}`,
+      roomCode: room.code,
+      gameId,
+      winnerName,
+      standingsJson: JSON.stringify(standings),
+      playedAt: Date.now(),
+    });
+  }
+
+  private maybeAutoRecordLudoWinner(room: InternalRoom): boolean {
+    const winner = room.tabletop.getLudoWinnerInfo();
+    if (!winner) return false;
+    const outcomeKey = `ludo:${room.tabletop.getRoundNumber()}:${winner.winnerPlayerId ?? winner.winnerCorner ?? 'win'}`;
+    if (room.lastRecordedOutcomeKey === outcomeKey) return false;
+    room.lastRecordedOutcomeKey = outcomeKey;
+
+    const winnerPlayer = winner.winnerPlayerId
+      ? room.players.get(winner.winnerPlayerId)
+      : undefined;
+    const winnerName = winnerPlayer
+      ? winnerPlayer.name
+      : winner.winnerCorner !== null
+        ? `Corner ${winner.winnerCorner + 1}`
+        : null;
+
+    const standings: SessionStanding[] = Array.from(room.players.values())
+      .map((p) => ({
+        playerId: p.id,
+        name: p.name,
+        score: p.id === winner.winnerPlayerId ? 1 : 0,
+        accentId: p.accentId,
+      }))
+      .sort((a, b) => b.score - a.score);
+
+    this.appendRoomHistoryEntry(room, winnerName, standings);
+    return true;
+  }
+
   private serializePublicRoom(room: InternalRoom): RoomState {
-    return buildPublicRoom(room);
+    return buildPublicRoom(
+      room,
+      this.listRoomSavedGames(room.code),
+      this.listRoomHistory(room.code),
+    );
   }
 
   private persistRoom(room: InternalRoom): void {
@@ -1297,7 +1498,7 @@ export class RoomManager {
     const snapshots = this.database.loadAllRoomSnapshots();
     for (const snap of snapshots) {
       try {
-        const room = hydratePersistedRoom(snap.stateJson);
+        const room = hydratePersistedRoom(snap.stateJson, this.extraPacks);
         this.rooms.set(room.code, room);
       } catch {
         // Ignore corrupted snapshot rows rather than crashing boot

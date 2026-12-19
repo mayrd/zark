@@ -4,6 +4,7 @@ import {
   Check,
   Copy,
   Gamepad2,
+  History,
   LayoutGrid,
   LogOut,
   Maximize2,
@@ -36,6 +37,7 @@ import {
 import { useAppActions } from '../hooks/useAppActions';
 import { useSound } from '../hooks/useSound';
 import { useI18n } from '../i18n';
+import { getGameMeta } from '../i18n/gameMeta';
 import { copyTextWithFallback, shareRoomInvite } from '../utils/shareInvite';
 import { AdaptiveTableCanvas } from './AdaptiveTableCanvas';
 import { PhoneTvDealerSheet } from './PhoneTvDealerSheet';
@@ -87,11 +89,13 @@ export function LobbyView({
   onLaunchGame,
   onLeaveRoom,
 }: LobbyViewProps) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const { play } = useSound();
   const {
     openQr,
+    openHistory,
     notify,
+    customPacks,
     canResumeActiveGame,
     activeGameId,
     resumeActiveGame,
@@ -156,10 +160,11 @@ export function LobbyView({
     );
   }
 
+  const allPacks = [...GAME_PACKS, ...customPacks];
   const filteredPacks =
     selectedCategory === 'all'
-      ? GAME_PACKS
-      : GAME_PACKS.filter((p) => p.category === selectedCategory);
+      ? allPacks
+      : allPacks.filter((p) => p.category === selectedCategory);
 
   const formatEdgeLabel = (edge: TableEdge): string => `${EDGE_ARROWS[edge]} ${t.edges[edge]}`;
 
@@ -303,7 +308,7 @@ export function LobbyView({
               </span>
               {activeGameId && (
                 <span className="rounded-xl border border-[var(--zark-secondary)] bg-[var(--zark-panel-solid)] px-2.5 py-0.5 text-xs font-extrabold text-[var(--zark-text)] sm:text-sm">
-                  {t.games[activeGameId].title}
+                  {getGameMeta(t, locale, activeGameId, customPacks).title}
                 </span>
               )}
             </div>
@@ -520,6 +525,19 @@ export function LobbyView({
 
           <button
             type="button"
+            data-open-history-btn="lobby"
+            onClick={() => {
+              play('tap');
+              openHistory();
+            }}
+            className="btn-tactile btn-tactile-surface inline-flex min-h-[48px] min-w-[48px] items-center gap-2 rounded-2xl px-4 py-2 text-sm font-extrabold"
+          >
+            <History className="h-4 w-4 shrink-0 text-[var(--zark-accent)]" aria-hidden="true" />
+            <span>{t.ux.historyButton}</span>
+          </button>
+
+          <button
+            type="button"
             aria-pressed={showSeatMap}
             onClick={() => {
               play('tap');
@@ -707,6 +725,7 @@ export function LobbyView({
               selectedCategory={selectedCategory}
               onSelectCategory={setSelectedCategory}
               filteredPacks={filteredPacks}
+              customPacks={customPacks}
               seatedCount={seatedCount}
               onLaunchGame={onLaunchGame}
               play={play}

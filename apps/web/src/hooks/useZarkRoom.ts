@@ -6,6 +6,7 @@ import {
   normalizeRoomCode,
   type CardBackStyle,
   type ClientToServerEvents,
+  type CustomGamePackDef,
   type DeckPreset,
   type DeviceRole,
   type GamePackId,
@@ -16,6 +17,7 @@ import {
   type RoomErrorCode,
   type RoomPhase,
   type RoomState,
+  type ServerPublicConfig,
   type ServerToClientEvents,
   type SupportedLocale,
   type TableEdge,
@@ -183,6 +185,8 @@ export function useZarkRoom() {
   const [connectedClients, setConnectedClients] = useState<number>(0);
   const [samples, setSamples] = useState<PingSample[]>([]);
   const [health, setHealth] = useState<HealthResponse | null>(null);
+  const [pinRequired, setPinRequired] = useState(false);
+  const [customPacks, setCustomPacks] = useState<CustomGamePackDef[]>([]);
   const [isBursting, setIsBursting] = useState(false);
 
   const [room, setRoom] = useState<RoomState | null>(null);
@@ -235,6 +239,19 @@ export function useZarkRoom() {
       setHealth(data);
     } catch {
       // Ignore transient network errors
+    }
+  }, []);
+
+  const fetchPublicConfig = useCallback(async () => {
+    try {
+      const res = await fetch('/api/config');
+      if (!res.ok) return;
+      const data = (await res.json()) as Partial<ServerPublicConfig>;
+      setPinRequired(Boolean(data.pinRequired));
+      setCustomPacks(Array.isArray(data.customPacks) ? data.customPacks : []);
+    } catch {
+      setPinRequired(false);
+      setCustomPacks([]);
     }
   }, []);
 
@@ -368,6 +385,7 @@ export function useZarkRoom() {
 
   useEffect(() => {
     void fetchHealth();
+    void fetchPublicConfig();
 
     const socket: Socket<ServerToClientEvents, ClientToServerEvents> = io({
       path: '/socket.io',
@@ -502,7 +520,15 @@ export function useZarkRoom() {
       socket.disconnect();
       socketRef.current = null;
     };
-  }, [applySessionSuccess, attemptSessionResume, fetchHealth, initialRoute.code, initialRoute.mode, sendPing]);
+  }, [
+    applySessionSuccess,
+    attemptSessionResume,
+    fetchHealth,
+    fetchPublicConfig,
+    initialRoute.code,
+    initialRoute.mode,
+    sendPing,
+  ]);
 
   const createRoom = useCallback(
     (opts: {
@@ -512,6 +538,7 @@ export function useZarkRoom() {
       avatarId?: PlayerAvatarId;
       locale?: SupportedLocale;
       passiveTv?: boolean;
+      lobbyPin?: string;
     }) => {
       const socket = socketRef.current;
       if (!socket || !socket.connected) {
@@ -952,6 +979,88 @@ export function useZarkRoom() {
     [handleTabletopAck],
   );
 
+  // --- Phase 3 Saved Games & Game-Night History Actions ---
+
+  const saveGame = useCallback((label: string): Promise<boolean> => {
+    const socket = socketRef.current;
+    if (!socket || !socket.connected) {
+      setErrorCode('CONNECTION_LOST');
+      return Promise.resolve(false);
+    }
+    return new Promise((resolve) => {
+      socket.emit('room:save_game', { label }, (res) => {
+        if (res.ok) {
+          setRoom(res.room);
+          setErrorCode(null);
+          resolve(true);
+        } else {
+          setErrorCode(res.error);
+          resolve(false);
+        }
+      });
+    });
+  }, []);
+
+  const loadSavedGame = useCallback((saveId: string): Promise<boolean> => {
+    const socket = socketRef.current;
+    if (!socket || !socket.connected) {
+      setErrorCode('CONNECTION_LOST');
+      return Promise.resolve(false);
+    }
+    return new Promise((resolve) => {
+      socket.emit('room:load_saved_game', { saveId }, (res) => {
+        if (res.ok) {
+          setRoom(res.room);
+          setErrorCode(null);
+          resolve(true);
+        } else {
+          setErrorCode(res.error);
+          resolve(false);
+        }
+      });
+    });
+  }, []);
+
+  const deleteSavedGame = useCallback((saveId: string): Promise<boolean> => {
+    const socket = socketRef.current;
+    if (!socket || !socket.connected) {
+      setErrorCode('CONNECTION_LOST');
+      return Promise.resolve(false);
+    }
+    return new Promise((resolve) => {
+      socket.emit('room:delete_saved_game', { saveId }, (res) => {
+        if (res.ok) {
+          setRoom(res.room);
+          setErrorCode(null);
+          resolve(true);
+        } else {
+          setErrorCode(res.error);
+          resolve(false);
+        }
+      });
+    });
+  }, []);
+
+  const recordSessionHistory = useCallback((winnerName?: string | null): Promise<boolean> => {
+    const socket = socketRef.current;
+    if (!socket || !socket.connected) {
+      setErrorCode('CONNECTION_LOST');
+      return Promise.resolve(false);
+    }
+    return new Promise((resolve) => {
+      socket.emit('room:record_history', { winnerName }, (res) => {
+        if (res.ok) {
+          setRoom(res.room);
+          setErrorCode(null);
+          resolve(true);
+        } else {
+          setErrorCode(res.error);
+          resolve(false);
+        }
+      });
+    });
+  }, []);
+
   const getJoinUrl = useCallback(
     (code: string): string => {
       const origin = window.location.origin;
@@ -990,6 +1099,8 @@ export function useZarkRoom() {
     connectedClients,
     samples,
     health,
+    pinRequired,
+    customPacks,
     isBursting,
     room,
     tabletop,
@@ -1017,6 +1128,10 @@ export function useZarkRoom() {
     claimTv,
     launchGame,
     leaveRoom,
+    saveGame,
+    loadSavedGame,
+    deleteSavedGame,
+    recordSessionHistory,
     spawnDeck,
     newRound,
     dealCards,

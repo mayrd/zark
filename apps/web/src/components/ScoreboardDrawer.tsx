@@ -1,6 +1,7 @@
 import { useId, useRef } from 'react';
-import { Award, CheckCircle2, Minus, Plus, Trophy, Users, X } from 'lucide-react';
+import { Award, CheckCircle2, History, Minus, Plus, Trophy, Users, X } from 'lucide-react';
 import { getSeatAccent, type RoomPlayer, type TabletopClientState } from '@zark/shared';
+import { useOptionalAppActions } from '../hooks/useAppActions';
 import { useModalFocusAndEscape } from '../hooks/useModalFocusAndEscape';
 import { useSound } from '../hooks/useSound';
 import { useI18n } from '../i18n';
@@ -31,6 +32,7 @@ export function ScoreboardDrawer({
 }: ScoreboardDrawerProps) {
   const { t } = useI18n();
   const { play } = useSound();
+  const appActions = useOptionalAppActions();
   const titleId = useId();
   const dialogRef = useRef<HTMLDivElement | null>(null);
 
@@ -83,14 +85,33 @@ export function ScoreboardDrawer({
             </div>
           </div>
           {!readOnlyTv && (
-            <button
-              type="button"
-              onClick={onClose}
-              className="btn-tactile btn-tactile-surface flex min-h-[48px] min-w-[48px] shrink-0 items-center justify-center rounded-2xl"
-              aria-label={t.assisted.close}
-            >
-              <X className="h-6 w-6" />
-            </button>
+            <div className="flex shrink-0 items-center gap-2">
+              {appActions && (
+                <button
+                  type="button"
+                  data-open-history-btn="scoreboard"
+                  aria-label={t.ux.historyButton}
+                  title={t.ux.historyButton}
+                  onClick={() => {
+                    play('tap');
+                    onClose();
+                    appActions.openHistory();
+                  }}
+                  className="btn-tactile btn-tactile-surface inline-flex min-h-[48px] min-w-[48px] items-center justify-center gap-1.5 rounded-2xl px-3 text-sm font-extrabold"
+                >
+                  <History className="h-5 w-5 shrink-0 text-[var(--zark-accent)]" aria-hidden="true" />
+                  <span className="hidden sm:inline">{t.ux.historyButton}</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={onClose}
+                className="btn-tactile btn-tactile-surface flex min-h-[48px] min-w-[48px] shrink-0 items-center justify-center rounded-2xl"
+                aria-label={t.assisted.close}
+              >
+                <X className="h-6 w-6" />
+              </button>
+            </div>
           )}
         </div>
 

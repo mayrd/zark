@@ -1,11 +1,14 @@
 import {
   normalizeAvatarId,
   normalizeLocale,
+  type GamePackDef,
   type PlayerAvatarId,
   type RoomPhase,
   type RoomPlayer,
   type RoomState,
+  type SavedGameSummary,
   type SeatPosition,
+  type SessionHistoryEntry,
   type SupportedLocale,
   type TvDisplaySettings,
 } from '@zark/shared';
@@ -28,6 +31,7 @@ export interface InternalRoom {
   tabletop: TabletopEngine;
   tvDisplay: TvDisplaySettings;
   tvPairCode: string | null;
+  lastRecordedOutcomeKey: string | null;
 }
 
 export interface PersistedRoomPayload {
@@ -50,7 +54,11 @@ export interface PersistedRoomPayload {
   tvDisplay?: Partial<TvDisplaySettings>;
 }
 
-export function serializePublicRoom(room: InternalRoom): RoomState {
+export function serializePublicRoom(
+  room: InternalRoom,
+  savedGames: SavedGameSummary[] = [],
+  gameNightHistory: SessionHistoryEntry[] = [],
+): RoomState {
   const players: RoomPlayer[] = Array.from(room.players.values())
     .sort((a, b) => a.joinedAt - b.joinedAt)
     .map((p) => ({
@@ -74,6 +82,8 @@ export function serializePublicRoom(room: InternalRoom): RoomState {
     tableScreenCount: room.tableSocketIds.size,
     tvDisplay: { ...room.tvDisplay },
     tvPairCode: room.tvPairCode,
+    savedGames,
+    gameNightHistory,
   };
 }
 
@@ -99,7 +109,10 @@ export function serializePersistedRoom(room: InternalRoom): PersistedRoomPayload
   };
 }
 
-export function hydratePersistedRoom(stateJson: string): InternalRoom {
+export function hydratePersistedRoom(
+  stateJson: string,
+  extraPacks: readonly GamePackDef[] = [],
+): InternalRoom {
   const parsed = JSON.parse(stateJson) as PersistedRoomPayload;
   const locale = normalizeLocale(parsed.locale);
   const players = new Map<string, InternalPlayer>();
@@ -125,8 +138,9 @@ export function hydratePersistedRoom(stateJson: string): InternalRoom {
     updatedAt: parsed.updatedAt,
     players,
     tableSocketIds: new Set(),
-    tabletop: new TabletopEngine(parsed.tabletop),
+    tabletop: new TabletopEngine(parsed.tabletop, extraPacks),
     tvDisplay: sanitizeTvDisplay(parsed.tvDisplay, locale),
     tvPairCode: null,
+    lastRecordedOutcomeKey: null,
   };
 }

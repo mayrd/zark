@@ -1,5 +1,6 @@
 import { createContext, useContext, type ReactNode } from 'react';
 import type {
+  CustomGamePackDef,
   GamePackId,
   RoomActionResponse,
   TableEdge,
@@ -25,9 +26,12 @@ export interface AppActionsContextValue {
   openQr: () => void;
   openOptions: () => void;
   openDiagnostics: () => void;
+  openHistory: () => void;
   notify: (message: string, toneOrOpts?: ToastTone | NotifyOptions, action?: ToastAction) => void;
   connState: ConnectionState;
   initialRoute: ParsedRoute;
+  pinRequired: boolean;
+  customPacks: readonly CustomGamePackDef[];
   canResumeActiveGame: boolean;
   activeGameId: GamePackId | null;
   resumeActiveGame: () => void;

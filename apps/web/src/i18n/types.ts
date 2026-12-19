@@ -422,5 +422,31 @@ export interface TranslationDict {
     controlTableLive: string;
     controllingTvLive: string;
     manageSeats: string;
+
+    // Group G: Security, Custom Packs, Saved Games & Game-Night History
+    lobbyPinLabel: string;
+    lobbyPinPlaceholder: string;
+    customPackBadge: string;
+    historyButton: string;
+    historyModalTitle: string;
+    historyTabSaves: string;
+    historyTabLeaderboard: string;
+    saveGameLabelPlaceholder: string;
+    saveGameAction: string;
+    savedGameSuccess: string;
+    noSavedGames: string;
+    loadSaveAction: string;
+    loadedSaveSuccess: string;
+    deleteSaveAction: string;
+    deletedSaveSuccess: string;
+    leaderboardTitle: string;
+    leaderboardWins: string;
+    leaderboardPoints: string;
+    matchLogTitle: string;
+    noHistoryYet: string;
+    logCurrentScores: string;
+    historyLoggedSuccess: string;
+    winnerLabel: string;
+    savedPlayersLabel: string;
   };
 }

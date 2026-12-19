@@ -17,6 +17,7 @@ import { useTabletopFoley } from '../hooks/useTabletopFoley';
 import { useTabletopShortcuts } from '../hooks/useTabletopShortcuts';
 import type { ConnectionState } from '../hooks/useZarkRoom';
 import { useI18n } from '../i18n';
+import { getGameMeta } from '../i18n/gameMeta';
 import { CenterTabletopShell } from './tabletop/CenterTabletopShell';
 import { PhoneTabletopShell, type PhoneViewMode } from './tabletop/PhoneTabletopShell';
 
@@ -154,7 +155,7 @@ export function ActiveTabletopView({
   onMoveLudoPawn,
   onDragLudoPawn,
 }: ActiveTabletopViewProps) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const appActions = useAppActions();
   const { textScale, itemScale, stepItemScale } = useDisplayScale();
   const { enabled: soundEnabled, toggleSound, play } = useSound();
@@ -167,9 +168,9 @@ export function ActiveTabletopView({
     () => room.players.filter((p) => p.seat !== null),
     [room.players],
   );
-  const activePack = getGamePack(tabletop?.activeGameId ?? 'sandbox');
+  const activePack = getGamePack(tabletop?.activeGameId ?? 'sandbox', appActions.customPacks);
   const isLudoMode = activePack.modules.mode === 'ludo' && Boolean(tabletop?.ludo);
-  const gameCopy = t.games[activePack.id];
+  const gameCopy = getGameMeta(t, locale, activePack.id, appActions.customPacks);
 
   // Mobile 3-way view mode: auto-expand to Split when no Center Screen is connected (REQ-001)
   const [phoneViewMode, setPhoneViewMode] = useState<PhoneViewMode>(() =>

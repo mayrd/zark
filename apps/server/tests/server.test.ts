@@ -40,7 +40,7 @@ describe('Zark Milestone 0 server', () => {
     expect(body.status).toBe('ok');
     expect(body.service).toBe('zark');
     expect(body.db.status).toBe('connected');
-    expect(body.db.schemaVersion).toBe(2);
+    expect(body.db.schemaVersion).toBe(3);
     expect(body.proxy.trustProxy).toBe(true);
     expect(body.proxy.publicUrl).toBe('https://zark.example.com');
     expect(body.proxy.detectedOrigin).toBe('https://zark.example.com');

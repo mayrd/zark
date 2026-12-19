@@ -10,6 +10,7 @@ export interface ServerConfig {
   staticDir: string;
   roomTtlMinutes: number;
   nodeEnv: string;
+  lobbyPin?: string | null;
 }
 
 const currentDir = path.dirname(fileURLToPath(import.meta.url));
@@ -18,6 +19,7 @@ const defaultStaticDir = path.resolve(currentDir, '../../web/dist');
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
   const port = Number.parseInt(env.PORT ?? '3000', 10);
   const roomTtlMinutes = Number.parseInt(env.ROOM_TTL_MINUTES ?? '480', 10);
+  const lobbyPin = env.LOBBY_PIN?.trim() || null;
 
   return {
     port: Number.isNaN(port) ? 3000 : port,
@@ -28,5 +30,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
     staticDir: path.resolve(env.STATIC_DIR ?? defaultStaticDir),
     roomTtlMinutes: Number.isNaN(roomTtlMinutes) ? 480 : roomTtlMinutes,
     nodeEnv: env.NODE_ENV ?? 'development',
+    lobbyPin,
   };
 }

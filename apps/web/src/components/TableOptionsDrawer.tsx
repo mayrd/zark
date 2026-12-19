@@ -4,6 +4,7 @@ import {
   ArrowDown,
   ArrowUp,
   Eye,
+  History,
   MapPin,
   Minus,
   Palette,
@@ -42,6 +43,7 @@ interface TableOptionsDrawerProps {
   onToggleFourColor?: () => void;
   roomCode?: string | null;
   onOpenQr?: () => void;
+  onOpenHistory?: () => void;
   showPlayerSeatTools?: boolean;
   currentSeatEdge?: TableEdge | null;
   onOpenSeatPicker?: () => void;
@@ -62,6 +64,7 @@ export function TableOptionsDrawer({
   onToggleFourColor,
   roomCode = null,
   onOpenQr,
+  onOpenHistory,
   showPlayerSeatTools = false,
   currentSeatEdge = null,
   onOpenSeatPicker,
@@ -287,6 +290,22 @@ export function TableOptionsDrawer({
                   <span>
                     {t.tabletop.showQr} ({roomCode})
                   </span>
+                </button>
+              )}
+
+              {roomCode && onOpenHistory && (
+                <button
+                  type="button"
+                  data-open-history-btn="options"
+                  onClick={() => {
+                    play('tap');
+                    onClose();
+                    onOpenHistory();
+                  }}
+                  className="btn-tactile btn-tactile-surface inline-flex min-h-[52px] items-center justify-center gap-2 rounded-2xl px-4 py-2.5 text-sm font-bold"
+                >
+                  <History className="h-5 w-5 shrink-0 text-[var(--zark-accent)]" />
+                  <span>{t.ux.historyButton}</span>
                 </button>
               )}
 
