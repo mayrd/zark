@@ -8,6 +8,27 @@
 
 ---
 
+## Display Modes
+
+Zark adapts seamlessly to how your family plays around the room:
+
+- **Interactive Center Screen (`/table` or `/host`)**: Put a tablet, touchscreen monitor, or laptop in the middle of the table for simultaneous multi-touch play alongside phones (or standalone 0-player pass-and-play).
+- **Passive Living-Room TV (`/tv` or `/display`)**: Zero-click 10-foot clutter-free display with a giant QR code, spoken room code, and 4-digit **TV Pair Code** so an existing Phones-Only room can link a TV mid-game. Every phone gets a unified **TV & Dealer** bottom sheet to deal, roll, toggle Clean TV Mode, switch themes/scales/language, or display QR/Scoreboard overlays remotely.
+- **Phones + Center Screen**: Scan the QR code (or enter the localized word-pair code) on any phone for secret hands, tile racks, and personal controllers.
+- **Phones-Only Mode (`REQ-001`)**: No shared screen needed—every phone gets a Split / Table / Hand switcher and full dealer controls.
+
+## Built-In Game Library
+
+- **Board & Family**: *Ludo / Mensch ärgere dich nicht*
+- **Action & Classic Cards**: *Color Match* (108-card), *Mau-Mau / Crazy Eights*, *Rummy*
+- **Casino**: *Texas Hold'em Poker* (chips, pot, Flop/Turn/River)
+- **Trick-Taking**: *Skat*, *Doppelkopf*, *Wizard* (with bid & trick scoreboard)
+- **Freeplay Sandbox**: Open 52/32-card table with synced 1–6 Dice Tray
+
+Full localization in **English, Deutsch, Español, and Français** (including localized word-pair room codes), 3 switchable family themes (**Walnut & Emerald**, **Sunlit Maple**, **Midnight Velvet**), 8 playful avatars, and per-device text/item scaling (`85%–160%` text, `75%–200%` items).
+
+---
+
 ## Quick Start (Local Development)
 
 ```bash
@@ -18,7 +39,18 @@ pnpm dev
 - **Web App (Vite Dev + Proxy)**: `http://localhost:5173`
 - **API & WebSocket Server**: `http://localhost:3000` (`GET /api/health`)
 
+## Testing & Verification
+
+```bash
+pnpm build
+pnpm typecheck
+pnpm test
+python3 tests/e2e/run_e2e.py
+```
+
 ## Hosting Behind Nginx Proxy Manager (Docker Compose)
+
+You can pull the prebuilt multi-arch (`linux/amd64` + `linux/arm64`) image **`ghcr.io/mayrd/zark:latest`** or build locally from source.
 
 1. Copy `.env.example` to `.env` and update `PUBLIC_URL` and `NPM_NETWORK` to match your Nginx Proxy Manager container's Docker network:
    ```bash
@@ -30,6 +62,7 @@ pnpm dev
    ```bash
    docker compose up -d --build
    ```
+   *(Or replace `build:` in `docker-compose.yml` with `image: ghcr.io/mayrd/zark:latest`.)*
 3. In **Nginx Proxy Manager**, create a new **Proxy Host**:
    - **Domain Names**: `zark.yourdomain.com`
    - **Scheme**: `http`

@@ -12,4 +12,9 @@ data
 !.env.example
 README.md
 docs
+tests
+.agents
+PROJECT.md
+TEST_INFRA.md
+TEST_READY.md
 *.log

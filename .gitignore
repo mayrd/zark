@@ -28,3 +28,6 @@ Thumbs.db
 # Python E2E cache
 __pycache__/
 *.py[cod]
+
+# Local agent/teamwork scratch artifacts
+.agents/

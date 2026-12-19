@@ -49,9 +49,59 @@ jobs:
       - name: Run tests
         run: pnpm test
 
+  e2e:
+    name: Playwright E2E Suite
+    needs: test
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 12
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install JS dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build workspaces
+        run: pnpm build
+
+      - name: Install Python E2E dependencies and Chromium
+        run: |
+          python3 -m pip install --upgrade pip
+          python3 -m pip install playwright websocket-client
+          python3 -m playwright install --with-deps chromium
+
+      - name: Run Playwright E2E suite
+        env:
+          ZARK_E2E_ARTIFACTS_DIR: /tmp/zark-e2e-artifacts
+        run: python3 tests/e2e/run_e2e.py --verbosity 1
+
+      - name: Upload E2E failure artifacts
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-failure-artifacts
+          path: /tmp/zark-e2e-artifacts
+          if-no-files-found: ignore
+          retention-days: 7
+
   docker:
     name: Build Docker Image (${{ matrix.platform }})
-    needs: test
+    needs: [test, e2e]
     runs-on: ${{ matrix.runner }}
     permissions:
       contents: read
