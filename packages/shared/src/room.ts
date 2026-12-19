@@ -39,7 +39,45 @@ export type RoomErrorCode =
   | 'EDGE_FULL'
   | 'PLAYER_NOT_FOUND'
   | 'RATE_LIMITED'
-  | 'NOT_IN_ROOM';
+  | 'NOT_IN_ROOM'
+  | 'TV_PAIR_CODE_NOT_FOUND'
+  | 'TV_ROOM_OCCUPIED';
+
+export type TvOverlayKind = 'none' | 'qr' | 'scoreboard';
+export type TvThemeId = 'walnut' | 'sunlit' | 'midnight';
+
+export interface TvDisplaySettings {
+  cleanMode: boolean;
+  theme: TvThemeId;
+  locale: SupportedLocale;
+  itemScale: number;
+  textScale: number;
+  fourColorSuits: boolean;
+  flatTableRotate: boolean;
+  muted: boolean;
+  activeOverlay: TvOverlayKind;
+  revision: number;
+}
+
+export type TvDisplayUpdatePayload = Partial<Omit<TvDisplaySettings, 'revision'>>;
+
+export function createDefaultTvDisplay(
+  locale: SupportedLocale = 'en',
+  passiveTv: boolean = false,
+): TvDisplaySettings {
+  return {
+    cleanMode: passiveTv,
+    theme: 'walnut',
+    locale,
+    itemScale: passiveTv ? 1.25 : 1,
+    textScale: passiveTv ? 1.15 : 1,
+    fourColorSuits: false,
+    flatTableRotate: false,
+    muted: false,
+    activeOverlay: 'none',
+    revision: 0,
+  };
+}
 
 export interface SeatPosition {
   edge: TableEdge;
@@ -101,6 +139,8 @@ export interface RoomState {
   updatedAt: number;
   players: RoomPlayer[];
   tableScreenCount: number;
+  tvDisplay: TvDisplaySettings;
+  tvPairCode?: string | null;
 }
 
 export interface RoomCreatePayload {
@@ -109,6 +149,7 @@ export interface RoomCreatePayload {
   accentId?: string;
   avatarId?: PlayerAvatarId;
   locale?: SupportedLocale;
+  passiveTv?: boolean;
 }
 
 export interface RoomJoinPayload {
@@ -164,6 +205,15 @@ export interface RemovePlayerPayload {
 
 export interface SetPhasePayload {
   phase: RoomPhase;
+}
+
+export interface ClaimTvPayload {
+  pairCode: string;
+}
+
+export interface TvLinkedEvent {
+  room: RoomState;
+  role: 'table';
 }
 
 export interface RoomLookupResponse {

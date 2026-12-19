@@ -9,6 +9,7 @@ import {
   SlidersHorizontal,
   Sun,
   Trophy,
+  Tv,
   Volume2,
   VolumeX,
 } from 'lucide-react';
@@ -32,6 +33,7 @@ import { AdaptiveTableCanvas } from './AdaptiveTableCanvas';
 import { CommunityTableSurface } from './CommunityTableSurface';
 import { LudoBoardSurface } from './LudoBoardSurface';
 import { LudoPhoneController } from './LudoPhoneController';
+import { PhoneTvDealerSheet } from './PhoneTvDealerSheet';
 import { PokerChipTray } from './PokerChipTray';
 import { PrivateHandTray } from './PrivateHandTray';
 import { ScoreboardDrawer } from './ScoreboardDrawer';
@@ -260,10 +262,19 @@ export function ActiveTabletopView({
   const prevTableScreenCountRef = useRef<number>(room.tableScreenCount);
   const prevRoomCodeRef = useRef<string>(room.code);
 
+  const isPassiveTv = appActions.isPassiveTv;
   const [highlightedSeatPlayerId, setHighlightedSeatPlayerId] = useState<string | null>(null);
-  const [flatTableRotate, setFlatTableRotate] = useState<boolean>(() => loadFlatTableRotatePref());
+  const [flatTableRotate, setFlatTableRotate] = useState<boolean>(() =>
+    role === 'table' && (isPassiveTv || room.tvDisplay.revision > 0)
+      ? room.tvDisplay.flatTableRotate
+      : loadFlatTableRotatePref(),
+  );
   const [scoreboardOpen, setScoreboardOpen] = useState(false);
-  const [zenMode, setZenMode] = useState(false);
+  const [tvDealerOpen, setTvDealerOpen] = useState(false);
+  const [zenMode, setZenMode] = useState<boolean>(() =>
+    Boolean(role === 'table' && (isPassiveTv || room.tvDisplay.cleanMode)),
+  );
+  const lastTvDisplaySyncRef = useRef<{ code: string; revision: number } | null>(null);
   const [backConfirmArmed, setBackConfirmArmed] = useState(false);
   const backConfirmTimerRef = useRef<number | null>(null);
   const [lastSentBatch, setLastSentBatch] = useState<LastSentBatch | null>(null);
@@ -273,6 +284,27 @@ export function ActiveTabletopView({
   const prevPlayerTurnRef = useRef<{ gameId: GamePackId; turnPlayerId: string | null } | null>(
     null,
   );
+
+  // Sync TV Clean Mode & Card Orientation when controlled remotely from a phone
+  useEffect(() => {
+    if (role !== 'table') return;
+    const prev = lastTvDisplaySyncRef.current;
+    if (prev && prev.code === room.code && prev.revision === room.tvDisplay.revision) {
+      return;
+    }
+    lastTvDisplaySyncRef.current = { code: room.code, revision: room.tvDisplay.revision };
+    if (prev || isPassiveTv || room.tvDisplay.revision > 0 || room.tvDisplay.cleanMode) {
+      setZenMode(room.tvDisplay.cleanMode);
+      setFlatTableRotate(room.tvDisplay.flatTableRotate);
+    }
+  }, [
+    isPassiveTv,
+    role,
+    room.code,
+    room.tvDisplay.cleanMode,
+    room.tvDisplay.flatTableRotate,
+    room.tvDisplay.revision,
+  ]);
 
   const [isFullscreen, setIsFullscreen] = useState<boolean>(
     () => typeof document !== 'undefined' && Boolean(document.fullscreenElement),
@@ -1029,25 +1061,39 @@ export function ActiveTabletopView({
           </div>
         )}
 
-        {/* Minimal High-Contrast Safe-Area Zen Restore Pill */}
-        {zenMode && (
-          <button
-            type="button"
-            data-zen-restore="true"
-            onClick={() => {
-              play('tap');
-              setZenMode(false);
-            }}
-            title={t.ux.keyboardShortcutsHint}
-            className="btn-tactile fixed right-[calc(env(safe-area-inset-right,0px)+0.75rem)] top-[calc(env(safe-area-inset-top,0px)+0.75rem)] z-40 inline-flex min-h-[48px] min-w-[48px] items-center gap-2 rounded-2xl border-2 border-[var(--zark-accent)] bg-[var(--zark-panel-solid)] px-4 py-2 text-sm font-extrabold text-[var(--zark-text)] shadow-2xl"
-          >
-            <Eye className="h-5 w-5 shrink-0 text-[var(--zark-accent)]" aria-hidden="true" />
-            <span>{t.ux.exitCleanMode}</span>
-            <kbd className="hidden rounded-lg border border-[var(--zark-border-strong)] bg-[var(--zark-panel-alt)] px-1.5 py-0.5 font-mono text-xs font-extrabold text-[var(--zark-text)] sm:inline">
-              H
-            </kbd>
-          </button>
-        )}
+        {/* Minimal High-Contrast Safe-Area Zen Restore Pill (interactive /table) OR Non-Interactive Passive TV Status Badge */}
+        {zenMode &&
+          (isPassiveTv ? (
+            <div
+              data-tv-passive-badge="true"
+              className="pointer-events-none fixed left-[calc(env(safe-area-inset-left,0px)+0.75rem)] top-[calc(env(safe-area-inset-top,0px)+0.75rem)] z-40 inline-flex items-center gap-2 rounded-2xl border border-[var(--zark-border-strong)] bg-[var(--zark-panel-solid)]/85 px-3.5 py-1.5 text-xs font-extrabold text-[var(--zark-text)] shadow-lg backdrop-blur-md"
+            >
+              <span className="font-display text-sm font-bold">{gameCopy.title}</span>
+              <span className="rounded-lg border border-[var(--zark-border)] bg-[var(--zark-panel-alt)] px-1.5 py-0.5 font-mono text-[11px] tabular-nums">
+                #{tabletop?.roundNumber ?? 1}
+              </span>
+              <span className="font-mono tracking-wider text-[var(--zark-accent)]">
+                {room.code}
+              </span>
+            </div>
+          ) : (
+            <button
+              type="button"
+              data-zen-restore="true"
+              onClick={() => {
+                play('tap');
+                setZenMode(false);
+              }}
+              title={t.ux.keyboardShortcutsHint}
+              className="btn-tactile fixed right-[calc(env(safe-area-inset-right,0px)+0.75rem)] top-[calc(env(safe-area-inset-top,0px)+0.75rem)] z-40 inline-flex min-h-[48px] min-w-[48px] items-center gap-2 rounded-2xl border-2 border-[var(--zark-accent)] bg-[var(--zark-panel-solid)] px-4 py-2 text-sm font-extrabold text-[var(--zark-text)] shadow-2xl"
+            >
+              <Eye className="h-5 w-5 shrink-0 text-[var(--zark-accent)]" aria-hidden="true" />
+              <span>{t.ux.exitCleanMode}</span>
+              <kbd className="hidden rounded-lg border border-[var(--zark-border-strong)] bg-[var(--zark-panel-alt)] px-1.5 py-0.5 font-mono text-xs font-extrabold text-[var(--zark-text)] sm:inline">
+                H
+              </kbd>
+            </button>
+          ))}
 
         {/* Bypass outer seat rails for Ludo on Center Screen so the 1:1 wooden board maximizes 10-foot size */}
         {isLudoMode && tabletop?.ludo ? (
@@ -1058,6 +1104,7 @@ export function ActiveTabletopView({
               players={room.players}
               turnPlayerId={tabletop.turnPlayerId}
               zenMode={zenMode}
+              passiveTv={isPassiveTv}
               onRollDice={() => {
                 markLocalTableAction();
                 onRollDice();
@@ -1171,6 +1218,7 @@ export function ActiveTabletopView({
               onToggleDieLock={onToggleDieLock}
               onSetDiceCount={onSetDiceCount}
               zenMode={zenMode}
+              passiveTv={isPassiveTv}
               turnDirection={tabletop?.turnDirection}
               roundNumber={tabletop?.roundNumber}
               seatedPlayerCount={seatedPlayers.length}
@@ -1182,11 +1230,17 @@ export function ActiveTabletopView({
 
         {tabletop && activePack.modules.scoreSheet && (
           <ScoreboardDrawer
-            open={scoreboardOpen}
+            open={scoreboardOpen || room.tvDisplay.activeOverlay === 'scoreboard'}
+            readOnlyTv={room.tvDisplay.activeOverlay === 'scoreboard' && isPassiveTv}
             mode={activePack.modules.scoreSheet}
             players={room.players}
             tabletop={tabletop}
-            onClose={() => setScoreboardOpen(false)}
+            onClose={() => {
+              setScoreboardOpen(false);
+              if (room.tvDisplay.activeOverlay === 'scoreboard') {
+                appActions.updateTvDisplay({ activeOverlay: 'none' });
+              }
+            }}
             onSetBid={onSetBid}
             onAdjustScore={onAdjustScore}
             onCommitWizardRound={onCommitWizardRound}
@@ -1347,7 +1401,7 @@ export function ActiveTabletopView({
             })}
           </div>
 
-          {/* Right: Score (when applicable), Options, QR */}
+          {/* Right: Score (when applicable), TV & Dealer Remote, Options, QR (>=480px) */}
           <div className="flex shrink-0 items-center gap-[4px] md:gap-1.5">
             {activePack.modules.scoreSheet && (
               <button
@@ -1363,6 +1417,40 @@ export function ActiveTabletopView({
                 <span className="hidden whitespace-nowrap md:inline">{t.ux.shortScore}</span>
               </button>
             )}
+
+            <button
+              type="button"
+              data-phone-tv-dealer-btn="true"
+              onClick={() => {
+                play('tap');
+                setTvDealerOpen(true);
+              }}
+              aria-label={t.ux.tvAndDealerTitle}
+              title={t.ux.tvAndDealerTitle}
+              className={`btn-tactile relative inline-flex min-h-[48px] min-w-[48px] shrink-0 items-center justify-center gap-1 rounded-xl px-2 text-[13px] font-extrabold leading-tight md:rounded-2xl md:px-3 md:text-[14px] ${
+                room.tvDisplay.activeOverlay !== 'none' && room.tableScreenCount > 0
+                  ? 'btn-tactile-gold'
+                  : 'btn-tactile-surface'
+              }`}
+            >
+              <Tv
+                className={`h-[18px] w-[18px] shrink-0 ${
+                  room.tvDisplay.activeOverlay !== 'none' && room.tableScreenCount > 0
+                    ? ''
+                    : 'text-[var(--zark-accent)]'
+                }`}
+                aria-hidden="true"
+              />
+              <span className="hidden whitespace-nowrap md:inline">
+                {room.tableScreenCount > 0 ? t.ux.tvRemoteShort : t.ux.dealerTab}
+              </span>
+              {room.tableScreenCount > 0 && (
+                <span
+                  aria-hidden="true"
+                  className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-[var(--zark-secondary)]"
+                />
+              )}
+            </button>
 
             <button
               type="button"
@@ -1389,9 +1477,7 @@ export function ActiveTabletopView({
               }}
               aria-label={`${t.tabletop.showQr} (${room.code})`}
               title={`${t.tabletop.showQr} — ${room.code}`}
-              className={`btn-tactile btn-tactile-surface min-h-[48px] min-w-[48px] shrink-0 items-center justify-center gap-1 rounded-xl px-2 text-[13px] font-extrabold leading-tight md:rounded-2xl md:px-3 md:text-[14px] ${
-                activePack.modules.scoreSheet ? 'hidden min-[420px]:inline-flex' : 'inline-flex'
-              }`}
+              className="btn-tactile btn-tactile-surface hidden min-h-[48px] min-w-[48px] shrink-0 items-center justify-center gap-1 rounded-xl px-2 text-[13px] font-extrabold leading-tight min-[480px]:inline-flex md:rounded-2xl md:px-3 md:text-[14px]"
             >
               <QrCode
                 className="h-[18px] w-[18px] shrink-0 text-[var(--zark-accent)]"
@@ -1505,6 +1591,7 @@ export function ActiveTabletopView({
                   tabletop={tabletop}
                   seatedPlayers={seatedPlayers}
                   compact={true}
+                  controllingTvLive={phoneViewMode === 'table' && room.tableScreenCount > 0}
                   hideTurnSpotlight={isSplitLayout}
                   fourColorSuits={fourColorSuits}
                   currentPlayerId={currentPlayerId}
@@ -1647,6 +1734,33 @@ export function ActiveTabletopView({
           onCommitWizardRound={onCommitWizardRound}
         />
       )}
+
+      <PhoneTvDealerSheet
+        open={tvDealerOpen}
+        onClose={() => setTvDealerOpen(false)}
+        context="tabletop"
+        room={room}
+        tabletop={tabletop}
+        currentPlayerId={currentPlayerId}
+        onSwitchToTableView={() => {
+          onSetShowSeatPicker(false);
+          setPhoneViewMode('table');
+        }}
+        onOpenPhoneQr={onOpenQr}
+        onDealCards={onDealCards}
+        onShuffleDeck={onShuffleDeck}
+        onNewRound={onNewRound}
+        onRecallAll={onRecallAll}
+        onSpawnDeck={onSpawnDeck}
+        onDealHoldemStage={onDealHoldemStage}
+        onAwardPot={onAwardPot}
+        onResetChips={onResetChips}
+        onClaimTrick={onClaimTrick}
+        onAdvanceTurn={onAdvanceTurn}
+        onRollDice={onRollDice}
+        onToggleDieLock={onToggleDieLock}
+        onSetDiceCount={onSetDiceCount}
+      />
     </div>
   );
 }

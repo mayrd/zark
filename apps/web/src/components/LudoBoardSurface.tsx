@@ -32,6 +32,8 @@ export interface LudoBoardSurfaceProps {
   hideControls?: boolean;
   /** Hide top toolbar & hint footer cleanly on Center Screen when Clean/Zen Mode is active */
   zenMode?: boolean;
+  /** Render non-interactive 10-foot TV turn & winner HUD when passive TV mode is active */
+  passiveTv?: boolean;
   /** Optional minimum square board size in px for scrollable portrait split containers */
   minBoardSize?: number;
   onRollDice: () => void;
@@ -215,6 +217,7 @@ export function LudoBoardSurface({
   compact = false,
   hideControls = false,
   zenMode = false,
+  passiveTv = false,
   minBoardSize,
   onRollDice,
   onMovePawn,
@@ -555,6 +558,46 @@ export function LudoBoardSurface({
         </div>
       )}
 
+      {/* Passive TV Non-Interactive Turn Strip (zero dead buttons, 10-foot living-room clarity) */}
+      {!hideControls && zenMode && passiveTv && !hasWinner && (
+        <div
+          data-ludo-passive-hud="true"
+          className="pointer-events-none relative z-30 flex shrink-0 items-center justify-center gap-3 px-4 py-1.5"
+        >
+          <span
+            data-ludo-active-corner={resolvedActiveCorner}
+            className="inline-flex items-center gap-2 rounded-full border-2 px-4 py-1.5 text-[clamp(0.95rem,1.4vw,1.2rem)] font-extrabold shadow-lg"
+            style={{
+              borderColor: activeCornerColors.border,
+              backgroundColor: activeCornerColors.pillBg,
+              color: activeCornerColors.pillText,
+            }}
+          >
+            {activeTurnPlayer ? (
+              <PlayerAvatarIcon
+                avatarId={activeTurnPlayer.avatarId}
+                className="h-7 w-7 shrink-0"
+              />
+            ) : (
+              <span
+                aria-hidden="true"
+                className="h-4 w-4 shrink-0 rounded-full border-2 border-current/70"
+                style={{ backgroundColor: activeCornerColors.light }}
+              />
+            )}
+            <span>
+              {t.assisted.turn}: {activeTurnLabel}
+            </span>
+          </span>
+
+          {activeRoll !== null && ludo.validMoves.length === 0 && (
+            <span className="rounded-full border-2 border-[var(--zark-accent)] bg-[var(--zark-panel-solid)] px-3.5 py-1.5 text-sm font-bold text-[var(--zark-text)] shadow-md">
+              {t.board.noValidMoves}
+            </span>
+          )}
+        </div>
+      )}
+
       {/* Winner Celebration Banner (always visible when a corner or player wins) */}
       {hasWinner && (
         <div
@@ -587,18 +630,24 @@ export function LudoBoardSurface({
               {winnerDisplayName} — {t.board.winnerBanner}
             </span>
           </div>
-          <button
-            type="button"
-            onClick={() => {
-              play('shuffle');
-              onNewRound();
-            }}
-            className={`btn-tactile btn-tactile-emerald shrink-0 rounded-2xl px-4 py-2 font-extrabold ${
-              compact ? 'min-h-[48px] text-sm' : 'min-h-[56px] px-5 text-base'
-            }`}
-          >
-            {t.assisted.newRound}
-          </button>
+          {passiveTv ? (
+            <span className="rounded-2xl border-2 border-amber-700/35 bg-white/75 px-4 py-2 text-sm font-extrabold text-[#1e150b]">
+              {t.ux.tvNewRoundFromPhoneHint}
+            </span>
+          ) : (
+            <button
+              type="button"
+              onClick={() => {
+                play('shuffle');
+                onNewRound();
+              }}
+              className={`btn-tactile btn-tactile-emerald shrink-0 rounded-2xl px-4 py-2 font-extrabold ${
+                compact ? 'min-h-[48px] text-sm' : 'min-h-[56px] px-5 text-base'
+              }`}
+            >
+              {t.assisted.newRound}
+            </button>
+          )}
         </div>
       )}
 

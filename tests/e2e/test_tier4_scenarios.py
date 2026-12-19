@@ -372,3 +372,175 @@ class TestTier4RealWorldScenarios(ZarkE2ETestCase):
         time.sleep(0.3)
         assert_no_horizontal_overflow(p1.page, label="s8 p1 finish")
         assert_no_horizontal_overflow(p2.page, label="s8 p2 finish")
+
+    def test_s9_passive_tv_zero_click_and_phone_remote_dealer_flow(self) -> None:
+        """S9: Zero-click /tv passive display controlled 100% by phones (seats, Dealer, TV Remote, overlays, 360px DE 160%)."""
+        tv = self.open_device("tv_fhd", path="/tv", label="s9-passive-tv")
+        tv.page.locator('[data-tv-passive-lobby="true"]').wait_for(state="visible", timeout=10_000)
+
+        # Zero dead interactive buttons & no top header on Passive TV Lobby
+        self.assertEqual(tv.page.locator("header").count(), 0, "Passive TV lobby must not render top header")
+        self.assertEqual(
+            tv.page.locator('[data-tv-passive-lobby="true"] button').count(),
+            0,
+            "Passive TV lobby must contain zero dead clickable buttons",
+        )
+        assert_no_horizontal_overflow(tv.page, label="s9 Passive TV Lobby")
+
+        code = tv.page.locator('[data-tv-room-code="true"]').inner_text().strip()
+        self.assertTrue(len(code) >= 3, f"Expected room code on Passive TV lobby, got {code!r}")
+        pair_el = tv.page.locator('[data-tv-pair-code]').first
+        self.assertTrue(pair_el.is_visible(), "Expected 4-digit TV pair code on empty standby TV")
+        pair_code = pair_el.get_attribute("data-tv-pair-code") or ""
+        self.assertRegex(pair_code, r"^\d{4}$", f"Expected 4-digit pair code, got {pair_code!r}")
+
+        # 2 phones join via QR URL (zero clicks on TV)
+        p1 = self.open_device("phone_portrait", label="s9-p1")
+        p2 = self.open_device("phone_small", label="s9-p2")
+        join_room_via_url(p1.page, self.base_url, code, "Oma", avatar="owl")
+        join_room_via_url(p2.page, self.base_url, code, "Leo", avatar="fox")
+        time.sleep(0.4)
+
+        # Pair code disappears once players join; player names appear on passive TV
+        self.assertEqual(tv.page.locator('[data-tv-pair-code]').count(), 0)
+        tv_lobby_text = tv.page.locator("body").inner_text()
+        self.assertIn("Oma", tv_lobby_text)
+        self.assertIn("Leo", tv_lobby_text)
+
+        # Cooperative phone seat assignment in Lobby: p1 moves Leo to East
+        p1.page.get_by_role("button", name=re.compile(r"move seat.*leo", re.I)).first.click()
+        time.sleep(0.15)
+        p1.page.get_by_role("button", name=re.compile(r"east", re.I)).first.click()
+        time.sleep(0.3)
+
+        # p1 launches Texas Hold'em -> passive TV enters clean full-bleed tabletop automatically
+        launch_game(p1.page, "texas-holdem")
+        tv.page.locator('[data-tv-passive-badge="true"]').wait_for(state="visible", timeout=8_000)
+        self.assertEqual(tv.page.locator('[data-zen-mode="true"]').count(), 1)
+        self.assertEqual(tv.page.locator('[data-zen-restore="true"]').count(), 0)
+        self.assertTrue(tv.page.locator('[data-turn-spotlight="true"]').is_visible())
+        assert_no_horizontal_overflow(tv.page, label="s9 Passive TV Holdem")
+
+        # p1 stays in Hand view and uses TV & Dealer sheet to Deal Flop & control TV display
+        p1.page.locator('[data-phone-tv-dealer-btn="true"]').click()
+        sheet = p1.page.locator('[data-phone-tv-dealer-sheet="true"]')
+        sheet.wait_for(state="visible", timeout=5_000)
+
+        sheet.locator('[data-dealer-action="deal_holdem_stage"]').click()
+        time.sleep(0.35)
+        # Switch to TV Remote tab and verify remote theme, zoom, language & QR overlay on passive TV
+        sheet.locator('[data-sheet-tab="tv"]').click()
+        time.sleep(0.15)
+        sheet.locator('[data-tv-remote-theme="midnight"]').click()
+        sheet.locator('[data-tv-remote-zoom-in="true"]').click()
+        sheet.locator('[data-tv-remote-locale="de"]').click()
+        time.sleep(0.45)
+
+        self.assertEqual(
+            tv.page.evaluate("() => document.documentElement.dataset.theme"),
+            "midnight",
+            "Phone TV Remote must switch passive TV theme to midnight",
+        )
+        self.assertEqual(
+            tv.page.evaluate("() => document.documentElement.lang"),
+            "de",
+            "Phone TV Remote must switch passive TV language to de",
+        )
+        self.assertIn("140%", sheet.locator('[data-tv-remote-item-scale="true"]').inner_text())
+
+        # Toggle remote 10-foot read-only QR overlay on TV & dismiss remotely
+        sheet.locator('[data-tv-remote-qr="true"]').click()
+        tv.page.locator('[data-tv-overlay="qr"]').wait_for(state="visible", timeout=5_000)
+        self.assertEqual(
+            tv.page.locator('[data-tv-overlay="qr"] button').count(),
+            0,
+            "Read-only TV QR overlay must not show dead interactive buttons",
+        )
+        sheet.locator('[data-tv-remote-qr="true"]').click()
+        tv.page.locator('[data-tv-overlay="qr"]').wait_for(state="hidden", timeout=5_000)
+        close_active_modal(p1.page, via_escape=True)
+
+        # Switch to Wizard from phone & verify remote 10-foot read-only Scoreboard overlay on TV
+        return_to_lobby(p1.page)
+        launch_game(p1.page, "wizard")
+        time.sleep(0.4)
+        p1.page.locator('[data-phone-tv-dealer-btn="true"]').click()
+        sheet = p1.page.locator('[data-phone-tv-dealer-sheet="true"]')
+        sheet.wait_for(state="visible", timeout=5_000)
+        sheet.locator('[data-sheet-tab="tv"]').click()
+        sheet.locator('[data-tv-remote-scoreboard="true"]').click()
+        tv.page.locator('[data-tv-overlay="scoreboard"]').wait_for(state="visible", timeout=5_000)
+        self.assertEqual(
+            tv.page.locator('[data-tv-overlay="scoreboard"] button').count(),
+            0,
+            "Read-only TV Scoreboard overlay must not show dead interactive buttons",
+        )
+        sheet.locator('[data-tv-remote-scoreboard="true"]').click()
+        tv.page.locator('[data-tv-overlay="scoreboard"]').wait_for(state="hidden", timeout=5_000)
+        close_active_modal(p1.page, via_escape=True)
+
+        # Layout stress check: 360x667 German @ 160% text scale with top bar & TV/Dealer sheet open
+        switch_language(p2.page, "de")
+        set_scale_extremes(p2.page, 160, 100)
+        time.sleep(0.3)
+        assert_no_horizontal_overflow(p2.page, label="s9 p2 360px DE 160% top bar")
+        tv_btn = p2.page.locator('[data-phone-tv-dealer-btn="true"]')
+        assert_clickable_via_element_from_point(p2.page, tv_btn, label="s9 p2 TV & Dealer btn")
+        tv_btn.click()
+        p2_sheet = p2.page.locator('[data-phone-tv-dealer-sheet="true"]')
+        p2_sheet.wait_for(state="visible", timeout=5_000)
+        assert_no_horizontal_overflow(p2.page, label="s9 p2 360px DE 160% Dealer sheet")
+        p2_sheet.locator('[data-sheet-tab="tv"]').click()
+        time.sleep(0.2)
+        assert_no_horizontal_overflow(p2.page, label="s9 p2 360px DE 160% TV Remote sheet")
+
+    def test_s10_phones_only_link_passive_tv_by_pair_code_and_ludo_restart(self) -> None:
+        """S10: Phones-Only Ludo links a standby /tv screen mid-game via 4-digit TV Pair Code and restarts via phone Dealer."""
+        p1 = self.open_device("phone_portrait", label="s10-p1")
+        code = create_phones_only_room(p1.page, "Maya")
+        p2 = self.open_device("phone_small", label="s10-p2")
+        join_room_via_url(p2.page, self.base_url, code, "Ben")
+
+        launch_game(p1.page, "ludo")
+        time.sleep(0.4)
+        _, before_info = self.server.http_get_json(f"/api/rooms/{code}")
+        self.assertEqual(before_info["tableScreenCount"], 0)
+
+        # Open standby passive TV on /tv and read its 4-digit pair code (zero clicks on TV)
+        tv = self.open_device("tv_hd", path="/tv", label="s10-standby-tv")
+        pair_el = tv.page.locator('[data-tv-pair-code]').first
+        pair_el.wait_for(state="visible", timeout=10_000)
+        standby_code = tv.page.locator('[data-tv-room-code="true"]').inner_text().strip()
+        pair_code = pair_el.get_attribute("data-tv-pair-code") or ""
+        self.assertRegex(pair_code, r"^\d{4}$")
+
+        # From Maya's phone during active Ludo, link the TV via the 4-digit pair code
+        p1.page.locator('[data-phone-tv-dealer-btn="true"]').click()
+        sheet = p1.page.locator('[data-phone-tv-dealer-sheet="true"]')
+        sheet.wait_for(state="visible", timeout=5_000)
+        sheet.locator('[data-sheet-tab="tv"]').click()
+        sheet.locator('[data-connect-tv-input="true"]').fill(pair_code)
+        sheet.locator('[data-connect-tv-submit="true"]').click()
+
+        # TV immediately switches straight into Maya's live Ludo board in clean passive mode
+        tv.page.locator('[data-ludo-board="true"]').wait_for(state="visible", timeout=8_000)
+        tv.page.locator('[data-ludo-passive-hud="true"]').wait_for(state="visible", timeout=5_000)
+        self.assertIn(code, tv.page.url)
+        _, after_info = self.server.http_get_json(f"/api/rooms/{code}")
+        self.assertEqual(after_info["tableScreenCount"], 1)
+        _, standby_info = self.server.http_get_json(f"/api/rooms/{standby_code}")
+        self.assertFalse(
+            standby_info["exists"],
+            "Empty standby TV room must be cleaned up after tv:claim",
+        )
+        assert_ludo_square_and_single_viewport(tv.page, is_phones_only=False, label="s10 Linked Passive TV Ludo")
+
+        # Mid-game Ludo restart from Phone Dealer tab (2-tap confirmed) without touching TV
+        sheet.locator('[data-sheet-tab="dealer"]').click()
+        new_round_btn = sheet.locator('[data-dealer-action="new_round"]')
+        new_round_btn.click()
+        time.sleep(0.15)
+        new_round_btn.click()
+        time.sleep(0.35)
+        assert_no_horizontal_overflow(tv.page, label="s10 Linked Passive TV Ludo after restart")
+

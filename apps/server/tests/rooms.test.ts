@@ -657,4 +657,151 @@ describe('Zark Milestone 1 — Rooms, Seating, Reconnect & Hybrid Sync', () => {
       db.close();
     }
   });
+
+  it('supports passive TV defaults, remote tvDisplay updates, persistence, and overlay reset on launch', () => {
+    const db = initDatabase(':memory:');
+    try {
+      const manager = new RoomManager(db);
+      const created = manager.createRoom('tv-passive', {
+        role: 'table',
+        locale: 'de',
+        passiveTv: true,
+      });
+      expect(created.ok).toBe(true);
+      if (!created.ok) return;
+
+      expect(created.room.tvDisplay.cleanMode).toBe(true);
+      expect(created.room.tvDisplay.locale).toBe('de');
+      expect(created.room.tvDisplay.itemScale).toBe(1.25);
+      expect(created.room.tvDisplay.textScale).toBe(1.15);
+      expect(created.room.tvPairCode).toMatch(/^\d{4}$/);
+
+      // Joining as a player clears the standby TV pair code
+      const p1 = manager.joinRoom('p1', {
+        code: created.room.code,
+        role: 'player',
+        playerName: 'Oma',
+      });
+      expect(p1.ok).toBe(true);
+      if (!p1.ok) return;
+      expect(p1.room.tvPairCode).toBeNull();
+
+      // Any player can remotely update TV display settings with clamping
+      const updated = manager.updateTvDisplay('p1', {
+        theme: 'midnight',
+        locale: 'en',
+        itemScale: 9.9,
+        textScale: 0.2,
+        fourColorSuits: true,
+        flatTableRotate: true,
+        muted: true,
+        activeOverlay: 'qr',
+      });
+      expect(updated.ok).toBe(true);
+      if (!updated.ok) return;
+      expect(updated.room.tvDisplay).toMatchObject({
+        cleanMode: true,
+        theme: 'midnight',
+        locale: 'en',
+        itemScale: 2.0,
+        textScale: 0.85,
+        fourColorSuits: true,
+        flatTableRotate: true,
+        muted: true,
+        activeOverlay: 'qr',
+        revision: 1,
+      });
+
+      // Launching a game automatically clears activeOverlay back to 'none'
+      const launched = manager.launchGame('p1', 'wizard');
+      expect(launched.ok).toBe(true);
+      if (!launched.ok) return;
+      expect(launched.room.tvDisplay.activeOverlay).toBe('none');
+
+      // Reloading from SQLite restores persisted tvDisplay settings
+      const reloaded = new RoomManager(db);
+      const restored = reloaded.getPublicState(created.room.code);
+      expect(restored?.tvDisplay).toMatchObject({
+        cleanMode: true,
+        theme: 'midnight',
+        locale: 'en',
+        itemScale: 2.0,
+        textScale: 0.85,
+        fourColorSuits: true,
+        flatTableRotate: true,
+        muted: true,
+        activeOverlay: 'none',
+        revision: 1,
+      });
+    } finally {
+      db.close();
+    }
+  });
+
+  it('links an empty standby TV room to an existing Phones-Only room via 4-digit pair code and rejects occupied TVs', () => {
+    const db = initDatabase(':memory:');
+    try {
+      const manager = new RoomManager(db);
+
+      // 1. Phone starts a Phones-Only room and launches Ludo
+      const phoneRoom = manager.createRoom('p1', {
+        role: 'player',
+        playerName: 'Maya',
+        locale: 'en',
+      });
+      expect(phoneRoom.ok).toBe(true);
+      if (!phoneRoom.ok) return;
+      expect(phoneRoom.room.tableScreenCount).toBe(0);
+      manager.launchGame('p1', 'ludo');
+
+      // 2. Passive TV opens /tv on standby
+      const standbyTv = manager.createRoom('tv-standby', {
+        role: 'table',
+        passiveTv: true,
+      });
+      expect(standbyTv.ok).toBe(true);
+      if (!standbyTv.ok) return;
+      const pairCode = standbyTv.room.tvPairCode;
+      expect(pairCode).toMatch(/^\d{4}$/);
+
+      // 3. Invalid pair code fails cleanly
+      expect(manager.claimTvByPairCode('p1', '999999')).toEqual({
+        ok: false,
+        error: 'TV_PAIR_CODE_NOT_FOUND',
+      });
+
+      // 4. Valid pair code moves the TV socket into Maya's active room & cleans up standby room
+      const claimed = manager.claimTvByPairCode('p1', ` ${pairCode} `);
+      expect(claimed.ok).toBe(true);
+      if (!claimed.ok) return;
+      expect(claimed.room.code).toBe(phoneRoom.room.code);
+      expect(claimed.room.tableScreenCount).toBe(1);
+      expect(claimed.room.tvDisplay.cleanMode).toBe(true);
+      expect(claimed.movedSocketIds).toEqual(['tv-standby']);
+      expect(claimed.oldRoomCode).toBe(standbyTv.room.code);
+      expect(manager.getPublicState(standbyTv.room.code)).toBeUndefined();
+      expect(manager.getSocketBinding('tv-standby')).toEqual({
+        code: phoneRoom.room.code,
+        role: 'table',
+      });
+
+      // 5. Re-using the consumed pair code fails
+      expect(manager.claimTvByPairCode('p1', pairCode!)).toEqual({
+        ok: false,
+        error: 'TV_PAIR_CODE_NOT_FOUND',
+      });
+
+      // 6. An occupied TV room cannot be claimed
+      const occupiedTv = manager.createRoom('tv-busy', { role: 'table', passiveTv: true });
+      if (!occupiedTv.ok) return;
+      const busyCode = occupiedTv.room.tvPairCode!;
+      manager.joinRoom('p2', { code: occupiedTv.room.code, role: 'player', playerName: 'Leo' });
+      expect(manager.claimTvByPairCode('p1', busyCode)).toEqual({
+        ok: false,
+        error: 'TV_PAIR_CODE_NOT_FOUND',
+      });
+    } finally {
+      db.close();
+    }
+  });
 });

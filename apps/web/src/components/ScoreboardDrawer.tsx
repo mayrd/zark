@@ -15,6 +15,7 @@ interface ScoreboardDrawerProps {
   onSetBid: (playerId: string, bid: number | null) => void;
   onAdjustScore: (playerId: string, delta: number) => void;
   onCommitWizardRound: () => void;
+  readOnlyTv?: boolean;
 }
 
 export function ScoreboardDrawer({
@@ -26,6 +27,7 @@ export function ScoreboardDrawer({
   onSetBid,
   onAdjustScore,
   onCommitWizardRound,
+  readOnlyTv = false,
 }: ScoreboardDrawerProps) {
   const { t } = useI18n();
   const { play } = useSound();
@@ -47,8 +49,9 @@ export function ScoreboardDrawer({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/65 backdrop-blur-sm sm:items-center zark-safe-all"
-      onClick={onClose}
+      data-tv-overlay={readOnlyTv ? 'scoreboard' : undefined}
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 backdrop-blur-sm sm:items-center zark-safe-all"
+      onClick={readOnlyTv ? undefined : onClose}
     >
       <div
         ref={dialogRef}
@@ -56,7 +59,9 @@ export function ScoreboardDrawer({
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="zark-panel max-h-[90dvh] w-full max-w-2xl overflow-y-auto overscroll-contain rounded-3xl border-2 p-4 outline-none sm:p-6"
+        className={`zark-panel max-h-[90dvh] w-full overflow-y-auto overscroll-contain rounded-3xl border-2 p-4 outline-none sm:p-6 ${
+          readOnlyTv ? 'max-w-3xl' : 'max-w-2xl'
+        }`}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between gap-3 border-b-2 border-[var(--zark-border)] pb-4">
@@ -65,7 +70,9 @@ export function ScoreboardDrawer({
             <div className="min-w-0">
               <h2
                 id={titleId}
-                className="font-display text-xl font-bold text-[var(--zark-text)]"
+                className={`font-display font-bold text-[var(--zark-text)] ${
+                  readOnlyTv ? 'text-2xl' : 'text-xl'
+                }`}
               >
                 {t.assisted.scoreboard}
               </h2>
@@ -75,14 +82,16 @@ export function ScoreboardDrawer({
               </p>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="btn-tactile btn-tactile-surface flex min-h-[48px] min-w-[48px] shrink-0 items-center justify-center rounded-2xl"
-            aria-label={t.assisted.close}
-          >
-            <X className="h-6 w-6" />
-          </button>
+          {!readOnlyTv && (
+            <button
+              type="button"
+              onClick={onClose}
+              className="btn-tactile btn-tactile-surface flex min-h-[48px] min-w-[48px] shrink-0 items-center justify-center rounded-2xl"
+              aria-label={t.assisted.close}
+            >
+              <X className="h-6 w-6" />
+            </button>
+          )}
         </div>
 
         {/* Player Rows or 0-Player Empty State */}
@@ -117,16 +126,49 @@ export function ScoreboardDrawer({
                       <PlayerAvatarIcon avatarId={player.avatarId} className="h-8 w-8" />
                     </div>
                     <div>
-                      <div className="font-display text-base font-bold text-[var(--zark-text)]">
+                      <div
+                        className={`font-display font-bold text-[var(--zark-text)] ${
+                          readOnlyTv ? 'text-xl' : 'text-base'
+                        }`}
+                      >
                         {player.name}
                       </div>
-                      <div className="font-mono text-sm font-bold text-[var(--zark-accent)]">
+                      <div
+                        className={`font-mono font-bold text-[var(--zark-accent)] ${
+                          readOnlyTv ? 'text-base' : 'text-sm'
+                        }`}
+                      >
                         {t.assisted.score}: <strong>{score}</strong>
                       </div>
                     </div>
                   </div>
 
-                  {mode === 'wizard-bids' ? (
+                  {readOnlyTv ? (
+                    <div className="flex flex-wrap items-center gap-3">
+                      {mode === 'wizard-bids' && (
+                        <>
+                          <span className="rounded-2xl border-2 border-[var(--zark-border)] bg-[var(--zark-panel-solid)] px-3.5 py-2 font-mono text-base font-extrabold text-[var(--zark-text)]">
+                            {t.assisted.bid}: <strong>{bid}</strong>
+                          </span>
+                          <span className="rounded-2xl border-2 border-[var(--zark-border)] bg-[var(--zark-panel-solid)] px-3.5 py-2 font-mono text-base font-extrabold text-[var(--zark-secondary)]">
+                            {t.assisted.tricks}: <strong>{tricks}</strong>
+                          </span>
+                          <span
+                            className={`min-w-[64px] text-right font-mono text-lg font-extrabold ${
+                              previewDelta >= 0
+                                ? 'text-[var(--zark-secondary)]'
+                                : 'text-[var(--zark-danger)]'
+                            }`}
+                          >
+                            {previewDelta >= 0 ? `+${previewDelta}` : previewDelta}
+                          </span>
+                        </>
+                      )}
+                      <span className="font-display rounded-2xl border-2 border-[var(--zark-accent)] bg-[var(--zark-accent-soft)] px-4 py-1.5 font-mono text-2xl font-black tabular-nums text-[var(--zark-text)]">
+                        {score}
+                      </span>
+                    </div>
+                  ) : mode === 'wizard-bids' ? (
                     <div className="flex flex-wrap items-center gap-2.5 text-sm">
                       {/* Big Bid Stepper */}
                       <div className="flex items-center gap-1.5 rounded-2xl border-2 border-[var(--zark-border)] bg-[var(--zark-panel-solid)] px-2.5 py-1.5">
@@ -201,7 +243,7 @@ export function ScoreboardDrawer({
         </div>
 
         {/* Wizard Commit Round Action */}
-        {mode === 'wizard-bids' && displayPlayers.length > 0 && (
+        {!readOnlyTv && mode === 'wizard-bids' && displayPlayers.length > 0 && (
           <button
             type="button"
             onClick={() => {
@@ -213,6 +255,12 @@ export function ScoreboardDrawer({
             <CheckCircle2 className="h-5 w-5" />
             {t.assisted.finishWizardRound}
           </button>
+        )}
+
+        {readOnlyTv && (
+          <p className="mt-4 rounded-2xl border border-[var(--zark-border)] bg-[var(--zark-panel-alt)]/70 px-4 py-2.5 text-center text-sm font-bold text-[var(--zark-text-muted)]">
+            {t.ux.tvCloseFromPhoneHint}
+          </p>
         )}
 
         {/* Round History */}

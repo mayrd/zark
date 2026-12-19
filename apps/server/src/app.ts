@@ -239,6 +239,35 @@ export async function createZarkApp(config: ServerConfig): Promise<ZarkApp> {
       ack?.(result);
     });
 
+    socket.on('room:update_tv_display', (payload, ack) => {
+      const result = roomManager.updateTvDisplay(socket.id, payload);
+      if (result.ok) {
+        io.to(result.room.code).emit('room:state', result.room);
+      }
+      ack?.(result);
+    });
+
+    socket.on('tv:claim', (payload, ack) => {
+      const result = roomManager.claimTvByPairCode(socket.id, payload.pairCode);
+      if (result.ok) {
+        for (const movedSocketId of result.movedSocketIds ?? []) {
+          const tvSocket = io.sockets.sockets.get(movedSocketId);
+          if (tvSocket) {
+            if (result.oldRoomCode) {
+              void tvSocket.leave(result.oldRoomCode);
+            }
+            void tvSocket.join(result.room.code);
+            tvSocket.emit('tv:linked', { room: result.room, role: 'table' });
+            emitTabletopToSocket(movedSocketId);
+          }
+        }
+        io.to(result.room.code).emit('room:state', result.room);
+        ack?.({ ok: true, room: result.room });
+        return;
+      }
+      ack?.(result);
+    });
+
     socket.on('room:leave', (ack) => {
       const left = roomManager.leaveRoom(socket.id);
       if (left) {

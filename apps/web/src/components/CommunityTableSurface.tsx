@@ -78,6 +78,8 @@ export interface CommunityTableSurfaceProps {
   onSetDiceCount?: (count: number) => void;
   /** Optional M4/M5 polish props */
   zenMode?: boolean;
+  passiveTv?: boolean;
+  controllingTvLive?: boolean;
   hideTurnSpotlight?: boolean;
   turnDirection?: 1 | -1;
   roundNumber?: number;
@@ -206,6 +208,8 @@ export function CommunityTableSurface({
   onToggleDieLock,
   onSetDiceCount,
   zenMode = false,
+  passiveTv = false,
+  controllingTvLive = false,
   hideTurnSpotlight = false,
   turnDirection,
   roundNumber,
@@ -1317,8 +1321,22 @@ export function CommunityTableSurface({
 
         {/* 4B. Sibling Felt HUD Overlay Layer (z-20 — NEVER obscured by z-0 cards!) */}
         <div className="pointer-events-none absolute inset-0 z-20">
+          {/* Subtle live remote-control indicator when phone is in Table view paired with a TV */}
+          {controllingTvLive && (
+            <div
+              data-controlling-tv-live="true"
+              className="absolute right-2 top-2 inline-flex items-center gap-1.5 rounded-full border border-[var(--zark-secondary)]/80 bg-[var(--zark-panel-solid)]/90 px-2.5 py-0.5 text-[11px] font-extrabold text-[var(--zark-text)] shadow-md backdrop-blur-sm"
+            >
+              <span
+                aria-hidden="true"
+                className="h-2 w-2 rounded-full bg-[var(--zark-secondary)]"
+              />
+              <span>{t.ux.controllingTvLive}</span>
+            </div>
+          )}
+
           {/* Top-Center Slot: Floating Turn Spotlight Pill OR 0-Player QR Guidance Chip */}
-          {!zenMode && !hideTurnSpotlight && hasSeatedPlayers && turnPlayer && turnAccent && (
+          {(!zenMode || passiveTv) && !hideTurnSpotlight && hasSeatedPlayers && turnPlayer && turnAccent && (
             <div
               data-turn-spotlight="true"
               data-turn-pulse={spotlightPulse ? 'true' : undefined}

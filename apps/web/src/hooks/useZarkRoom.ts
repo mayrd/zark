@@ -12,6 +12,7 @@ import {
   type HealthResponse,
   type LudoPosition,
   type PlayerAvatarId,
+  type RoomActionResponse,
   type RoomErrorCode,
   type RoomPhase,
   type RoomState,
@@ -21,6 +22,7 @@ import {
   type TabletopActionResponse,
   type TabletopClientState,
   type TabletopErrorCode,
+  type TvDisplayUpdatePayload,
 } from '@zark/shared';
 
 export interface PingSample {
@@ -43,6 +45,7 @@ interface StoredSession {
   role: DeviceRole;
   playerId?: string;
   playerToken?: string;
+  passiveTv?: boolean;
 }
 
 const PROFILE_NAME_KEY = 'zark.profile.name';
@@ -129,7 +132,7 @@ export function saveAvatar(avatarId: PlayerAvatarId): void {
 }
 
 export interface ParsedRoute {
-  mode: 'home' | 'join' | 'room' | 'table';
+  mode: 'home' | 'join' | 'room' | 'table' | 'tv';
   code: string;
 }
 
@@ -143,6 +146,14 @@ function safeDecodeSegment(raw: string): string {
 
 export function parseInitialRoute(): ParsedRoute {
   const pathname = window.location.pathname;
+  if (/^\/(?:tv|display)\/?$/i.test(pathname)) {
+    return { mode: 'tv', code: '' };
+  }
+  const tvRoomMatch = pathname.match(/^\/(?:tv|display)\/([^/]+)\/?$/i);
+  if (tvRoomMatch?.[1]) {
+    const code = normalizeRoomCode(safeDecodeSegment(tvRoomMatch[1]));
+    return code ? { mode: 'tv', code } : { mode: 'tv', code: '' };
+  }
   if (/^\/(?:table|host)\/?$/i.test(pathname)) {
     return { mode: 'table', code: '' };
   }
@@ -177,11 +188,25 @@ export function useZarkRoom() {
   const [room, setRoom] = useState<RoomState | null>(null);
   const [tabletop, setTabletop] = useState<TabletopClientState | null>(null);
   const [role, setRole] = useState<DeviceRole>('player');
+  const [isPassiveTv, setIsPassiveTv] = useState<boolean>(() => {
+    if (initialRoute.mode === 'tv') return true;
+    if (initialRoute.code) {
+      const saved = loadRoomSession(initialRoute.code);
+      return Boolean(saved?.role === 'table' && saved.passiveTv);
+    }
+    return false;
+  });
+  const isPassiveTvRef = useRef(isPassiveTv);
+  isPassiveTvRef.current = isPassiveTv;
+
   const [playerId, setPlayerId] = useState<string | null>(null);
   const [errorCode, setErrorCode] = useState<UiErrorCode | null>(null);
   const [removedNotice, setRemovedNotice] = useState(false);
   const [isBusy, setIsBusy] = useState(false);
   const [isAutoReconnecting, setIsAutoReconnecting] = useState(() => {
+    if (initialRoute.mode === 'tv' && initialRoute.code) {
+      return true;
+    }
     if (initialRoute.mode === 'room' || initialRoute.mode === 'join') {
       return Boolean(initialRoute.code && loadRoomSession(initialRoute.code));
     }
@@ -256,21 +281,34 @@ export function useZarkRoom() {
   }, [fetchHealth, isBursting, sendPing]);
 
   const applySessionSuccess = useCallback(
-    (nextRoom: RoomState, nextRole: DeviceRole, nextPlayerId?: string, nextToken?: string) => {
+    (
+      nextRoom: RoomState,
+      nextRole: DeviceRole,
+      nextPlayerId?: string,
+      nextToken?: string,
+      nextPassiveTv?: boolean,
+    ) => {
+      const resolvedPassiveTv = nextRole === 'table' ? Boolean(nextPassiveTv) : false;
       const session: StoredSession = {
         code: nextRoom.code,
         role: nextRole,
         playerId: nextPlayerId,
         playerToken: nextToken,
+        passiveTv: resolvedPassiveTv,
       };
       activeSessionRef.current = session;
       saveRoomSession(session);
       setRoom(nextRoom);
       setRole(nextRole);
+      setIsPassiveTv(resolvedPassiveTv);
+      isPassiveTvRef.current = resolvedPassiveTv;
       setPlayerId(nextPlayerId ?? null);
       setErrorCode(null);
       setRemovedNotice(false);
-      window.history.replaceState(null, '', `/room/${encodeURIComponent(nextRoom.code)}`);
+      const nextPath = resolvedPassiveTv
+        ? `/tv/${encodeURIComponent(nextRoom.code)}`
+        : `/room/${encodeURIComponent(nextRoom.code)}`;
+      window.history.replaceState(null, '', nextPath);
     },
     [],
   );
@@ -286,12 +324,34 @@ export function useZarkRoom() {
           playerToken: session.playerToken,
         },
         (res) => {
-          setIsAutoReconnecting(false);
           if (res.ok) {
-            applySessionSuccess(res.room, res.role, res.playerId, res.playerToken);
+            setIsAutoReconnecting(false);
+            applySessionSuccess(
+              res.room,
+              res.role,
+              res.playerId,
+              res.playerToken,
+              session.passiveTv,
+            );
           } else {
             clearRoomSession(session.code);
             activeSessionRef.current = null;
+            if (session.passiveTv && res.error === 'ROOM_NOT_FOUND') {
+              // Passive TV auto-recovers into a fresh standby room with zero clicks
+              socket.emit('room:create', { role: 'table', passiveTv: true }, (created) => {
+                setIsAutoReconnecting(false);
+                if (created.ok) {
+                  applySessionSuccess(created.room, 'table', undefined, undefined, true);
+                } else {
+                  setRoom(null);
+                  setTabletop(null);
+                  setPlayerId(null);
+                  setErrorCode(created.error);
+                }
+              });
+              return;
+            }
+            setIsAutoReconnecting(false);
             setRoom(null);
             setTabletop(null);
             setPlayerId(null);
@@ -334,6 +394,15 @@ export function useZarkRoom() {
         return;
       }
 
+      if (initialRoute.mode === 'tv' && initialRoute.code) {
+        attemptSessionResume(socket, {
+          code: initialRoute.code,
+          role: 'table',
+          passiveTv: true,
+        });
+        return;
+      }
+
       if (initialRoute.code) {
         const saved = loadRoomSession(initialRoute.code);
         if (saved) {
@@ -358,6 +427,14 @@ export function useZarkRoom() {
         if (prev && prev.code !== nextRoom.code) return prev;
         return nextRoom;
       });
+    });
+
+    socket.on('tv:linked', ({ room: linkedRoom }) => {
+      const prevCode = activeSessionRef.current?.code;
+      if (prevCode && prevCode !== linkedRoom.code) {
+        clearRoomSession(prevCode);
+      }
+      applySessionSuccess(linkedRoom, 'table', undefined, undefined, isPassiveTvRef.current);
     });
 
     socket.on('tabletop:state', (nextTabletop) => {
@@ -389,6 +466,14 @@ export function useZarkRoom() {
       if (activeSessionRef.current?.code === code) {
         clearRoomSession(code);
         activeSessionRef.current = null;
+        if (isPassiveTvRef.current && socket.connected) {
+          socket.emit('room:create', { role: 'table', passiveTv: true }, (created) => {
+            if (created.ok) {
+              applySessionSuccess(created.room, 'table', undefined, undefined, true);
+            }
+          });
+          return;
+        }
         setRoom(null);
         setTabletop(null);
         setPlayerId(null);
@@ -405,6 +490,8 @@ export function useZarkRoom() {
       setRoom(null);
       setTabletop(null);
       setPlayerId(null);
+      setIsPassiveTv(false);
+      isPassiveTvRef.current = false;
       setErrorCode(null);
       setIsAutoReconnecting(false);
       setRemovedNotice(true);
@@ -415,7 +502,7 @@ export function useZarkRoom() {
       socket.disconnect();
       socketRef.current = null;
     };
-  }, [attemptSessionResume, fetchHealth, initialRoute.code, sendPing]);
+  }, [applySessionSuccess, attemptSessionResume, fetchHealth, initialRoute.code, initialRoute.mode, sendPing]);
 
   const createRoom = useCallback(
     (opts: {
@@ -424,6 +511,7 @@ export function useZarkRoom() {
       accentId?: string;
       avatarId?: PlayerAvatarId;
       locale?: SupportedLocale;
+      passiveTv?: boolean;
     }) => {
       const socket = socketRef.current;
       if (!socket || !socket.connected) {
@@ -446,7 +534,13 @@ export function useZarkRoom() {
       socket.emit('room:create', opts, (res) => {
         setIsBusy(false);
         if (res.ok) {
-          applySessionSuccess(res.room, res.role, res.playerId, res.playerToken);
+          applySessionSuccess(
+            res.room,
+            res.role,
+            res.playerId,
+            res.playerToken,
+            Boolean(opts.role === 'table' && opts.passiveTv),
+          );
           void fetchHealth();
         } else {
           setErrorCode(res.error);
@@ -584,6 +678,33 @@ export function useZarkRoom() {
     });
   }, []);
 
+  const updateTvDisplay = useCallback((patch: TvDisplayUpdatePayload) => {
+    const socket = socketRef.current;
+    if (!socket || !socket.connected) return;
+    socket.emit('room:update_tv_display', patch, (res) => {
+      if (res.ok) {
+        setRoom(res.room);
+      } else {
+        setErrorCode(res.error);
+      }
+    });
+  }, []);
+
+  const claimTv = useCallback((pairCode: string): Promise<RoomActionResponse> => {
+    const socket = socketRef.current;
+    if (!socket || !socket.connected) {
+      return Promise.resolve({ ok: false, error: 'NOT_IN_ROOM' });
+    }
+    return new Promise((resolve) => {
+      socket.emit('tv:claim', { pairCode }, (res) => {
+        if (res.ok) {
+          setRoom(res.room);
+        }
+        resolve(res);
+      });
+    });
+  }, []);
+
   const leaveRoom = useCallback(() => {
     const socket = socketRef.current;
     const currentCode = activeSessionRef.current?.code ?? room?.code;
@@ -594,6 +715,8 @@ export function useZarkRoom() {
     setRoom(null);
     setTabletop(null);
     setPlayerId(null);
+    setIsPassiveTv(false);
+    isPassiveTvRef.current = false;
     setErrorCode(null);
     window.history.replaceState(null, '', '/');
 
@@ -871,6 +994,7 @@ export function useZarkRoom() {
     room,
     tabletop,
     role,
+    isPassiveTv,
     playerId,
     errorCode,
     removedNotice,
@@ -889,6 +1013,8 @@ export function useZarkRoom() {
     updateProfile,
     removePlayer,
     setPhase,
+    updateTvDisplay,
+    claimTv,
     launchGame,
     leaveRoom,
     spawnDeck,

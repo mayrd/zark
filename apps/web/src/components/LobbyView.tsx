@@ -44,6 +44,8 @@ import { useSound } from '../hooks/useSound';
 import { useI18n } from '../i18n';
 import { copyTextWithFallback, shareRoomInvite } from '../utils/shareInvite';
 import { AdaptiveTableCanvas } from './AdaptiveTableCanvas';
+import { PhoneTvDealerSheet } from './PhoneTvDealerSheet';
+import { TvPassiveLobby } from './TvPassiveLobby';
 import { GameCoverArt } from './art/GameCoverArt';
 import { PlayerAvatarIcon } from './art/PlayerAvatarIcon';
 
@@ -111,12 +113,14 @@ export function LobbyView({
     claimSeat,
     leaveSeat,
     removePlayer,
+    isPassiveTv,
   } = useAppActions();
 
   const [selectedCategory, setSelectedCategory] = useState<'all' | GameCategory>('all');
   const [showSeatMap, setShowSeatMap] = useState(false);
   const [editingProfile, setEditingProfile] = useState(false);
   const [assigningPlayerId, setAssigningPlayerId] = useState<string | null>(null);
+  const [tvSheetOpen, setTvSheetOpen] = useState(false);
   const [copiedKind, setCopiedKind] = useState<'code' | 'link' | null>(null);
   const [isFullscreen, setIsFullscreen] = useState<boolean>(
     () => typeof document !== 'undefined' && Boolean(document.fullscreenElement),
@@ -154,6 +158,18 @@ export function LobbyView({
 
   const currentPlayer = room.players.find((p) => p.id === currentPlayerId) ?? null;
   const seatedCount = room.players.filter((p) => p.seat !== null).length;
+
+  // Render dedicated clutter-free 10-foot living-room lobby on passive / clean TVs
+  if (role === 'table' && (isPassiveTv || room.tvDisplay.cleanMode)) {
+    return (
+      <TvPassiveLobby
+        room={room}
+        joinUrl={joinUrl}
+        canResumeActiveGame={canResumeActiveGame}
+        activeGameId={activeGameId}
+      />
+    );
+  }
 
   const filteredPacks =
     selectedCategory === 'all'
@@ -342,6 +358,31 @@ export function LobbyView({
           </div>
 
           <div className="flex shrink-0 items-center gap-1.5">
+            {role === 'player' && (
+              <button
+                type="button"
+                data-lobby-tv-btn="true"
+                aria-label={room.tableScreenCount > 0 ? t.ux.tvRemoteTab : t.ux.connectTv}
+                title={room.tableScreenCount > 0 ? t.ux.tvRemoteTab : t.ux.connectTv}
+                onClick={() => {
+                  play('tap');
+                  setTvSheetOpen(true);
+                }}
+                className="btn-tactile btn-tactile-surface relative inline-flex min-h-[48px] min-w-[48px] shrink-0 items-center justify-center gap-1.5 rounded-2xl px-2.5 py-2 text-xs font-extrabold leading-tight sm:px-3 sm:text-sm"
+              >
+                <Tv className="h-4 w-4 shrink-0 text-[var(--zark-accent)]" aria-hidden="true" />
+                <span className="hidden sm:inline">
+                  {room.tableScreenCount > 0 ? t.ux.tvRemoteShort : t.ux.connectTv}
+                </span>
+                {room.tableScreenCount > 0 && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-[var(--zark-secondary)]"
+                  />
+                )}
+              </button>
+            )}
+
             {role === 'table' && fullscreenSupported && (
               <button
                 type="button"
@@ -480,6 +521,21 @@ export function LobbyView({
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
+          {role === 'player' && (
+            <button
+              type="button"
+              data-lobby-tv-btn="true"
+              onClick={() => {
+                play('tap');
+                setTvSheetOpen(true);
+              }}
+              className="btn-tactile btn-tactile-surface inline-flex min-h-[48px] min-w-[48px] items-center gap-2 rounded-2xl px-4 py-2 text-sm font-extrabold"
+            >
+              <Tv className="h-4 w-4 shrink-0 text-[var(--zark-accent)]" aria-hidden="true" />
+              <span>{room.tableScreenCount > 0 ? t.ux.tvRemoteTab : t.ux.connectTv}</span>
+            </button>
+          )}
+
           <button
             type="button"
             aria-pressed={showSeatMap}
@@ -525,10 +581,24 @@ export function LobbyView({
         </div>
       </div>
 
-      {/* Phones-Only Hybrid Notice */}
+      {/* Phones-Only Hybrid Notice + 1-Tap Connect TV CTA (sm+; mobile <sm uses Row 1 TV button to keep Library above the fold) */}
       {room.tableScreenCount === 0 && (
-        <div className="rounded-2xl border-2 border-[var(--zark-secondary)] bg-[var(--zark-secondary-soft)] px-3 py-1.5 text-xs font-bold leading-snug text-[var(--zark-text)] sm:px-4 sm:py-2.5 sm:text-sm">
-          {t.lobby.noTableScreenBanner}
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border-2 border-[var(--zark-secondary)] bg-[var(--zark-secondary-soft)] px-3 py-1.5 text-xs font-bold leading-snug text-[var(--zark-text)] sm:px-4 sm:py-2.5 sm:text-sm">
+          <span className="min-w-0 flex-1">{t.lobby.noTableScreenBanner}</span>
+          {role === 'player' && (
+            <button
+              type="button"
+              data-lobby-connect-tv-btn="true"
+              onClick={() => {
+                play('tap');
+                setTvSheetOpen(true);
+              }}
+              className="btn-tactile btn-tactile-gold hidden min-h-[48px] min-w-[48px] shrink-0 items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-extrabold sm:inline-flex sm:text-sm"
+            >
+              <Tv className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>{t.ux.connectTv}</span>
+            </button>
+          )}
         </div>
       )}
 
@@ -572,8 +642,8 @@ export function LobbyView({
                 </div>
               </AdaptiveTableCanvas>
 
-              {/* Host Seat Assignment Strip directly below Seat Map for Center Screen */}
-              {role === 'table' && room.players.length > 0 && (
+              {/* Cooperative Seat Assignment Strip directly below Seat Map (works on both TV & phones!) */}
+              {room.players.length > 0 && (
                 <div className="zark-panel min-w-0 rounded-3xl border-2 p-4 backdrop-blur-md sm:p-5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="inline-flex items-center gap-2 text-sm font-extrabold text-[var(--zark-text)]">
@@ -942,9 +1012,8 @@ export function LobbyView({
                   const accent = getSeatAccent(p.accentId);
                   const isAway = p.presence === 'away';
                   const isYou = p.id === currentPlayerId;
-                  const isAssignOpen = role === 'table' && !showSeatMap && assigningPlayerId === p.id;
-                  const isSeatMapFocused =
-                    role === 'table' && showSeatMap && seatMapSelectedPlayer?.id === p.id;
+                  const isAssignOpen = !showSeatMap && assigningPlayerId === p.id;
+                  const isSeatMapFocused = showSeatMap && seatMapSelectedPlayer?.id === p.id;
                   const canRemoveAway = isAway && (role === 'table' || !isYou);
 
                   return (
@@ -998,15 +1067,13 @@ export function LobbyView({
                           </div>
                         </div>
 
-                        {(role === 'table' || canRemoveAway) && (
-                          <div className="flex min-w-0 max-w-full flex-wrap items-center gap-1.5">
-                            {role === 'table' && (
-                              <button
-                                type="button"
-                                aria-label={`${t.ux.assignSeat}: ${p.name}`}
-                                aria-expanded={!showSeatMap ? isAssignOpen : undefined}
-                                aria-pressed={showSeatMap ? isSeatMapFocused : undefined}
-                                onClick={() => {
+                        <div className="flex min-w-0 max-w-full flex-wrap items-center gap-1.5">
+                          <button
+                            type="button"
+                            aria-label={`${t.ux.assignSeat}: ${p.name}`}
+                            aria-expanded={!showSeatMap ? isAssignOpen : undefined}
+                            aria-pressed={showSeatMap ? isSeatMapFocused : undefined}
+                            onClick={() => {
                                   play('tap');
                                   if (showSeatMap) {
                                     setAssigningPlayerId(p.id);
@@ -1023,7 +1090,6 @@ export function LobbyView({
                                 <ArrowRightLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
                                 <span className="min-w-0 break-words">{t.ux.assignSeat}</span>
                               </button>
-                            )}
 
                             {canRemoveAway && (
                               <button
@@ -1040,7 +1106,6 @@ export function LobbyView({
                               </button>
                             )}
                           </div>
-                        )}
                       </div>
 
                       {/* Expandable Host Seat Reassignment Tray */}
@@ -1160,6 +1225,17 @@ export function LobbyView({
           </div>
         </section>
       </div>
+
+      {role === 'player' && (
+        <PhoneTvDealerSheet
+          open={tvSheetOpen}
+          onClose={() => setTvSheetOpen(false)}
+          context="lobby"
+          room={room}
+          currentPlayerId={currentPlayerId}
+          onOpenPhoneQr={openQr}
+        />
+      )}
     </div>
   );
 }

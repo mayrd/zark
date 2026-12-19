@@ -386,5 +386,41 @@ export interface TranslationDict {
     shareRoomText: string;
     shareRoomTitle: string;
     seatRequiredError: string;
+
+    // Group F: Passive TV Display & Phone Remote / Dealer Controls
+    tvLobbyScanPrompt: string;
+    tvLobbyPickGamePrompt: string;
+    tvLobbyPausedGameHint: string;
+    tvPairCodePrompt: string;
+    tvPairCodeLabel: string;
+    tvCloseFromPhoneHint: string;
+    tvControlledFromPhones: string;
+    tvNewRoundFromPhoneHint: string;
+    connectTv: string;
+    connectTvHint: string;
+    tvCodePlaceholder: string;
+    linkTvAction: string;
+    tvLinkedSuccess: string;
+    tvRemoteShort: string;
+    tvAndDealerTitle: string;
+    dealerTab: string;
+    tvRemoteTab: string;
+    showQrOnTv: string;
+    hideQrOnTv: string;
+    showScoreboardOnTv: string;
+    hideScoreboardOnTv: string;
+    cleanTvMode: string;
+    tvSound: string;
+    tvAudioAutoplayNote: string;
+    tvZoom: string;
+    tvTextSize: string;
+    tvTheme: string;
+    tvLanguage: string;
+    tvCardRotation: string;
+    tvCardRotationUpright: string;
+    tvCardRotationSeats: string;
+    controlTableLive: string;
+    controllingTvLive: string;
+    manageSeats: string;
   };
 }

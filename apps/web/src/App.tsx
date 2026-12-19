@@ -23,8 +23,9 @@ import {
   type ToastAction,
   type ToastTone,
 } from './hooks/useAppActions';
-import { DisplayScaleControl } from './hooks/useDisplayScale';
+import { DisplayScaleControl, useDisplayScale } from './hooks/useDisplayScale';
 import { useSound } from './hooks/useSound';
+import { useTheme } from './hooks/useTheme';
 import { useWakeLock } from './hooks/useWakeLock';
 import { useZarkRoom } from './hooks/useZarkRoom';
 import { LanguageSwitcher, getLocalizedError, useI18n } from './i18n';
@@ -50,8 +51,10 @@ interface ToastItem {
 }
 
 export function App() {
-  const { locale, t } = useI18n();
-  const { enabled: soundEnabled, toggleSound, play } = useSound();
+  const { locale, setLocale, t } = useI18n();
+  const { enabled: soundEnabled, toggleSound, setEnabled: setSoundEnabled, play } = useSound();
+  const { setTextScale, setItemScale } = useDisplayScale();
+  const { setTheme } = useTheme();
   const zark = useZarkRoom();
   const [diagOpen, setDiagOpen] = useState(false);
   const [optionsOpen, setOptionsOpen] = useState(false);
@@ -64,6 +67,7 @@ export function App() {
 
   const toastSeqRef = useRef(0);
   const toastTimersRef = useRef<Map<number, number>>(new Map());
+  const lastAppliedTvDisplayRef = useRef<{ code: string; revision: number } | null>(null);
 
   const mainRef = useRef<HTMLElement | null>(null);
 
@@ -74,12 +78,47 @@ export function App() {
   const isCenterTabletop = Boolean(isTabletopPhase && zark.role === 'table');
   const isPlayerTabletop = Boolean(isTabletopPhase && zark.role === 'player');
   const isLobbyTable = Boolean(zark.room && zark.room.phase === 'lobby' && zark.role === 'table');
+  const isPassiveTvLobby = Boolean(
+    isLobbyTable && zark.room && (zark.isPassiveTv || zark.room.tvDisplay.cleanMode),
+  );
+  const isFullViewportLayout = isTabletopPhase || isPassiveTvLobby;
   const currentPlayer = useMemo(
     () => zark.room?.players.find((p) => p.id === zark.playerId) ?? null,
     [zark.playerId, zark.room?.players],
   );
   const isLudoActive = zark.tabletop?.activeGameId === 'ludo';
   const viewKey = !zark.room ? 'start' : `${zark.room.code}:${zark.room.phase}`;
+
+  // Apply room-synced TV Display settings onto Center Screen / Passive TV clients
+  useEffect(() => {
+    if (!zark.room || zark.role !== 'table') {
+      lastAppliedTvDisplayRef.current = null;
+      return;
+    }
+    const tv = zark.room.tvDisplay;
+    const prev = lastAppliedTvDisplayRef.current;
+    if (prev && prev.code === zark.room.code && prev.revision === tv.revision) {
+      return;
+    }
+    lastAppliedTvDisplayRef.current = { code: zark.room.code, revision: tv.revision };
+    if (prev !== null || zark.isPassiveTv || tv.revision > 0) {
+      setTheme(tv.theme);
+      setLocale(tv.locale);
+      setTextScale(tv.textScale);
+      setItemScale(tv.itemScale);
+      setFourColorSuits(tv.fourColorSuits);
+      setSoundEnabled(!tv.muted);
+    }
+  }, [
+    setItemScale,
+    setLocale,
+    setSoundEnabled,
+    setTextScale,
+    setTheme,
+    zark.isPassiveTv,
+    zark.role,
+    zark.room,
+  ]);
 
   // Reset scroll cleanly to top whenever transitioning between Start Screen, Lobby, and Tabletop
   useLayoutEffect(() => {
@@ -227,6 +266,10 @@ export function App() {
     () => zark.createRoom({ role: 'table', locale }),
     [locale, zark.createRoom],
   );
+  const createPassiveTvQuick = useCallback(
+    () => zark.createRoom({ role: 'table', locale, passiveTv: true }),
+    [locale, zark.createRoom],
+  );
 
   const appActions = useMemo<AppActionsContextValue>(
     () => ({
@@ -243,11 +286,16 @@ export function App() {
       leaveSeat: zark.leaveSeat,
       removePlayer: zark.removePlayer,
       createCenterTableQuick,
+      createPassiveTvQuick,
+      isPassiveTv: zark.isPassiveTv,
+      updateTvDisplay: zark.updateTvDisplay,
+      claimTv: zark.claimTv,
       fourColorSuits,
       toggleFourColor,
     }),
     [
       createCenterTableQuick,
+      createPassiveTvQuick,
       fourColorSuits,
       notify,
       openDiagnostics,
@@ -257,11 +305,14 @@ export function App() {
       toggleFourColor,
       zark.canResumeActiveGame,
       zark.claimSeat,
+      zark.claimTv,
       zark.connState,
       zark.initialRoute,
+      zark.isPassiveTv,
       zark.leaveSeat,
       zark.removePlayer,
       zark.tabletop?.activeGameId,
+      zark.updateTvDisplay,
     ],
   );
 
@@ -271,12 +322,17 @@ export function App() {
 
   const showInRoomErrorToast = Boolean(zark.room && zark.errorCode);
   const hasNotifications = zark.removedNotice || showInRoomErrorToast || toasts.length > 0;
+  const isRemoteTvQrOpen = Boolean(
+    zark.room && zark.role === 'table' && zark.room.tvDisplay.activeOverlay === 'qr',
+  );
 
   return (
     <AppActionsProvider value={appActions}>
       <div
         className={`studio-surface ${
-          isTabletopPhase ? 'h-[100dvh] w-full overflow-hidden' : 'min-h-[100dvh] w-full overflow-x-hidden'
+          isFullViewportLayout
+            ? 'h-[100dvh] w-full overflow-hidden'
+            : 'min-h-[100dvh] w-full overflow-x-hidden'
         }`}
       >
         {/* Global Dismissible Toast / Error / Eviction Stack */}
@@ -380,7 +436,7 @@ export function App() {
 
         <div
           className={`flex flex-col ${
-            isTabletopPhase
+            isFullViewportLayout
               ? 'h-full w-full gap-[6px] zark-safe-table'
               : `mx-auto min-h-[100dvh] w-full gap-2 sm:gap-4 zark-safe-page ${
                   isLobbyTable ? 'max-w-[1600px]' : 'max-w-6xl'
@@ -403,8 +459,8 @@ export function App() {
             </div>
           )}
 
-          {/* Warm Family Studio Header (collapsed during active tabletop for BOTH Center Screen and Player phones) */}
-          {!isTabletopPhase && (
+          {/* Warm Family Studio Header (collapsed during active tabletop AND Passive TV Lobby) */}
+          {!isFullViewportLayout && (
             <header className="zark-panel relative z-40 flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 rounded-2xl border-2 px-2.5 py-2 backdrop-blur-md sm:gap-3 sm:rounded-3xl sm:px-4 sm:py-3">
               <div className="flex items-center gap-2 sm:gap-3">
                 {/* Handcrafted Zark Tabletop Emblem */}
@@ -501,7 +557,7 @@ export function App() {
             className={`flex min-h-0 flex-1 flex-col ${
               isPlayerTabletop
                 ? 'overflow-y-auto overflow-x-hidden'
-                : isCenterTabletop
+                : isCenterTabletop || isPassiveTvLobby
                   ? 'overflow-hidden'
                   : ''
             }`}
@@ -579,13 +635,19 @@ export function App() {
           </main>
         </div>
 
-        {/* Expandable QR Modal */}
+        {/* Expandable QR Modal (also driven remotely when a phone toggles Show QR on TV) */}
         {zark.room && (
           <QrModal
-            open={qrOpen}
+            open={qrOpen || isRemoteTvQrOpen}
+            readOnlyTv={isRemoteTvQrOpen && zark.isPassiveTv}
             code={zark.room.code}
             joinUrl={joinUrl}
-            onClose={() => setQrOpen(false)}
+            onClose={() => {
+              setQrOpen(false);
+              if (isRemoteTvQrOpen) {
+                zark.updateTvDisplay({ activeOverlay: 'none' });
+              }
+            }}
           />
         )}
 

@@ -1,5 +1,10 @@
 import { createContext, useContext, type ReactNode } from 'react';
-import type { GamePackId, TableEdge } from '@zark/shared';
+import type {
+  GamePackId,
+  RoomActionResponse,
+  TableEdge,
+  TvDisplayUpdatePayload,
+} from '@zark/shared';
 import type { ConnectionState, ParsedRoute } from './useZarkRoom';
 
 export type ToastTone = 'info' | 'success' | 'warning' | 'error';
@@ -30,6 +35,10 @@ export interface AppActionsContextValue {
   leaveSeat: (targetPlayerId?: string) => void;
   removePlayer: (targetPlayerId: string) => void;
   createCenterTableQuick: () => void;
+  createPassiveTvQuick: () => void;
+  isPassiveTv: boolean;
+  updateTvDisplay: (patch: TvDisplayUpdatePayload) => void;
+  claimTv: (pairCode: string) => Promise<RoomActionResponse>;
   fourColorSuits: boolean;
   toggleFourColor: () => void;
 }

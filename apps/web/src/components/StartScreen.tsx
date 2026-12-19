@@ -64,9 +64,10 @@ type RoomPreviewState =
   | { status: 'checking'; code: string }
   | { status: 'ready'; data: RoomLookupResponse };
 
-// Module-level one-shot guard survives React 19 <StrictMode> double-invocation
+// Module-level one-shot guards survive React 19 <StrictMode> double-invocation
 // and prevents auto-recreate loops after errors or leaving a room.
 let tableDeepLinkTriggered = false;
+let tvDeepLinkTriggered = false;
 
 function isCurrentPathCodeDeepLink(): boolean {
   if (typeof window === 'undefined') return false;
@@ -76,6 +77,11 @@ function isCurrentPathCodeDeepLink(): boolean {
 function isCurrentPathTableDeepLink(): boolean {
   if (typeof window === 'undefined') return false;
   return /^\/(?:table|host)\/?$/i.test(window.location.pathname);
+}
+
+function isCurrentPathTvDeepLink(): boolean {
+  if (typeof window === 'undefined') return false;
+  return /^\/(?:tv|display)\/?$/i.test(window.location.pathname);
 }
 
 export function StartScreen({
@@ -89,7 +95,7 @@ export function StartScreen({
 }: StartScreenProps) {
   const { locale, t } = useI18n();
   const { play } = useSound();
-  const { createCenterTableQuick, connState } = useAppActions();
+  const { createCenterTableQuick, createPassiveTvQuick, connState } = useAppActions();
 
   const roomCodeId = useId();
   const nicknameId = useId();
@@ -97,6 +103,8 @@ export function StartScreen({
 
   const isActiveTableDeepLink =
     initialRoute.mode === 'table' && isCurrentPathTableDeepLink();
+  const isActiveTvDeepLink =
+    initialRoute.mode === 'tv' && !initialRoute.code && isCurrentPathTvDeepLink();
 
   const [isCodeDeepLink, setIsCodeDeepLink] = useState(
     () =>
@@ -135,8 +143,8 @@ export function StartScreen({
     roomCode.trim() !== normalizedCode;
 
   const isWaitingForTableAutoLaunch =
-    isActiveTableDeepLink &&
-    !tableDeepLinkTriggered &&
+    ((isActiveTableDeepLink && !tableDeepLinkTriggered) ||
+      (isActiveTvDeepLink && !tvDeepLinkTriggered)) &&
     !errorCode &&
     panel === 'neutral';
 
@@ -151,6 +159,21 @@ export function StartScreen({
     createCenterTableQuick,
     errorCode,
     isActiveTableDeepLink,
+    isAutoReconnecting,
+    isBusy,
+  ]);
+
+  // Auto-launch Passive TV room once for /tv and /display deep links once connected.
+  useEffect(() => {
+    if (!isActiveTvDeepLink || tvDeepLinkTriggered) return;
+    if (connState !== 'connected' || isBusy || isAutoReconnecting || errorCode) return;
+    tvDeepLinkTriggered = true;
+    createPassiveTvQuick();
+  }, [
+    connState,
+    createPassiveTvQuick,
+    errorCode,
+    isActiveTvDeepLink,
     isAutoReconnecting,
     isBusy,
   ]);

@@ -16,6 +16,7 @@ import type {
 } from './board.js';
 import type {
   ClaimSeatPayload,
+  ClaimTvPayload,
   LeaveSeatPayload,
   RemovePlayerPayload,
   RoomActionResponse,
@@ -24,6 +25,8 @@ import type {
   RoomSessionResponse,
   RoomState,
   SetPhasePayload,
+  TvDisplayUpdatePayload,
+  TvLinkedEvent,
   UpdateProfilePayload,
 } from './room.js';
 import type {
@@ -118,6 +121,7 @@ export interface ServerToClientEvents {
   'room:state': (room: RoomState) => void;
   'room:closed': (payload: { code: string; reason: 'expired' | 'closed' }) => void;
   'room:removed': (payload: { code: string; reason: 'removed_by_table' }) => void;
+  'tv:linked': (payload: TvLinkedEvent) => void;
   'tabletop:state': (state: TabletopClientState) => void;
   'tabletop:card_moved': (event: CardLiveMovedEvent) => void;
 }
@@ -157,6 +161,14 @@ export interface ClientToServerEvents {
   ) => void;
   'room:launch_game': (
     payload: LaunchGamePayload,
+    ack?: (response: RoomActionResponse) => void,
+  ) => void;
+  'room:update_tv_display': (
+    payload: TvDisplayUpdatePayload,
+    ack?: (response: RoomActionResponse) => void,
+  ) => void;
+  'tv:claim': (
+    payload: ClaimTvPayload,
     ack?: (response: RoomActionResponse) => void,
   ) => void;
   'room:leave': (ack?: (response: { ok: true }) => void) => void;
