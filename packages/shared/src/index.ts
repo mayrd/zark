@@ -7,6 +7,9 @@ export * from './room.js';
 export * from './board.js';
 export * from './gamePacks.js';
 export * from './tabletop.js';
+export * from './yahtzee.js';
+export * from './wordAgents.js';
+export * from './tileRummy.js';
 
 import type {
   DragLudoPawnPayload,
@@ -56,8 +59,21 @@ import type {
   TabletopActionResponse,
   TabletopClientState,
 } from './tabletop.js';
+import type {
+  TileRummyAddToMeldPayload,
+  TileRummyMoveTilePayload,
+  TileRummyPlayMeldPayload,
+  TileRummyReturnTilePayload,
+  TileRummySortRackPayload,
+} from './tileRummy.js';
+import type {
+  WordAgentsGiveCluePayload,
+  WordAgentsRevealCardPayload,
+  WordAgentsSetRolePayload,
+} from './wordAgents.js';
+import type { ScoreYahtzeePayload } from './yahtzee.js';
 
-export const ZARK_VERSION = '0.7.0';
+export const ZARK_VERSION = '0.8.0';
 
 export interface ServerPublicConfig {
   pinRequired: boolean;
@@ -283,4 +299,44 @@ export interface ClientToServerEvents {
     payload: DragLudoPawnPayload,
     ack?: (response: TabletopActionResponse) => void,
   ) => void;
+  'yahtzee:score_category': (
+    payload: ScoreYahtzeePayload,
+    ack?: (response: TabletopActionResponse) => void,
+  ) => void;
+  'word_agents:set_role': (
+    payload: WordAgentsSetRolePayload,
+    ack?: (response: TabletopActionResponse) => void,
+  ) => void;
+  'word_agents:give_clue': (
+    payload: WordAgentsGiveCluePayload,
+    ack?: (response: TabletopActionResponse) => void,
+  ) => void;
+  'word_agents:reveal_card': (
+    payload: WordAgentsRevealCardPayload,
+    ack?: (response: TabletopActionResponse) => void,
+  ) => void;
+  'word_agents:end_turn': (ack?: (response: TabletopActionResponse) => void) => void;
+  'tile_rummy:draw_tile': (ack?: (response: TabletopActionResponse) => void) => void;
+  'tile_rummy:play_meld': (
+    payload: TileRummyPlayMeldPayload,
+    ack?: (response: TabletopActionResponse) => void,
+  ) => void;
+  'tile_rummy:add_to_meld': (
+    payload: TileRummyAddToMeldPayload,
+    ack?: (response: TabletopActionResponse) => void,
+  ) => void;
+  'tile_rummy:move_tile': (
+    payload: TileRummyMoveTilePayload,
+    ack?: (response: TabletopActionResponse) => void,
+  ) => void;
+  'tile_rummy:return_tile': (
+    payload: TileRummyReturnTilePayload,
+    ack?: (response: TabletopActionResponse) => void,
+  ) => void;
+  'tile_rummy:sort_rack': (
+    payload: TileRummySortRackPayload,
+    ack?: (response: TabletopActionResponse) => void,
+  ) => void;
+  'tile_rummy:undo_turn': (ack?: (response: TabletopActionResponse) => void) => void;
+  'tile_rummy:end_turn': (ack?: (response: TabletopActionResponse) => void) => void;
 }

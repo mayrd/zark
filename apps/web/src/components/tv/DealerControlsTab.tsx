@@ -82,6 +82,8 @@ export interface DealerControlsTabProps {
   onRollDice?: () => void;
   onToggleDieLock?: (dieId: string) => void;
   onSetDiceCount?: (count: number) => void;
+  onEndWordAgentsTurn?: () => void;
+  onEndTileRummyTurn?: () => void;
   renderConfirmedBtn: (opts: {
     id: DestructiveActionId;
     label: string;
@@ -131,10 +133,17 @@ export function DealerControlsTab({
   onRollDice,
   onToggleDieLock,
   onSetDiceCount,
+  onEndWordAgentsTurn,
+  onEndTileRummyTurn,
   renderConfirmedBtn,
   play,
 }: DealerControlsTabProps) {
   const { t } = useI18n();
+  const mode = activePack.modules.mode ?? 'cards';
+  const isCardMode = !isLudoMode && mode === 'cards';
+  const isYahtzeeMode = mode === 'yahtzee';
+  const isWordAgentsMode = mode === 'word-agents';
+  const isTileRummyMode = mode === 'tile-rummy';
 
   return (
     <div className="mt-4 flex flex-col gap-4">
@@ -192,7 +201,7 @@ export function DealerControlsTab({
           </button>
         )}
 
-        {isLudoMode && onRollDice && (
+        {(isLudoMode || isYahtzeeMode) && onRollDice && (
           <button
             type="button"
             data-dealer-action="roll_dice"
@@ -203,11 +212,11 @@ export function DealerControlsTab({
             className="btn-tactile btn-tactile-gold inline-flex min-h-[52px] min-w-[48px] flex-1 items-center justify-center gap-2 rounded-2xl px-4 py-2 text-sm font-extrabold"
           >
             <Dices className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>{t.board.rollDie}</span>
+            <span>{isYahtzeeMode ? t.yahtzee.rollDice : t.board.rollDie}</span>
           </button>
         )}
 
-        {isLudoMode && onAdvanceTurn && (
+        {(isLudoMode || isYahtzeeMode) && onAdvanceTurn && (
           <button
             type="button"
             data-dealer-action="advance_turn"
@@ -222,7 +231,37 @@ export function DealerControlsTab({
           </button>
         )}
 
-        {!isLudoMode && activePack.modules.diceTray && onRollDice && (
+        {isWordAgentsMode && onEndWordAgentsTurn && (
+          <button
+            type="button"
+            data-dealer-action="end_word_agents_turn"
+            onClick={() => {
+              play('turn');
+              onEndWordAgentsTurn();
+            }}
+            className="btn-tactile btn-tactile-emerald inline-flex min-h-[52px] min-w-[48px] flex-1 items-center justify-center gap-2 rounded-2xl px-4 py-2 text-sm font-extrabold"
+          >
+            <span>{t.wordAgents.endTurn}</span>
+            <ChevronRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+          </button>
+        )}
+
+        {isTileRummyMode && onEndTileRummyTurn && (
+          <button
+            type="button"
+            data-dealer-action="end_tile_rummy_turn"
+            onClick={() => {
+              play('turn');
+              onEndTileRummyTurn();
+            }}
+            className="btn-tactile btn-tactile-emerald inline-flex min-h-[52px] min-w-[48px] flex-1 items-center justify-center gap-2 rounded-2xl px-4 py-2 text-sm font-extrabold"
+          >
+            <span>{t.tileRummy.endTurn}</span>
+            <ChevronRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+          </button>
+        )}
+
+        {isCardMode && activePack.modules.diceTray && onRollDice && (
           <button
             type="button"
             data-dealer-action="dice_tray"
@@ -274,7 +313,7 @@ export function DealerControlsTab({
       )}
 
       {/* Embedded Dice Tray for Sandbox / Dice Games */}
-      {!isLudoMode &&
+      {isCardMode &&
         diceExpanded &&
         activePack.modules.diceTray &&
         tabletop &&
@@ -294,7 +333,7 @@ export function DealerControlsTab({
         )}
 
       {/* Card Deck Actions (Deal +1/+5, Shuffle) */}
-      {!isLudoMode && (
+      {isCardMode && (
         <div className="flex flex-wrap items-center gap-2">
           {onDealCards && (
             <div className="inline-flex min-h-[48px] items-center overflow-hidden rounded-2xl border-2 border-[var(--zark-border)] bg-[var(--zark-panel-alt)]">
@@ -353,7 +392,7 @@ export function DealerControlsTab({
             },
           })}
 
-        {!isLudoMode &&
+        {isCardMode &&
           onRecallAll &&
           renderConfirmedBtn({
             id: 'recall_all',
@@ -367,7 +406,7 @@ export function DealerControlsTab({
             },
           })}
 
-        {!isLudoMode &&
+        {isCardMode &&
           onSpawnDeck &&
           (activePack.id === 'sandbox' || activePack.id === 'mau-mau') && (
             <>
@@ -419,7 +458,7 @@ export function DealerControlsTab({
 
       {/* Direct Live Table Control & Manage Seats */}
       <div className="flex flex-col gap-2 border-t border-[var(--zark-border)] pt-3">
-        {!isLudoMode && hasTv && onSwitchToTableView && (
+        {isCardMode && hasTv && onSwitchToTableView && (
           <button
             type="button"
             data-dealer-action="switch_table_live"

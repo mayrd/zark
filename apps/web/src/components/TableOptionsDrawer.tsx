@@ -3,6 +3,7 @@ import {
   Activity,
   ArrowDown,
   ArrowUp,
+  BookOpen,
   Eye,
   History,
   MapPin,
@@ -44,6 +45,7 @@ interface TableOptionsDrawerProps {
   roomCode?: string | null;
   onOpenQr?: () => void;
   onOpenHistory?: () => void;
+  onOpenRules?: () => void;
   showPlayerSeatTools?: boolean;
   currentSeatEdge?: TableEdge | null;
   onOpenSeatPicker?: () => void;
@@ -65,6 +67,7 @@ export function TableOptionsDrawer({
   roomCode = null,
   onOpenQr,
   onOpenHistory,
+  onOpenRules,
   showPlayerSeatTools = false,
   currentSeatEdge = null,
   onOpenSeatPicker,
@@ -306,6 +309,22 @@ export function TableOptionsDrawer({
                 >
                   <History className="h-5 w-5 shrink-0 text-[var(--zark-accent)]" />
                   <span>{t.ux.historyButton}</span>
+                </button>
+              )}
+
+              {onOpenRules && (
+                <button
+                  type="button"
+                  data-open-rules-btn="options"
+                  onClick={() => {
+                    play('tap');
+                    onClose();
+                    onOpenRules();
+                  }}
+                  className="btn-tactile btn-tactile-surface inline-flex min-h-[52px] items-center justify-center gap-2 rounded-2xl px-4 py-2.5 text-sm font-bold"
+                >
+                  <BookOpen className="h-5 w-5 shrink-0 text-[var(--zark-accent)]" />
+                  <span>{t.rulesUi.howToPlay}</span>
                 </button>
               )}
 

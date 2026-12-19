@@ -1,0 +1,141 @@
+import type { BuiltInGamePackId } from '@zark/shared';
+import type { GameRulesCopy } from './en';
+
+export const rulesDe: Record<BuiltInGamePackId, GameRulesCopy> = {
+  ludo: {
+    summary: 'Bringe alle 4 Holzfiguren aus deinem Haus einmal rund um das Kreuz ins Ziel.',
+    steps: [
+      'Würfle eine 6, um eine Figur aus dem Haus auf dein Startfeld zu setzen.',
+      'Tippe auf leuchtende Figuren zum automatischen Ziehen (bei 6 gibt es einen Bonuswurf).',
+      'Landest du auf einer gegnerischen Figur, wird sie ins Haus zurückgeschickt.',
+      'Wer zuerst alle 4 Figuren im eigenen Zielfeld hat, gewinnt!',
+    ],
+    controlsPhone: 'Tippe auf Würfeln und dann auf eine leuchtende Figur oder wechsele ins Brett zum Ziehen.',
+    controlsTable: 'Tippe direkt auf Würfel und leuchtende Figuren oder ziehe Figuren frei nach Hausregeln.',
+    controlsTv: 'Der Fernseher zeigt das große Brett übersichtlich, während alle am Handy würfeln.',
+  },
+  yahtzee: {
+    summary: 'Würfle bis zu 3-mal pro Zug mit 5 Würfeln und fülle alle 13 Felder für die höchste Gesamtpunktzahl.',
+    steps: [
+      'Tippe auf Würfeln (bis zu 3 Würfe). Tippe auf Würfel, um sie zu halten.',
+      'Wähle ein freies Feld auf dem Block zum Eintragen (auch als 0-Punkte-Streichung).',
+      'Ab 63 Punkten im oberen Bereich gibt es +35 Bonus-Punkte!',
+      'Sind alle Felder voll, gewinnt die höchste Gesamtsumme.',
+    ],
+    controlsPhone: 'Würfeln, Würfel halten und Kategorien mit Live-Vorschau wählen (2× tippen bei 0 Punkten).',
+    controlsTable: 'Große Würfel und gemeinsamer Kniffel-Block direkt zum Tippen am Tisch.',
+    controlsTv: 'Der TV zeigt große Würfel und alle Punktetabellen live für den ganzen Raum.',
+  },
+  'word-agents': {
+    summary: 'Zwei Teams suchen ihre geheimen Wort-Agenten vor dem anderen Team – ohne den Attentäter zu treffen!',
+    steps: [
+      'Je ein Spieler pro Team ist Geheimdienstchef (sieht die Farbkarte geheim auf dem Handy).',
+      'Der aktive Chef nennt einen Hinweis (1 Wort) und eine Zahl (z. B. MEER · 2).',
+      'Ermittler tippen passende Wörter auf dem Feld an (bis zu Zahl + 1 Versuche).',
+      'Der Attentäter beendet das Spiel sofort. Neutrale/gegnerische Wörter beenden den Zug.',
+    ],
+    controlsPhone: 'Team & Rolle wählen. Chefs nutzen den Sichtschutz & geben Hinweise; Ermittler tippen 2× zum Aufdecken.',
+    controlsTable: 'Zeigt das offene 5×5-Wortfeld mit 2-Tipp-Aufdecken; unaufgedeckte Rollen bleiben geheim.',
+    controlsTv: 'Großes 5×5-Feld und aktueller Hinweis am TV – die Farbkarte bleibt streng geheim auf den Handys.',
+  },
+  'tile-rummy': {
+    summary: 'Lege farbige Zahlensteine in gültige Reihen & Gruppen aus und leere zuerst dein Bänkchen.',
+    steps: [
+      'Eine gültige Gruppe besteht aus 3–4 gleichen Zahlen in verschiedenen Farben.',
+      'Eine gültige Reihe besteht aus 3–13 aufeinanderfolgenden Zahlen derselben Farbe (Joker sind wild).',
+      'Wähle Steine auf deinem Bänkchen zum Auslegen, Anlegen oder ziehe einen Stein.',
+      'Umentschieden? Mit „Zug rückgängig“ wird alles sauber zurückgesetzt.',
+    ],
+    controlsPhone: 'Bänkchen scrollen oder 2-reihig anzeigen, nach Farbe/Zahl sortieren, Auslegen, Anlegen oder Ziehen.',
+    controlsTable: 'Zeigt alle Tisch-Auslagen mit grünen/gelben Gültigkeits-Hinweisen und Beutelanzahl.',
+    controlsTv: 'Der TV zeigt alle Auslagen groß an – private Bänkchen bleiben geheim auf jedem Handy.',
+  },
+  'color-match': {
+    summary: 'Spiele als Erster alle Handkarten leer – passend nach Farbe, Zahl oder Aktionssymbol.',
+    steps: [
+      'Jeder startet mit 7 Karten; 1 Startkarte liegt offen auf der Ablage.',
+      'Lege eine passende Karte ab oder ziehe eine Karte vom Stapel.',
+      'Aussetzen, Richtungswechsel, +2, Wunsch & +4 spielt ihr nach euren Hausregeln.',
+    ],
+    controlsPhone: 'Wische eine Karte nach oben zum Spielen. Über TV & Spielleitung gibt es Richtungswechsel/Weiter.',
+    controlsTable: 'Karten frei ziehen, vom Stapel nehmen und Runden mit dem Punkteblock werten.',
+    controlsTv: 'Zeigt Stapel, Ablage und Zug-Highlight, während alle ihre Handkarten geheim halten.',
+  },
+  'texas-holdem': {
+    summary: 'Kombiniere deine 2 geheimen Handkarten mit den 5 Gemeinschaftskarten um den Chip-Pot.',
+    steps: [
+      'Jeder startet mit 2 verdeckten Karten und 1.000 Chips.',
+      'Setze Chips vom Handy direkt in den gemeinsamen Pot.',
+      'Decke Flop (3), Turn (1) und River (1) auf und vergebe den Pot an den Gewinner.',
+    ],
+    controlsPhone: 'Karten mit Sichtschutz ansehen, Chips setzen und im Spielleitungs-Menü Runden weiterschalten.',
+    controlsTable: 'Zeigt Flop/Turn/River, den Live-Pot und Dealer-Buttons.',
+    controlsTv: 'Sauberer Filztisch mit großen Gemeinschaftskarten und Pot-Anzeige.',
+  },
+  'mau-mau': {
+    summary: 'Schneller 32er-Klassiker: Farbe oder Wert bedienen und zuerst alle Karten loswerden.',
+    steps: [
+      'Jeder bekommt 5 Karten; die oberste Karte startet offen in der Mitte.',
+      'Lege passend ab oder ziehe eine Karte nach.',
+      'Sonderregeln für 7 (+2), 8 (Aussetzen) und Bube (Farbwunsch) nach euren Hausregeln.',
+    ],
+    controlsPhone: 'Nach oben wischen zum Spielen, nach unten ziehen zum Nachziehen, doppeltippen zum Umdrehen.',
+    controlsTable: 'Karten frei verschieben und Richtung/Zug direkt umschalten.',
+    controlsTv: 'Übersichtliche Wohnzimmer-Ansicht mit Ablagestapel und aktivem Spieler.',
+  },
+  rummy: {
+    summary: 'Bilde Sätze und Reihen aus 110 Karten (2×52 + 6 Joker) auf der großen Auslagefläche.',
+    steps: [
+      'Ziehe eine Karte vom Stapel oder nimm die oberste Ablagekarte.',
+      'Lege Sätze (3–4 gleiche Werte) oder Reihen (3+ gleiche Farbe) in die Mitte.',
+      'Wirf am Ende deines Zuges eine Karte auf die Ablage.',
+    ],
+    controlsPhone: '13-Karten-Hand sortieren, mehrere Karten gemeinsam auslegen oder 2-reihig umschalten.',
+    controlsTable: 'Große Tischfläche zum freien Ordnen aller Auslagen.',
+    controlsTv: 'Große 10-Fuß-Ansicht aller Auslagen – deine Hand bleibt geheim.',
+  },
+  skat: {
+    summary: 'Klassisches 32er Stichspiel mit 10 Handkarten und 2 verdeckten Karten im Skat.',
+    steps: [
+      'Alle 3 Spieler erhalten 10 Karten; 2 liegen verdeckt im Skat.',
+      'Spielt reihum eine Karte in die Stich-Mitte.',
+      'Nach dem Stich den Gewinner über „Stich nehmen“ einsammeln.',
+    ],
+    controlsPhone: 'Geheime Hand halten, Karten in die Mitte wischen und Punkte im Block führen.',
+    controlsTable: 'Zeigt Skat, Stich-Mitte und Schnellwahl zum Einsammeln.',
+    controlsTv: 'Klare Sicht auf alle gespielten Karten im aktuellen Stich.',
+  },
+  doppelkopf: {
+    summary: 'Stichspiel für 4 Spieler mit 40 Karten (doppeltes Blatt 10–Ass).',
+    steps: [
+      'Alle 4 Sitzplätze bekommen je 10 Karten.',
+      'Spielt je eine Karte pro Stich in die Tischmitte.',
+      'Stich einsammeln und Rundenpunkte im Punkteblock notieren.',
+    ],
+    controlsPhone: 'Karten auswählen und spielen; Stiche über TV & Spielleitung zuweisen.',
+    controlsTable: 'Zentraler Stich-Bereich mit Einsammeln-Button und Punkteblock.',
+    controlsTv: 'Große, kontrastreiche Darstellung des laufenden Stichs.',
+  },
+  wizard: {
+    summary: 'Sage genau voraus, wie viele Stiche du machst – mit 4 Zauberern, 4 Narren und Trumpf.',
+    steps: [
+      'Runde 1: 1 Karte, Runde 2: 2 Karten usw.',
+      'Vor dem ersten Zug deine Stich-Ansage am Handy oder im Punkteblock einstellen.',
+      'Exakte Ansage: +20 + 10/Stich · Daneben: -10 pro Stich Abweichung.',
+    ],
+    controlsPhone: 'Ansage direkt in der Hand-Leiste setzen, Karten spielen und Stiche verfolgen.',
+    controlsTable: 'Zeigt Trumpfkarte, Stich-Mitte und automatische Wizard-Wertung.',
+    controlsTv: 'Blende die große Punkte-Übersicht vom Handy direkt auf dem TV ein.',
+  },
+  sandbox: {
+    summary: 'Offener Kartentisch mit 52/32er Decks, freiem Ziehen, Würfelbecher und Punkteblock.',
+    steps: [
+      'Wähle jederzeit ein 52er oder 32er Deck im Spielleitungs-Menü.',
+      'Verteile Karten, drehe sie offen/verdeckt um oder ziehe sie frei.',
+      'Nutze Würfelbecher und Punkteblock für eigene Familienspiele.',
+    ],
+    controlsPhone: 'Karten offen oder verdeckt spielen, Züge rückgängig machen & TV steuern.',
+    controlsTable: 'Volle Freiheit zum Ziehen, Austeilen, Mischen, Würfeln & Punkten.',
+    controlsTv: 'Große freie Spielfläche, komplett von den Handys gesteuert.',
+  },
+};

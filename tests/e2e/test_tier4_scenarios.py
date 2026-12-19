@@ -181,14 +181,14 @@ class TestTier4RealWorldScenarios(ZarkE2ETestCase):
         switch_language(tv.page, "fr")
         assert_no_horizontal_overflow(tv.page, label="s3 FR sandbox")
 
-    def test_s4_elder_friendly_accessibility_session_all_9_games(self) -> None:
-        """S4: TV / Big (130%/165%) + Sunlit theme + max 160%/200% zoom across all 9 game packs."""
+    def test_s4_elder_friendly_accessibility_session_all_12_games(self) -> None:
+        """S4: TV / Big (130%/165%) + Sunlit theme + max 160%/200% zoom across all 12 game packs."""
         tv = self.open_device("tv_fhd", label="s4-elder-tv")
         code = create_center_screen_room(tv.page)
         select_theme(tv.page, "sunlit")
         apply_scale_preset(tv.page, "tv")
 
-        # Join 4 players via sockets so all 9 games (including 4-player Doppelkopf) deal full hands
+        # Join 4 players via sockets so all 12 games (including 4-player Doppelkopf) deal full hands
         for idx in range(1, 5):
             s = self.open_socket()
             self.assertTrue(s.emit("room:join", {"code": code, "role": "player", "playerName": f"Fam{idx}"})["ok"])
@@ -196,6 +196,9 @@ class TestTier4RealWorldScenarios(ZarkE2ETestCase):
         set_scale_extremes(tv.page, 160, 200)
         all_games = (
             "ludo",
+            "yahtzee",
+            "word-agents",
+            "tile-rummy",
             "color-match",
             "texas-holdem",
             "mau-mau",
@@ -611,3 +614,213 @@ class TestTier4RealWorldScenarios(ZarkE2ETestCase):
         time.sleep(0.2)
         assert_no_horizontal_overflow(p_small.page, label="s11 phone 360px DE leaderboard tab")
         close_active_modal(p_small.page, via_escape=True)
+
+    def test_s12_yahtzee_kniffel_passive_tv_and_phone_scoring(self) -> None:
+        """S12: Yahtzee/Kniffel on passive /tv + phone roll, hold die, score category, live TV update, DE 360px overflow."""
+        tv = self.open_device("tv_fhd", path="/tv", label="s12-tv")
+        tv.page.locator('[data-tv-passive-lobby="true"]').wait_for(state="visible", timeout=10_000)
+        code = tv.page.locator('[data-tv-room-code="true"]').inner_text().strip()
+
+        p1 = self.open_device("phone_portrait", label="s12-p1")
+        p2 = self.open_device("phone_small", label="s12-p2-de")
+        join_room_via_url(p1.page, self.base_url, code, "Oma")
+        join_room_via_url(p2.page, self.base_url, code, "Leo")
+        switch_language(p2.page, "de")
+        time.sleep(0.3)
+
+        launch_game(p1.page, "yahtzee")
+        tv.page.locator('[data-yahtzee-board="true"]').wait_for(state="visible", timeout=8_000)
+        self.assertEqual(
+            tv.page.locator('[data-yahtzee-board="true"] button').count(),
+            0,
+            "Passive TV Yahtzee board must contain zero dead clickable buttons",
+        )
+        assert_no_horizontal_overflow(tv.page, label="s12 Passive TV Yahtzee")
+        assert_no_horizontal_overflow(p1.page, label="s12 p1 EN Yahtzee")
+        assert_no_horizontal_overflow(p2.page, label="s12 p2 DE 360px Yahtzee")
+
+        # Determine active phone player via socket to avoid race on random/join ordering
+        obs = self.open_socket()
+        self.assertTrue(obs.emit("room:join", {"code": code, "role": "table"})["ok"])
+        ts = obs.wait_for_event("tabletop:state", predicate=lambda s: bool(s.get("yahtzee")))
+        active_pid = ts["yahtzee"]["currentPlayerId"]
+        rm = obs.wait_for_event("room:state", predicate=lambda r: len(r.get("players", [])) == 2)
+        active_name = next(p["name"] for p in rm["players"] if p["id"] == active_pid)
+        active_page = p1.page if active_name == "Oma" else p2.page
+
+        # Roll 1, lock first die, roll 2, score Chance
+        active_page.locator('[data-yahtzee-roll="true"]').click()
+        time.sleep(0.3)
+        first_die = active_page.locator('[data-yahtzee-die]').first
+        first_die.click()
+        time.sleep(0.2)
+        self.assertEqual(first_die.get_attribute("aria-pressed"), "true")
+
+        active_page.locator('[data-yahtzee-roll="true"]').click()
+        time.sleep(0.3)
+        active_page.locator('[data-yahtzee-cat="chance"]').click()
+        time.sleep(0.4)
+
+        # Turn should advance and scored value should appear on TV
+        updated = obs.wait_for_event(
+            "tabletop:state",
+            predicate=lambda s: s.get("yahtzee", {}).get("currentPlayerId") != active_pid,
+            timeout=5.0,
+        )
+        scored_val = updated["yahtzee"]["sheets"][active_pid]["chance"]
+        self.assertGreater(scored_val, 0)
+        self.assertIn(str(scored_val), tv.page.locator('[data-yahtzee-board="true"]').inner_text())
+
+    def test_s13_word_agents_zero_trust_spymaster_keycard_and_tv_grid(self) -> None:
+        """S13: Word Agents enforces strict zero-trust roles on TV/Operative while Spymaster gets keycard + clue + 2-tap reveal."""
+        tv = self.open_device("tv_fhd", path="/tv", label="s13-tv")
+        tv.page.locator('[data-tv-passive-lobby="true"]').wait_for(state="visible", timeout=10_000)
+        code = tv.page.locator('[data-tv-room-code="true"]').inner_text().strip()
+
+        p_spy = self.open_device("phone_portrait", label="s13-spy")
+        p_op = self.open_device("phone_small", label="s13-op")
+        join_room_via_url(p_spy.page, self.base_url, code, "Spy")
+        join_room_via_url(p_op.page, self.base_url, code, "Agent")
+        time.sleep(0.3)
+
+        launch_game(p_spy.page, "word-agents")
+        tv.page.locator('[data-word-agents-board="true"]').wait_for(state="visible", timeout=8_000)
+        assert_no_horizontal_overflow(tv.page, label="s13 Passive TV Word Agents")
+
+        # Strict Zero-Trust socket assertion for TV role
+        obs = self.open_socket()
+        self.assertTrue(obs.emit("room:join", {"code": code, "role": "table"})["ok"])
+        tv_ts = obs.wait_for_event("tabletop:state", predicate=lambda s: bool(s.get("wordAgents")))
+        active_team = tv_ts["wordAgents"]["activeTeam"]
+        self.assertEqual(len(tv_ts["wordAgents"]["cards"]), 25)
+        self.assertTrue(
+            all("role" not in c for c in tv_ts["wordAgents"]["cards"]),
+            "TV socket MUST NOT receive role field on unrevealed Word Agents cards",
+        )
+
+        # Put Spymaster & Operative on the active starting team
+        p_spy.page.locator(f'[data-wa-team-btn="{active_team}"]').click()
+        p_spy.page.locator('[data-wa-role-btn="spymaster"]').click()
+        p_op.page.locator(f'[data-wa-team-btn="{active_team}"]').click()
+        p_op.page.locator('[data-wa-role-btn="operative"]').click()
+        time.sleep(0.4)
+
+        # Spymaster sees keycard with all 25 roles + Privacy Shield blur toggle
+        keycard = p_spy.page.locator('[data-wa-keycard="true"]')
+        keycard.wait_for(state="visible", timeout=5_000)
+        non_empty_roles = keycard.locator('[data-wa-keycard-role]').evaluate_all(
+            "(els) => els.filter((e) => (e.getAttribute('data-wa-keycard-role') || '').length > 0).length"
+        )
+        self.assertEqual(non_empty_roles, 25)
+
+        p_spy.page.locator('[data-wa-privacy-toggle="true"]').click()
+        self.assertIn("blur-lg", keycard.get_attribute("class") or "")
+        p_spy.page.locator('[data-wa-privacy-toggle="true"]').click()
+
+        # Operative & TV DOM have ZERO unrevealed card roles
+        op_leaked = p_op.page.locator('[data-wa-op-card]').evaluate_all(
+            "(els) => els.filter((e) => (e.getAttribute('data-wa-role') || '').length > 0).length"
+        )
+        tv_leaked = tv.page.locator('[data-wa-card]').evaluate_all(
+            "(els) => els.filter((e) => (e.getAttribute('data-wa-role') || '').length > 0).length"
+        )
+        self.assertEqual(op_leaked, 0, "Operative DOM must not contain secret unrevealed roles")
+        self.assertEqual(tv_leaked, 0, "TV DOM must not contain secret unrevealed roles")
+
+        # Spymaster gives a clue -> visible on TV
+        p_spy.page.locator('[data-wa-clue-word="true"]').fill("FAMILY")
+        p_spy.page.locator('[data-wa-clue-count="true"]').select_option("2")
+        p_spy.page.locator('[data-wa-clue-submit="true"]').click()
+        tv.page.locator('[data-wa-active-clue="true"]').wait_for(state="visible", timeout=5_000)
+        self.assertIn("FAMILY", tv.page.locator('[data-wa-active-clue="true"]').inner_text())
+
+        # Operative 2-tap reveals first card -> flips on TV
+        first_op_card = p_op.page.locator('[data-wa-op-card]').first
+        card_id = first_op_card.get_attribute("data-wa-op-card")
+        first_op_card.click()
+        time.sleep(0.15)
+        first_op_card.click()
+        time.sleep(0.45)
+        self.assertEqual(
+            tv.page.locator(f'[data-wa-card="{card_id}"]').get_attribute("data-wa-revealed"),
+            "true",
+        )
+        assert_no_horizontal_overflow(p_spy.page, label="s13 Spymaster phone")
+        assert_no_horizontal_overflow(p_op.page, label="s13 Operative 360px phone")
+
+    def test_s14_tile_rummy_rack_scroll_melds_undo_and_how_to_play_i18n(self) -> None:
+        """S14: Tile Rummy 360px rack scroll (14 tiles unclipped), meld + undo, zero-trust TV, and HowToPlayModal EN/DE/ES/FR."""
+        tv = self.open_device("tv_fhd", path="/tv", label="s14-tv")
+        tv.page.locator('[data-tv-passive-lobby="true"]').wait_for(state="visible", timeout=10_000)
+        code = tv.page.locator('[data-tv-room-code="true"]').inner_text().strip()
+
+        p1 = self.open_device("phone_small", label="s14-p1-360")
+        p2 = self.open_device("phone_portrait", label="s14-p2")
+        join_room_via_url(p1.page, self.base_url, code, "Clara")
+        join_room_via_url(p2.page, self.base_url, code, "Ben")
+        time.sleep(0.3)
+
+        # Test How-to-Play modal from Lobby `?` button in EN/DE/ES/FR + Escape close
+        for locale in ("en", "de", "es", "fr"):
+            switch_language(p1.page, locale)
+            p1.page.locator('[data-rules-game="tile-rummy"]').click()
+            dlg = p1.page.locator('[data-how-to-play-modal="true"]')
+            dlg.wait_for(state="visible", timeout=5_000)
+            self.assertEqual(dlg.get_attribute("role"), "dialog")
+            self.assertEqual(dlg.get_attribute("aria-modal"), "true")
+            self.assertEqual(dlg.get_attribute("data-how-to-play-game"), "tile-rummy")
+            assert_no_horizontal_overflow(p1.page, label=f"s14 HowToPlay 360px {locale}")
+            close_active_modal(p1.page, via_escape=True)
+            dlg.wait_for(state="hidden", timeout=5_000)
+
+        switch_language(p1.page, "en")
+        launch_game(p1.page, "tile-rummy")
+        tv.page.locator('[data-tile-rummy-board="true"]').wait_for(state="visible", timeout=8_000)
+
+        # Zero-trust check: TV socket receives empty myRack
+        obs = self.open_socket()
+        self.assertTrue(obs.emit("room:join", {"code": code, "role": "table"})["ok"])
+        tv_ts = obs.wait_for_event("tabletop:state", predicate=lambda s: bool(s.get("tileRummy")))
+        self.assertEqual(tv_ts["tileRummy"]["myRack"], [])
+
+        # Determine active phone player
+        active_pid = tv_ts["tileRummy"]["turnPlayerId"]
+        rm = obs.wait_for_event("room:state", predicate=lambda r: len(r.get("players", [])) == 2)
+        active_name = next(p["name"] for p in rm["players"] if p["id"] == active_pid)
+        active_page = p1.page if active_name == "Clara" else p2.page
+
+        # Verify 14 tiles on 360px p1 rack with first & last tile accessible via scrolling
+        rack = p1.page.locator('[data-tile-rack-scroll="true"]')
+        rack.wait_for(state="visible", timeout=5_000)
+        chips = rack.locator('[data-tile-chip]')
+        self.assertEqual(chips.count(), 14)
+        p1.page.locator('[data-tile-layout-toggle="true"]').click()  # switch to single strip
+        time.sleep(0.15)
+        rack.evaluate("(el) => { el.scrollLeft = 0; }")
+        first_box = chips.first.bounding_box()
+        rack_box = rack.bounding_box()
+        self.assertIsNotNone(first_box)
+        self.assertIsNotNone(rack_box)
+        self.assertGreaterEqual(first_box["x"], rack_box["x"] - 2)
+        rack.evaluate("(el) => { el.scrollLeft = el.scrollWidth; }")
+        last_box = chips.last.bounding_box()
+        self.assertIsNotNone(last_box)
+        self.assertLessEqual(last_box["x"] + last_box["width"], rack_box["x"] + rack_box["width"] + 2)
+        p1.page.locator('[data-tile-sort="number"]').click()
+        p1.page.locator('[data-tile-sort="color"]').click()
+
+        # Play 3 tiles as a meld from active phone -> verify meld appears on TV -> Undo Turn restores 14 tiles
+        act_chips = active_page.locator('[data-tile-rack-scroll="true"] [data-tile-chip]')
+        for i in range(3):
+            act_chips.nth(i).click()
+        active_page.locator('[data-tile-play-meld="true"]').click()
+        tv.page.locator('[data-tile-meld]').first.wait_for(state="visible", timeout=5_000)
+        self.assertEqual(act_chips.count(), 11)
+
+        active_page.locator('[data-tile-undo="true"]').click()
+        time.sleep(0.4)
+        self.assertEqual(tv.page.locator('[data-tile-meld]').count(), 0)
+        self.assertEqual(act_chips.count(), 14)
+        assert_no_horizontal_overflow(p1.page, label="s14 Tile Rummy 360px phone")
+        assert_no_horizontal_overflow(tv.page, label="s14 Tile Rummy passive TV")
+

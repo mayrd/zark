@@ -14,6 +14,8 @@ const CUSTOM_ID_RE = /^custom:[a-z0-9][a-z0-9-]{1,40}$/;
 
 const VALID_CATEGORIES = new Set<GameCategory>([
   'board',
+  'dice',
+  'party',
   'action',
   'casino',
   'classic',

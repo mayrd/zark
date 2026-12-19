@@ -2,6 +2,7 @@ import {
   ArrowLeft,
   Eye,
   EyeOff,
+  HelpCircle,
   Maximize2,
   Minimize2,
   QrCode,
@@ -20,6 +21,7 @@ import type {
   TableEdge,
   TabletopClientState,
   TvDisplayUpdatePayload,
+  YahtzeeCategory,
 } from '@zark/shared';
 import { DisplayScaleControl } from '../../hooks/useDisplayScale';
 import type { SoundEffectName } from '../../hooks/useSound';
@@ -28,6 +30,9 @@ import { AdaptiveTableCanvas } from '../AdaptiveTableCanvas';
 import { CommunityTableSurface } from '../CommunityTableSurface';
 import { LudoBoardSurface } from '../LudoBoardSurface';
 import { ScoreboardDrawer } from '../ScoreboardDrawer';
+import { TileRummyBoardSurface } from '../tileRummy/TileRummyBoardSurface';
+import { WordAgentsBoardSurface } from '../wordAgents/WordAgentsBoardSurface';
+import { YahtzeeBoardSurface } from '../yahtzee/YahtzeeBoardSurface';
 
 export interface CenterTabletopShellProps {
   room: RoomState;
@@ -35,6 +40,9 @@ export interface CenterTabletopShellProps {
   activePack: GamePackDef;
   gameTitle: string;
   isLudoMode: boolean;
+  isYahtzeeMode: boolean;
+  isWordAgentsMode: boolean;
+  isTileRummyMode: boolean;
   isPassiveTv: boolean;
   wakeLockActive: boolean;
   textScale: number;
@@ -63,6 +71,7 @@ export interface CenterTabletopShellProps {
   markLocalTableAction: () => void;
   handleBackToLobbyTap: () => void;
   onOpenOptions: () => void;
+  onOpenRules: () => void;
   onOpenQr: () => void;
   onUpdateTvDisplay: (patch: TvDisplayUpdatePayload) => void;
   onClaimSeat: (edge: TableEdge) => void;
@@ -91,6 +100,10 @@ export interface CenterTabletopShellProps {
   onSetDiceCount: (count: number) => void;
   onMoveLudoPawn: (pawnId: string) => void;
   onDragLudoPawn: (pawnId: string, target: LudoPosition) => void;
+  onScoreYahtzeeCategory: (category: YahtzeeCategory, targetPlayerId?: string) => void;
+  onRevealWordAgentsCard: (cardId: string) => void;
+  onEndWordAgentsTurn: () => void;
+  onReturnTileRummyTile: (tileId: string, fromMeldId: string) => void;
   onNotifyInfo: (msg: string) => void;
   play: (effect: SoundEffectName) => void;
 }
@@ -101,6 +114,9 @@ export function CenterTabletopShell({
   activePack,
   gameTitle,
   isLudoMode,
+  isYahtzeeMode,
+  isWordAgentsMode,
+  isTileRummyMode,
   isPassiveTv,
   wakeLockActive,
   textScale,
@@ -129,6 +145,7 @@ export function CenterTabletopShell({
   markLocalTableAction,
   handleBackToLobbyTap,
   onOpenOptions,
+  onOpenRules,
   onOpenQr,
   onUpdateTvDisplay,
   onClaimSeat,
@@ -157,6 +174,10 @@ export function CenterTabletopShell({
   onSetDiceCount,
   onMoveLudoPawn,
   onDragLudoPawn,
+  onScoreYahtzeeCategory,
+  onRevealWordAgentsCard,
+  onEndWordAgentsTurn,
+  onReturnTileRummyTile,
   onNotifyInfo,
   play,
 }: CenterTabletopShellProps) {
@@ -305,6 +326,25 @@ export function CenterTabletopShell({
 
             <button
               type="button"
+              data-open-rules-btn="center"
+              onClick={() => {
+                play('tap');
+                onOpenRules();
+              }}
+              aria-label={t.rulesUi.howToPlay}
+              title={t.rulesUi.howToPlay}
+              className={`btn-tactile btn-tactile-surface flex min-h-[48px] min-w-[48px] items-center justify-center ${
+                compactCenterBar ? 'rounded-[14px]' : 'rounded-2xl'
+              }`}
+            >
+              <HelpCircle
+                className={`${barIconCls} text-[var(--zark-accent)]`}
+                aria-hidden="true"
+              />
+            </button>
+
+            <button
+              type="button"
               onClick={() => {
                 play('tap');
                 onOpenOptions();
@@ -389,7 +429,7 @@ export function CenterTabletopShell({
           </button>
         ))}
 
-      {/* Bypass outer seat rails for Ludo on Center Screen so the 1:1 wooden board maximizes 10-foot size */}
+      {/* Bypass outer seat rails for board/dice/party/tile games on Center Screen so content maximizes 10-foot size */}
       {isLudoMode && tabletop?.ludo ? (
         <div className="zark-wood-frame relative flex min-h-0 w-full flex-1 flex-col overflow-hidden rounded-[2rem] border-[3px] p-1.5 sm:p-2">
           <LudoBoardSurface
@@ -414,6 +454,78 @@ export function CenterTabletopShell({
             onAdvanceTurn={() => {
               markLocalTableAction();
               onAdvanceTurn();
+            }}
+            onNewRound={() => {
+              markLocalTableAction();
+              onNewRound();
+            }}
+          />
+        </div>
+      ) : isYahtzeeMode && tabletop?.yahtzee ? (
+        <div
+          className={`relative flex min-h-0 w-full flex-1 flex-col overflow-hidden ${
+            zenMode && isPassiveTv ? 'pt-11' : ''
+          }`}
+        >
+          <YahtzeeBoardSurface
+            yahtzee={tabletop.yahtzee}
+            dice={tabletop.dice}
+            players={room.players}
+            passiveTv={isPassiveTv}
+            onRollDice={() => {
+              markLocalTableAction();
+              onRollDice();
+            }}
+            onToggleDieLock={(dieId) => {
+              markLocalTableAction();
+              onToggleDieLock(dieId);
+            }}
+            onScoreCategory={(category, targetPlayerId) => {
+              markLocalTableAction();
+              onScoreYahtzeeCategory(category, targetPlayerId);
+            }}
+            onNewRound={() => {
+              markLocalTableAction();
+              onNewRound();
+            }}
+          />
+        </div>
+      ) : isWordAgentsMode && tabletop?.wordAgents ? (
+        <div
+          className={`relative flex min-h-0 w-full flex-1 flex-col overflow-hidden ${
+            zenMode && isPassiveTv ? 'pt-11' : ''
+          }`}
+        >
+          <WordAgentsBoardSurface
+            wordAgents={tabletop.wordAgents}
+            passiveTv={isPassiveTv}
+            onRevealCard={(cardId) => {
+              markLocalTableAction();
+              onRevealWordAgentsCard(cardId);
+            }}
+            onEndTurn={() => {
+              markLocalTableAction();
+              onEndWordAgentsTurn();
+            }}
+            onNewRound={() => {
+              markLocalTableAction();
+              onNewRound();
+            }}
+          />
+        </div>
+      ) : isTileRummyMode && tabletop?.tileRummy ? (
+        <div
+          className={`relative flex min-h-0 w-full flex-1 flex-col overflow-hidden ${
+            zenMode && isPassiveTv ? 'pt-11' : ''
+          }`}
+        >
+          <TileRummyBoardSurface
+            tileRummy={tabletop.tileRummy}
+            players={room.players}
+            passiveTv={isPassiveTv}
+            onReturnTile={(tileId, fromMeldId) => {
+              markLocalTableAction();
+              onReturnTileRummyTile(tileId, fromMeldId);
             }}
             onNewRound={() => {
               markLocalTableAction();

@@ -92,6 +92,7 @@ export function TvRemoteControlsTab({
   play,
 }: TvRemoteControlsTabProps) {
   const { t } = useI18n();
+  const isCardMode = !isLudoMode && (!activePack.modules.mode || activePack.modules.mode === 'cards');
 
   return (
     <div className="mt-4 flex flex-col gap-4">
@@ -183,7 +184,7 @@ export function TvRemoteControlsTab({
               </span>
             </button>
 
-            {!isLudoMode && (
+            {isCardMode && (
               <button
                 type="button"
                 data-tv-remote-four-color="true"
@@ -198,7 +199,7 @@ export function TvRemoteControlsTab({
               </button>
             )}
 
-            {!isLudoMode && context === 'tabletop' && (
+            {isCardMode && context === 'tabletop' && (
               <button
                 type="button"
                 data-tv-remote-rotate="true"

@@ -1,0 +1,148 @@
+import type { BuiltInGamePackId } from '@zark/shared';
+
+export interface GameRulesCopy {
+  summary: string;
+  steps: string[];
+  controlsPhone: string;
+  controlsTable: string;
+  controlsTv: string;
+}
+
+export const rulesEn: Record<BuiltInGamePackId, GameRulesCopy> = {
+  ludo: {
+    summary: 'Race all 4 of your wooden pawns from Home Base around the cross track into your Finish lane.',
+    steps: [
+      'Roll a 6 to move a pawn out of Home Base onto your starting square.',
+      'Tap glowing highlighted pawns to hop forward automatically (6 grants a bonus roll).',
+      'Landing on an opponent bumps their pawn back to Home Base.',
+      'First player to land all 4 pawns inside their Finish lane wins!',
+    ],
+    controlsPhone: 'Tap Roll Die, then tap a glowing pawn button or switch to Board view to drag freely.',
+    controlsTable: 'Tap the shared die and highlighted pawns directly on the wooden board, or drag pawns for house rules.',
+    controlsTv: 'The TV shows the full-screen board cleanly while players roll and hop from their phones.',
+  },
+  yahtzee: {
+    summary: 'Roll 5 dice up to 3 times per turn and fill all 13 scoring boxes for the highest grand total.',
+    steps: [
+      'Tap Roll Dice on your turn (up to 3 rolls). Tap any die between rolls to Hold it.',
+      'Pick one open category box to score your dice (even if it scores 0).',
+      'Scoring 63 or more points in the Upper Section earns a +35 Bonus!',
+      'Once every box is filled, the highest Grand Total wins.',
+    ],
+    controlsPhone: 'Roll, hold dice, and tap any category with live point previews (2-tap confirm for 0-point scratches).',
+    controlsTable: 'Tap dice to hold and pick a category on the shared scorecard for pass-and-play or solo runs.',
+    controlsTv: 'TV shows jumbo dice and the full live scorecard while players roll and score on their phones.',
+  },
+  'word-agents': {
+    summary: 'Two teams compete to find all their secret word agents before the other team—without tapping the Assassin!',
+    steps: [
+      'One player on each team is the Spymaster (sees the color keycard on their phone).',
+      'The active Spymaster gives a 1-word clue and a number (e.g. OCEAN · 2).',
+      'Operatives tap matching word tiles on the board (up to Clue + 1 guesses).',
+      'Finding the Assassin ends the game immediately for your team. Neutral/enemy words end your turn.',
+    ],
+    controlsPhone: 'Choose Team & Role. Spymasters toggle Privacy Shield and send clues; Operatives use 2-tap reveal.',
+    controlsTable: 'Interactive tablets show the public 5×5 grid with 2-tap reveal; unrevealed colors stay hidden.',
+    controlsTv: 'TV displays the giant 5×5 word board & live clue while Spymasters read the secret keycard on phones.',
+  },
+  'tile-rummy': {
+    summary: 'Arrange numbered colored tiles into valid Runs and Groups and be the first player to empty your rack.',
+    steps: [
+      'A valid Group has 3–4 tiles of the same number in distinct colors.',
+      'A valid Run has 3–13 consecutive numbers of the same color (Jokers act as wilds).',
+      'Select tiles on your rack to Play a new meld, Add to an existing table meld, or Draw a tile to end your turn.',
+      'Changed your mind mid-turn? Tap Undo Turn to restore everything cleanly.',
+    ],
+    controlsPhone: 'Scroll or toggle 2-Row rack, sort by Color or Number, select tiles to Play Meld, Add, Undo, or Draw.',
+    controlsTable: 'Shows the shared table melds with assisted green/amber validity badges and bag count.',
+    controlsTv: 'TV displays all table melds cleanly—private player racks stay strictly secret on each phone.',
+  },
+  'color-match': {
+    summary: 'Be the first player to empty your hand by matching the top card by color, number, or action symbol.',
+    steps: [
+      'Start with 7 cards each and 1 face-up starter card in the Discard zone.',
+      'On your turn, play a matching card or draw from the Draw pile.',
+      'Use Skip, Reverse, +2, Wild, and +4 according to your family house rules.',
+    ],
+    controlsPhone: 'Swipe a card up (or tap Play) to send it to the table. Use TV & Dealer for Reverse/Next Turn.',
+    controlsTable: 'Drag cards freely, tap Draw pile, or sweep rounds with the Scoreboard.',
+    controlsTv: 'Shows the shared draw/discard piles and giant Turn Spotlight while phones hold private hands.',
+  },
+  'texas-holdem': {
+    summary: 'Combine your 2 secret hole cards with 5 community board cards to win the chip pot.',
+    steps: [
+      'Each player starts with 2 hole cards and 1,000 chips.',
+      'Bet chips from your phone tray into the shared center pot.',
+      'Deal Flop (3), Turn (1), and River (1), then award the pot to the winning player.',
+    ],
+    controlsPhone: 'Peek at your 2 hole cards with Privacy Shield, bet with chip buttons, and use Dealer tab to advance streets.',
+    controlsTable: 'Shows the Flop/Turn/River slots, live chip pot, and Dealer stage buttons.',
+    controlsTv: 'Displays the clean green felt table, community board, and giant pot counter.',
+  },
+  'mau-mau': {
+    summary: 'Fast-paced 32-card shedding classic—match suit or rank and empty your hand first.',
+    steps: [
+      'Each player receives 5 cards; flip the starter card onto Discard.',
+      'Match suit or rank on your turn, or draw from the Draw pile.',
+      'Play house rules for 7 (+2), 8 (skip), and Jack (suit choice).',
+    ],
+    controlsPhone: 'Swipe up or tap Play to discard, pull down to draw, and double-tap to flip.',
+    controlsTable: 'Drag cards freely or toggle Reverse/Next Turn from the table HUD.',
+    controlsTv: 'Clean living-room view showing the Discard card and active turn spotlight.',
+  },
+  rummy: {
+    summary: 'Build sets and runs from a 110-card double deck with 6 Jokers in the spacious open melds zone.',
+    steps: [
+      'Draw from the Draw pile or take the top Discard card.',
+      'Send sets (3–4 same rank) or runs (3+ same suit) onto the Open Melds area.',
+      'Discard one card at the end of your turn.',
+    ],
+    controlsPhone: 'Sort your 13-card hand, select multiple cards to play a meld together, or toggle 2-Row view.',
+    controlsTable: 'Spacious table surface lets you organize and slide open melds freely.',
+    controlsTv: 'Easy-to-read 10-foot table showing melds and piles while players sort hands privately.',
+  },
+  skat: {
+    summary: 'Traditional 32-card German trick-taking game with 10-card hands and a 2-card Skat blind.',
+    steps: [
+      'Players receive 10 cards each; 2 face-down cards stay in the Skat Blind.',
+      'Play one card per turn into the center Trick zone.',
+      'After the trick finishes, tap Claim Trick to sweep cards to the winner.',
+    ],
+    controlsPhone: 'Hold private cards securely, swipe to play into the center trick, and track points in Scoreboard.',
+    controlsTable: 'Shows the Skat Blind, Trick zone, and quick Claim Trick winner picker.',
+    controlsTv: 'Shows the played trick and trick counts clearly from across the couch.',
+  },
+  doppelkopf: {
+    summary: 'Four-player 40-card trick-taking classic using double 10–Ace decks.',
+    steps: [
+      'Each of the 4 seated players receives 10 cards.',
+      'Play into the Center Trick zone following trick-taking rules.',
+      'Sweep each completed trick and log round points in the Scoreboard.',
+    ],
+    controlsPhone: 'Select and play cards from your private hand; use TV & Dealer tab to sweep tricks.',
+    controlsTable: 'Central trick zone with quick Claim Trick and round Scoreboard.',
+    controlsTv: 'Giant crisp view of every card played into the current trick.',
+  },
+  wizard: {
+    summary: 'Predict exactly how many tricks you will win each round with 4 Wizards, 4 Jesters, and a Trump card.',
+    steps: [
+      'Round 1 deals 1 card each, Round 2 deals 2 cards, and so on.',
+      'Before playing, set your exact Trick Bid inside the Scoreboard or hand pill.',
+      'Exact bid earns +20 + 10/trick; missing loses 10 points per trick off.',
+    ],
+    controlsPhone: 'Set your Bid right on the hand pill, swipe cards to play, and track tricks taken.',
+    controlsTable: 'Shows Trump card, center trick, Claim Trick, and automatic Wizard round scoring.',
+    controlsTv: 'Open the live read-only Scoreboard on TV remotely from any phone to check bids & totals.',
+  },
+  sandbox: {
+    summary: 'Open tabletop sandbox with 52/32-card decks, free dragging, scorekeeper, and dice tray.',
+    steps: [
+      'Spawn a 52-card or 32-card deck anytime from the Dealer tab.',
+      'Deal cards to seated players, flip face-up/face-down, or drag freely.',
+      'Use the built-in Dice Tray and Scoreboard for any custom family game.',
+    ],
+    controlsPhone: 'Play cards face-up or face-down, undo accidental plays, and open TV & Dealer tools.',
+    controlsTable: 'Full freeform card dragging, dealing, shuffling, dice rolling, and scoring.',
+    controlsTv: 'Big clean table surface controlled smoothly from everyone’s phones.',
+  },
+};

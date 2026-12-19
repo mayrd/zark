@@ -1139,7 +1139,7 @@ class TestTier1AreaFThemesTouchA11y(ZarkE2ETestCase):
         assert_touch_targets(
             phone.page,
             min_size=48.0,
-            primary_selector='role=button[name=/color match|ludo/i]',
+            primary_selector='[data-launch-game="ludo"], [data-launch-game="color-match"]',
             primary_min=56.0,
             label="phone Lobby",
         )

@@ -12,7 +12,13 @@ import type {
   ScoreRoundEntry,
   TableEdge,
   TabletopClientState,
+  TileRummyState,
+  WordAgentsState,
+  YahtzeeState,
 } from '@zark/shared';
+import type { PersistedTileRummyState } from './tileRummyEngine.js';
+import type { PersistedWordAgentsState } from './wordAgentsEngine.js';
+import type { PersistedYahtzeeState } from './yahtzeeEngine.js';
 
 export interface InternalCard {
   id: string;
@@ -49,6 +55,9 @@ export interface PersistedTabletopState {
   scoreHistory?: ScoreRoundEntry[];
   dice?: DiceState;
   ludo?: LudoBoardState | null;
+  yahtzee?: PersistedYahtzeeState | null;
+  wordAgents?: PersistedWordAgentsState | null;
+  tileRummy?: PersistedTileRummyState | null;
   nextZIndex: number;
   updatedAt: number;
   cards: Array<Omit<InternalCard, 'lockedBySocketId' | 'lockedByPlayerId' | 'lockedByAccentId'>>;
@@ -71,6 +80,9 @@ export interface TabletopProjectionInput {
   scoreHistory: ScoreRoundEntry[];
   dice: DiceState;
   ludo: LudoBoardState | null;
+  yahtzee: YahtzeeState | null;
+  wordAgents: WordAgentsState | null;
+  tileRummy: TileRummyState | null;
   nextZIndex: number;
   updatedAt: number;
   cards: Iterable<InternalCard>;
@@ -154,11 +166,39 @@ export function projectTabletopForClient(
     })),
     dice: state.dice,
     ludo: state.ludo,
+    yahtzee: state.yahtzee,
+    wordAgents: state.wordAgents,
+    tileRummy: state.tileRummy,
     updatedAt: state.updatedAt,
   };
 }
 
-export function serializeTabletopState(state: TabletopProjectionInput): PersistedTabletopState {
+export interface TabletopSerializeInput {
+  activeGameId: GamePackId;
+  deckPreset: DeckPreset;
+  backStyle: CardBackStyle;
+  roundNumber: number;
+  turnPlayerId: string | null;
+  turnDirection: 1 | -1;
+  chips: Record<string, number>;
+  pot: number;
+  playerBets: Record<string, number>;
+  holdemStage: HoldemStage;
+  tricks: Record<string, number>;
+  bids: Record<string, number | null>;
+  scores: Record<string, number>;
+  scoreHistory: ScoreRoundEntry[];
+  dice: DiceState;
+  ludo: LudoBoardState | null;
+  yahtzee: PersistedYahtzeeState | null;
+  wordAgents: PersistedWordAgentsState | null;
+  tileRummy: PersistedTileRummyState | null;
+  nextZIndex: number;
+  updatedAt: number;
+  cards: Iterable<InternalCard>;
+}
+
+export function serializeTabletopState(state: TabletopSerializeInput): PersistedTabletopState {
   return {
     activeGameId: state.activeGameId,
     deckPreset: state.deckPreset,
@@ -176,6 +216,9 @@ export function serializeTabletopState(state: TabletopProjectionInput): Persiste
     scoreHistory: state.scoreHistory,
     dice: state.dice,
     ludo: state.ludo,
+    yahtzee: state.yahtzee,
+    wordAgents: state.wordAgents,
+    tileRummy: state.tileRummy,
     nextZIndex: state.nextZIndex,
     updatedAt: state.updatedAt,
     cards: Array.from(state.cards).map((c) => ({

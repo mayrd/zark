@@ -7,6 +7,9 @@ import type {
   RoomState,
   TableEdge,
   TabletopClientState,
+  WordAgentsPlayerRole,
+  WordAgentsTeam,
+  YahtzeeCategory,
 } from '@zark/shared';
 import type { SoundEffectName } from '../../hooks/useSound';
 import { useI18n } from '../../i18n';
@@ -18,6 +21,12 @@ import { PhoneTvDealerSheet } from '../PhoneTvDealerSheet';
 import { PokerChipTray } from '../PokerChipTray';
 import { PrivateHandTray } from '../PrivateHandTray';
 import { ScoreboardDrawer } from '../ScoreboardDrawer';
+import { TileRummyBoardSurface } from '../tileRummy/TileRummyBoardSurface';
+import { TileRummyPhoneController } from '../tileRummy/TileRummyPhoneController';
+import { WordAgentsBoardSurface } from '../wordAgents/WordAgentsBoardSurface';
+import { WordAgentsPhoneController } from '../wordAgents/WordAgentsPhoneController';
+import { YahtzeeBoardSurface } from '../yahtzee/YahtzeeBoardSurface';
+import { YahtzeePhoneController } from '../yahtzee/YahtzeePhoneController';
 
 export type PhoneViewMode = 'split' | 'table' | 'hand';
 
@@ -30,6 +39,9 @@ export interface PhoneTabletopShellProps {
   seatedPlayers: RoomPlayer[];
   activeTurnPlayer: RoomPlayer | null;
   isLudoMode: boolean;
+  isYahtzeeMode: boolean;
+  isWordAgentsMode: boolean;
+  isTileRummyMode: boolean;
   isPhonesOnly: boolean;
   isCompactLandscape: boolean;
   phoneViewMode: PhoneViewMode;
@@ -95,6 +107,18 @@ export interface PhoneTabletopShellProps {
   onSetDiceCount: (count: number) => void;
   onMoveLudoPawn: (pawnId: string) => void;
   onDragLudoPawn: (pawnId: string, target: LudoPosition) => void;
+  onScoreYahtzeeCategory: (category: YahtzeeCategory, targetPlayerId?: string) => void;
+  onSetWordAgentsRole: (team?: WordAgentsTeam, nextRole?: WordAgentsPlayerRole) => void;
+  onGiveWordAgentsClue: (word: string, count: number) => void;
+  onRevealWordAgentsCard: (cardId: string) => void;
+  onEndWordAgentsTurn: () => void;
+  onDrawTileRummyTile: () => void;
+  onPlayTileRummyMeld: (tileIds: string[]) => void;
+  onAddTileRummyToMeld: (tileId: string, meldId: string, position?: 'start' | 'end') => void;
+  onReturnTileRummyTile: (tileId: string, fromMeldId: string) => void;
+  onSortTileRummyRack: (mode: 'color' | 'number') => void;
+  onUndoTileRummyTurn: () => void;
+  onEndTileRummyTurn: () => void;
   onNotifyInfo: (msg: string) => void;
   play: (effect: SoundEffectName) => void;
 }
@@ -108,6 +132,9 @@ export function PhoneTabletopShell({
   seatedPlayers,
   activeTurnPlayer,
   isLudoMode,
+  isYahtzeeMode,
+  isWordAgentsMode,
+  isTileRummyMode,
   isPhonesOnly,
   isCompactLandscape,
   phoneViewMode,
@@ -170,13 +197,26 @@ export function PhoneTabletopShell({
   onSetDiceCount,
   onMoveLudoPawn,
   onDragLudoPawn,
+  onScoreYahtzeeCategory,
+  onSetWordAgentsRole,
+  onGiveWordAgentsClue,
+  onRevealWordAgentsCard,
+  onEndWordAgentsTurn,
+  onDrawTileRummyTile,
+  onPlayTileRummyMeld,
+  onAddTileRummyToMeld,
+  onReturnTileRummyTile,
+  onSortTileRummyRack,
+  onUndoTileRummyTurn,
+  onEndTileRummyTurn,
   onNotifyInfo,
   play,
 }: PhoneTabletopShellProps) {
   const { t } = useI18n();
+  const isSpecialMode = isLudoMode || isYahtzeeMode || isWordAgentsMode || isTileRummyMode;
 
   const showTablePane =
-    phoneViewMode === 'split' || phoneViewMode === 'table' || (showSeatPicker && !isLudoMode);
+    phoneViewMode === 'split' || phoneViewMode === 'table' || (showSeatPicker && !isSpecialMode);
   const showHandPane = phoneViewMode === 'split' || phoneViewMode === 'hand';
   const isSplitLayout = showTablePane && showHandPane;
   const isPortraitLudoSplit = isLudoMode && isSplitLayout && !isCompactLandscape;
@@ -239,7 +279,7 @@ export function PhoneTabletopShell({
             : 'relative z-10 flex min-w-0 flex-1 flex-col gap-1.5';
 
   const showConditionalSubStrip =
-    (showSeatPicker && !isLudoMode) ||
+    (showSeatPicker && !isSpecialMode) ||
     (activePack.modules.scoreSheet === 'wizard-bids' &&
       !showHandPane &&
       Boolean(currentPlayer?.seat) &&
@@ -435,7 +475,7 @@ export function PhoneTabletopShell({
                 </button>
               )}
 
-            {showSeatPicker && !isLudoMode && (
+            {showSeatPicker && !isSpecialMode && (
               <button
                 type="button"
                 onClick={() => {
@@ -489,6 +529,32 @@ export function PhoneTabletopShell({
                   onNewRound={onNewRound}
                 />
               </div>
+            ) : isYahtzeeMode && tabletop?.yahtzee ? (
+              <YahtzeeBoardSurface
+                yahtzee={tabletop.yahtzee}
+                dice={tabletop.dice}
+                players={room.players}
+                compact={true}
+                onRollDice={onRollDice}
+                onToggleDieLock={onToggleDieLock}
+                onScoreCategory={onScoreYahtzeeCategory}
+                onNewRound={onNewRound}
+              />
+            ) : isWordAgentsMode && tabletop?.wordAgents ? (
+              <WordAgentsBoardSurface
+                wordAgents={tabletop.wordAgents}
+                onRevealCard={onRevealWordAgentsCard}
+                onEndTurn={onEndWordAgentsTurn}
+                onNewRound={onNewRound}
+              />
+            ) : isTileRummyMode && tabletop?.tileRummy ? (
+              <TileRummyBoardSurface
+                tileRummy={tabletop.tileRummy}
+                players={room.players}
+                compact={true}
+                onReturnTile={onReturnTileRummyTile}
+                onNewRound={onNewRound}
+              />
             ) : (
               <AdaptiveTableCanvas
                 room={room}
@@ -555,7 +621,7 @@ export function PhoneTabletopShell({
           </div>
         )}
 
-        {/* Personal Ludo Controller OR Poker Chips + Private Card Hand Pane */}
+        {/* Personal Controller OR Poker Chips + Private Card Hand Pane */}
         {showHandPane && (
           <div className={handPaneClass}>
             {isLudoMode && tabletop?.ludo ? (
@@ -574,6 +640,41 @@ export function PhoneTabletopShell({
                 onRollDice={onRollDice}
                 onMovePawn={onMoveLudoPawn}
                 onAdvanceTurn={onAdvanceTurn}
+              />
+            ) : isYahtzeeMode && tabletop?.yahtzee ? (
+              <YahtzeePhoneController
+                yahtzee={tabletop.yahtzee}
+                dice={tabletop.dice}
+                currentPlayer={currentPlayer}
+                players={room.players}
+                onRollDice={onRollDice}
+                onToggleDieLock={onToggleDieLock}
+                onScoreCategory={onScoreYahtzeeCategory}
+                onNewRound={onNewRound}
+              />
+            ) : isWordAgentsMode && tabletop?.wordAgents ? (
+              <WordAgentsPhoneController
+                wordAgents={tabletop.wordAgents}
+                currentPlayerId={currentPlayerId}
+                onSetRole={onSetWordAgentsRole}
+                onGiveClue={onGiveWordAgentsClue}
+                onRevealCard={onRevealWordAgentsCard}
+                onEndTurn={onEndWordAgentsTurn}
+                onNewRound={onNewRound}
+              />
+            ) : isTileRummyMode && tabletop?.tileRummy ? (
+              <TileRummyPhoneController
+                tileRummy={tabletop.tileRummy}
+                currentPlayerId={currentPlayerId}
+                players={room.players}
+                onDrawTile={onDrawTileRummyTile}
+                onPlayMeld={onPlayTileRummyMeld}
+                onAddToMeld={onAddTileRummyToMeld}
+                onReturnTile={onReturnTileRummyTile}
+                onSortRack={onSortTileRummyRack}
+                onUndoTurn={onUndoTileRummyTurn}
+                onEndTurn={onEndTileRummyTurn}
+                onNewRound={onNewRound}
               />
             ) : (
               (() => {
@@ -684,6 +785,8 @@ export function PhoneTabletopShell({
         onRollDice={onRollDice}
         onToggleDieLock={onToggleDieLock}
         onSetDiceCount={onSetDiceCount}
+        onEndWordAgentsTurn={onEndWordAgentsTurn}
+        onEndTileRummyTurn={onEndTileRummyTurn}
       />
     </div>
   );

@@ -9,10 +9,11 @@ import {
   WifiOff,
   X,
 } from 'lucide-react';
-import { ZARK_VERSION } from '@zark/shared';
+import { ZARK_VERSION, type GamePackId } from '@zark/shared';
 import { ActiveTabletopView } from './components/ActiveTabletopView';
 import { DiagnosticsDrawer } from './components/DiagnosticsDrawer';
 import { GameNightHistoryModal } from './components/GameNightHistoryModal';
+import { HowToPlayModal } from './components/HowToPlayModal';
 import { LobbyView } from './components/LobbyView';
 import { QrModal } from './components/QrModal';
 import { StartScreen } from './components/StartScreen';
@@ -61,6 +62,8 @@ export function App() {
   const [optionsOpen, setOptionsOpen] = useState(false);
   const [qrOpen, setQrOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [rulesOpen, setRulesOpen] = useState(false);
+  const [rulesGameId, setRulesGameId] = useState<GamePackId>('ludo');
   const [showSeatPicker, setShowSeatPicker] = useState(false);
   const [fourColorSuits, setFourColorSuits] = useState<boolean>(() => loadFourColorSuits());
   const [toasts, setToasts] = useState<ToastItem[]>([]);
@@ -88,7 +91,12 @@ export function App() {
     () => zark.room?.players.find((p) => p.id === zark.playerId) ?? null,
     [zark.playerId, zark.room?.players],
   );
-  const isLudoActive = zark.tabletop?.activeGameId === 'ludo';
+  const activeGameId = zark.tabletop?.activeGameId ?? 'sandbox';
+  const isNonCardActive =
+    activeGameId === 'ludo' ||
+    activeGameId === 'yahtzee' ||
+    activeGameId === 'word-agents' ||
+    activeGameId === 'tile-rummy';
   const viewKey = !zark.room ? 'start' : `${zark.room.code}:${zark.room.phase}`;
 
   // Apply room-synced TV Display settings onto Center Screen / Passive TV clients
@@ -154,15 +162,16 @@ export function App() {
     if (!zark.room) {
       setQrOpen(false);
       setHistoryOpen(false);
+      setRulesOpen(false);
     }
   }, [zark.room]);
 
   // Close seat picker automatically when leaving player card tabletop
   useEffect(() => {
-    if (!isPlayerTabletop || isLudoActive) {
+    if (!isPlayerTabletop || isNonCardActive) {
       setShowSeatPicker(false);
     }
-  }, [isPlayerTabletop, isLudoActive]);
+  }, [isPlayerTabletop, isNonCardActive]);
 
   // Track initial connection & 700ms grace period to avoid cold-start banner flicker
   useEffect(() => {
@@ -265,6 +274,13 @@ export function App() {
   const openOptions = useCallback(() => setOptionsOpen(true), []);
   const openDiagnostics = useCallback(() => setDiagOpen(true), []);
   const openHistory = useCallback(() => setHistoryOpen(true), []);
+  const openRules = useCallback(
+    (gameId?: GamePackId) => {
+      setRulesGameId(gameId ?? zark.tabletop?.activeGameId ?? 'ludo');
+      setRulesOpen(true);
+    },
+    [zark.tabletop?.activeGameId],
+  );
   const resumeActiveGame = useCallback(() => zark.setPhase('tabletop'), [zark.setPhase]);
   const createCenterTableQuick = useCallback(
     () => zark.createRoom({ role: 'table', locale }),
@@ -281,6 +297,7 @@ export function App() {
       openOptions,
       openDiagnostics,
       openHistory,
+      openRules,
       notify,
       connState: zark.connState,
       initialRoute: zark.initialRoute,
@@ -309,6 +326,7 @@ export function App() {
       openHistory,
       openOptions,
       openQr,
+      openRules,
       resumeActiveGame,
       toggleFourColor,
       zark.canResumeActiveGame,
@@ -640,6 +658,18 @@ export function App() {
                 onSetDiceCount={zark.setDiceCount}
                 onMoveLudoPawn={zark.moveLudoPawn}
                 onDragLudoPawn={zark.dragLudoPawn}
+                onScoreYahtzeeCategory={zark.scoreYahtzeeCategory}
+                onSetWordAgentsRole={zark.setWordAgentsRole}
+                onGiveWordAgentsClue={zark.giveWordAgentsClue}
+                onRevealWordAgentsCard={zark.revealWordAgentsCard}
+                onEndWordAgentsTurn={zark.endWordAgentsTurn}
+                onDrawTileRummyTile={zark.drawTileRummyTile}
+                onPlayTileRummyMeld={zark.playTileRummyMeld}
+                onAddTileRummyToMeld={zark.addTileRummyToMeld}
+                onReturnTileRummyTile={zark.returnTileRummyTile}
+                onSortTileRummyRack={zark.sortTileRummyRack}
+                onUndoTileRummyTurn={zark.undoTileRummyTurn}
+                onEndTileRummyTurn={zark.endTileRummyTurn}
               />
             )}
           </main>
@@ -661,24 +691,31 @@ export function App() {
           />
         )}
 
-        {/* Global Table & Comfort Settings Drawer (Theme, Scale, Language, Sound, 4-Color, Seat & Hints, QR, History, Diagnostics) */}
+        {/* Global Table & Comfort Settings Drawer (Theme, Scale, Language, Sound, 4-Color, Seat & Hints, QR, History, Rules, Diagnostics) */}
         <TableOptionsDrawer
           open={optionsOpen}
           onClose={() => setOptionsOpen(false)}
           connState={zark.connState}
           onOpenDiagnostics={() => setDiagOpen(true)}
-          showFourColorToggle={Boolean(
-            zark.room?.phase === 'tabletop' && zark.tabletop?.activeGameId !== 'ludo',
-          )}
+          showFourColorToggle={Boolean(zark.room?.phase === 'tabletop' && !isNonCardActive)}
           fourColorSuits={fourColorSuits}
           onToggleFourColor={toggleFourColor}
           roomCode={zark.room?.code ?? null}
           onOpenQr={zark.room ? openQr : undefined}
           onOpenHistory={zark.room ? openHistory : undefined}
-          showPlayerSeatTools={Boolean(isPlayerTabletop && !isLudoActive)}
+          onOpenRules={() => openRules(activeGameId)}
+          showPlayerSeatTools={Boolean(isPlayerTabletop && !isNonCardActive)}
           currentSeatEdge={currentPlayer?.seat?.edge ?? null}
           onOpenSeatPicker={() => setShowSeatPicker(true)}
           onLeaveSeat={zark.leaveSeat}
+        />
+
+        {/* Accessible How to Play Rules Modal */}
+        <HowToPlayModal
+          open={rulesOpen}
+          gameId={rulesGameId}
+          customPacks={zark.customPacks}
+          onClose={() => setRulesOpen(false)}
         />
 
         {/* Saved Games & Game-Night Leaderboard Modal */}

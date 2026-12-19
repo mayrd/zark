@@ -550,6 +550,133 @@ export async function createZarkApp(config: ServerConfig): Promise<ZarkApp> {
       ack?.(result);
     });
 
+    socket.on('yahtzee:score_category', (payload, ack) => {
+      const { code, result, roomChanged } = roomManager.scoreYahtzeeCategory(
+        socket.id,
+        payload.category,
+        payload.playerId,
+      );
+      if (result.ok && code) {
+        if (roomChanged) {
+          const room = roomManager.getPublicState(code);
+          if (room) io.to(code).emit('room:state', room);
+        }
+        broadcastTabletop(code);
+      }
+      ack?.(result);
+    });
+
+    socket.on('word_agents:set_role', (payload, ack) => {
+      const { code, result } = roomManager.setWordAgentsRole(
+        socket.id,
+        payload.team,
+        payload.role,
+        payload.playerId,
+      );
+      if (result.ok && code) broadcastTabletop(code);
+      ack?.(result);
+    });
+
+    socket.on('word_agents:give_clue', (payload, ack) => {
+      const { code, result } = roomManager.giveWordAgentsClue(
+        socket.id,
+        payload.word,
+        payload.count,
+      );
+      if (result.ok && code) broadcastTabletop(code);
+      ack?.(result);
+    });
+
+    socket.on('word_agents:reveal_card', (payload, ack) => {
+      const { code, result, roomChanged } = roomManager.revealWordAgentsCard(
+        socket.id,
+        payload.cardId,
+      );
+      if (result.ok && code) {
+        if (roomChanged) {
+          const room = roomManager.getPublicState(code);
+          if (room) io.to(code).emit('room:state', room);
+        }
+        broadcastTabletop(code);
+      }
+      ack?.(result);
+    });
+
+    socket.on('word_agents:end_turn', (ack) => {
+      const { code, result } = roomManager.endWordAgentsTurn(socket.id);
+      if (result.ok && code) broadcastTabletop(code);
+      ack?.(result);
+    });
+
+    socket.on('tile_rummy:draw_tile', (ack) => {
+      const { code, result } = roomManager.drawTileRummyTile(socket.id);
+      if (result.ok && code) broadcastTabletop(code);
+      ack?.(result);
+    });
+
+    socket.on('tile_rummy:play_meld', (payload, ack) => {
+      const { code, result } = roomManager.playTileRummyMeld(socket.id, payload.tileIds);
+      if (result.ok && code) broadcastTabletop(code);
+      ack?.(result);
+    });
+
+    socket.on('tile_rummy:add_to_meld', (payload, ack) => {
+      const { code, result } = roomManager.addTileRummyToMeld(
+        socket.id,
+        payload.tileId,
+        payload.meldId,
+        payload.position,
+      );
+      if (result.ok && code) broadcastTabletop(code);
+      ack?.(result);
+    });
+
+    socket.on('tile_rummy:move_tile', (payload, ack) => {
+      const { code, result } = roomManager.moveTileRummyTile(
+        socket.id,
+        payload.tileId,
+        payload.fromMeldId,
+        payload.toMeldId,
+        payload.position,
+      );
+      if (result.ok && code) broadcastTabletop(code);
+      ack?.(result);
+    });
+
+    socket.on('tile_rummy:return_tile', (payload, ack) => {
+      const { code, result } = roomManager.returnTileRummyTile(
+        socket.id,
+        payload.tileId,
+        payload.fromMeldId,
+      );
+      if (result.ok && code) broadcastTabletop(code);
+      ack?.(result);
+    });
+
+    socket.on('tile_rummy:sort_rack', (payload, ack) => {
+      const { code, result } = roomManager.sortTileRummyRack(socket.id, payload.mode);
+      if (result.ok && code) broadcastTabletop(code);
+      ack?.(result);
+    });
+
+    socket.on('tile_rummy:undo_turn', (ack) => {
+      const { code, result } = roomManager.undoTileRummyTurn(socket.id);
+      if (result.ok && code) broadcastTabletop(code);
+      ack?.(result);
+    });
+
+    socket.on('tile_rummy:end_turn', (ack) => {
+      const { code, result, roomChanged } = roomManager.endTileRummyTurn(socket.id);
+      if (result.ok && code) {
+        if (roomChanged) {
+          const room = roomManager.getPublicState(code);
+          if (room) io.to(code).emit('room:state', room);
+        }
+        broadcastTabletop(code);
+      }
+      ack?.(result);
+    });
+
     socket.on('disconnect', () => {
       const detached = roomManager.detachSocket(socket.id);
       if (detached) {

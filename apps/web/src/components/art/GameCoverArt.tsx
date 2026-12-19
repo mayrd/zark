@@ -58,6 +58,112 @@ export function GameCoverArt({ gameId, className = 'h-32 w-full' }: GameCoverArt
         </svg>
       );
 
+    case 'yahtzee':
+      return (
+        <svg viewBox="0 0 320 140" className={className} aria-hidden="true" preserveAspectRatio="xMidYMid slice">
+          <defs>
+            <linearGradient id="yahtzeeBg" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stopColor="#d97706" />
+              <stop offset="55%" stopColor="#b45309" />
+              <stop offset="100%" stopColor="#78350f" />
+            </linearGradient>
+          </defs>
+          <rect width="320" height="140" fill="url(#yahtzeeBg)" />
+          <ellipse cx="160" cy="108" rx="115" ry="22" fill="rgba(0,0,0,0.22)" />
+          {/* 5 Ivory Dice Arc */}
+          {[
+            { x: 46, y: 52, rot: -14, color: '#e11d48', pips: [[11, 11], [29, 11], [20, 20], [11, 29], [29, 29]] },
+            { x: 96, y: 40, rot: -6, color: '#0f172a', pips: [[11, 11], [29, 11], [11, 20], [29, 20], [11, 29], [29, 29]] },
+            { x: 146, y: 34, rot: 2, color: '#e11d48', pips: [[11, 11], [29, 11], [11, 20], [29, 20], [11, 29], [29, 29]] },
+            { x: 196, y: 42, rot: 9, color: '#0f172a', pips: [[11, 11], [29, 11], [11, 29], [29, 29]] },
+            { x: 244, y: 56, rot: 17, color: '#059669', pips: [[20, 20], [11, 11], [29, 29]] },
+          ].map((d, idx) => (
+            <g key={idx} transform={`translate(${d.x}, ${d.y}) rotate(${d.rot})`}>
+              <rect width="40" height="40" rx="9" fill="#fffdf7" stroke="#fde68a" strokeWidth="2.5" />
+              {d.pips.map(([cx, cy], i) => (
+                <circle key={i} cx={cx} cy={cy} r="3.4" fill={d.color} />
+              ))}
+            </g>
+          ))}
+          <text x="160" y="114" textAnchor="middle" fill="#fef3c7" fontSize="17" fontWeight="900" fontFamily="Fredoka, sans-serif">
+            ★ +35 BONUS
+          </text>
+        </svg>
+      );
+
+    case 'word-agents':
+      return (
+        <svg viewBox="0 0 320 140" className={className} aria-hidden="true" preserveAspectRatio="xMidYMid slice">
+          <defs>
+            <linearGradient id="waBg" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stopColor="#0c4a6e" />
+              <stop offset="55%" stopColor="#1e3a8a" />
+              <stop offset="100%" stopColor="#0f172a" />
+            </linearGradient>
+          </defs>
+          <rect width="320" height="140" fill="url(#waBg)" />
+          {/* 3x2 mini spy keycard grid */}
+          {[
+            { x: 64, y: 26, fill: '#e11d48', txt: 'FOX' },
+            { x: 132, y: 26, fill: '#f5f0e1', txt: 'KEY', dark: true },
+            { x: 200, y: 26, fill: '#0284c7', txt: 'SKY' },
+            { x: 64, y: 74, fill: '#0284c7', txt: 'OAK' },
+            { x: 132, y: 74, fill: '#18181b', txt: '☠' },
+            { x: 200, y: 74, fill: '#e11d48', txt: 'SUN' },
+          ].map((c, idx) => (
+            <g key={idx} transform={`translate(${c.x}, ${c.y})`}>
+              <rect width="60" height="38" rx="8" fill={c.fill} stroke="rgba(255,255,255,0.55)" strokeWidth="2" />
+              <text
+                x="30"
+                y="24"
+                textAnchor="middle"
+                fill={c.dark ? '#1c1917' : '#ffffff'}
+                fontSize={c.txt === '☠' ? '20' : '12'}
+                fontWeight="900"
+                fontFamily="Fredoka, sans-serif"
+              >
+                {c.txt}
+              </text>
+            </g>
+          ))}
+        </svg>
+      );
+
+    case 'tile-rummy':
+      return (
+        <svg viewBox="0 0 320 140" className={className} aria-hidden="true" preserveAspectRatio="xMidYMid slice">
+          <defs>
+            <linearGradient id="trBg" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stopColor="#065f46" />
+              <stop offset="60%" stopColor="#0f766e" />
+              <stop offset="100%" stopColor="#134e4a" />
+            </linearGradient>
+          </defs>
+          <rect width="320" height="140" fill="url(#trBg)" />
+          {/* Wooden rack line */}
+          <rect x="34" y="96" width="252" height="18" rx="7" fill="#78350f" stroke="#451a03" strokeWidth="2.5" />
+          {/* 4 colorful ivory tiles */}
+          {[
+            { x: 56, val: '7', color: '#dc2626', pip: '●', rot: -4 },
+            { x: 112, val: '8', color: '#dc2626', pip: '●', rot: 0 },
+            { x: 168, val: '9', color: '#0284c7', pip: '◆', rot: 3 },
+            { x: 224, val: '★', color: '#d97706', pip: '', rot: 7 },
+          ].map((tile, idx) => (
+            <g key={idx} transform={`translate(${tile.x}, 28) rotate(${tile.rot})`}>
+              <rect width="48" height="68" rx="10" fill="#fffdf5" stroke="#d6cfc0" strokeWidth="3" />
+              <text x="24" y="42" textAnchor="middle" fill={tile.color} fontSize="28" fontWeight="900" fontFamily="Fredoka, sans-serif">
+                {tile.val}
+              </text>
+              {tile.pip && (
+                <text x="24" y="59" textAnchor="middle" fill={tile.color} fontSize="11" fontWeight="900">
+                  {tile.pip}
+                </text>
+              )}
+            </g>
+          ))}
+        </svg>
+      );
+
     case 'color-match':
       return (
         <svg viewBox="0 0 320 140" className={className} aria-hidden="true" preserveAspectRatio="xMidYMid slice">

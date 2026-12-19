@@ -8,6 +8,9 @@ import {
   type RoomState,
   type TableEdge,
   type TabletopClientState,
+  type WordAgentsPlayerRole,
+  type WordAgentsTeam,
+  type YahtzeeCategory,
 } from '@zark/shared';
 import { useAppActions } from '../hooks/useAppActions';
 import { useDisplayScale } from '../hooks/useDisplayScale';
@@ -67,6 +70,18 @@ export interface ActiveTabletopViewProps {
   onSetDiceCount: (count: number) => void;
   onMoveLudoPawn: (pawnId: string) => void;
   onDragLudoPawn: (pawnId: string, target: LudoPosition) => void;
+  onScoreYahtzeeCategory: (category: YahtzeeCategory, targetPlayerId?: string) => void;
+  onSetWordAgentsRole: (team?: WordAgentsTeam, nextRole?: WordAgentsPlayerRole) => void;
+  onGiveWordAgentsClue: (word: string, count: number) => void;
+  onRevealWordAgentsCard: (cardId: string) => void;
+  onEndWordAgentsTurn: () => void;
+  onDrawTileRummyTile: () => void;
+  onPlayTileRummyMeld: (tileIds: string[]) => void;
+  onAddTileRummyToMeld: (tileId: string, meldId: string, position?: 'start' | 'end') => void;
+  onReturnTileRummyTile: (tileId: string, fromMeldId: string) => void;
+  onSortTileRummyRack: (mode: 'color' | 'number') => void;
+  onUndoTileRummyTurn: () => void;
+  onEndTileRummyTurn: () => void;
 }
 
 interface LastSentBatch {
@@ -154,6 +169,18 @@ export function ActiveTabletopView({
   onSetDiceCount,
   onMoveLudoPawn,
   onDragLudoPawn,
+  onScoreYahtzeeCategory,
+  onSetWordAgentsRole,
+  onGiveWordAgentsClue,
+  onRevealWordAgentsCard,
+  onEndWordAgentsTurn,
+  onDrawTileRummyTile,
+  onPlayTileRummyMeld,
+  onAddTileRummyToMeld,
+  onReturnTileRummyTile,
+  onSortTileRummyRack,
+  onUndoTileRummyTurn,
+  onEndTileRummyTurn,
 }: ActiveTabletopViewProps) {
   const { t, locale } = useI18n();
   const appActions = useAppActions();
@@ -169,7 +196,11 @@ export function ActiveTabletopView({
     [room.players],
   );
   const activePack = getGamePack(tabletop?.activeGameId ?? 'sandbox', appActions.customPacks);
-  const isLudoMode = activePack.modules.mode === 'ludo' && Boolean(tabletop?.ludo);
+  const mode = activePack.modules.mode ?? 'cards';
+  const isLudoMode = mode === 'ludo' && Boolean(tabletop?.ludo);
+  const isYahtzeeMode = mode === 'yahtzee' && Boolean(tabletop?.yahtzee);
+  const isWordAgentsMode = mode === 'word-agents' && Boolean(tabletop?.wordAgents);
+  const isTileRummyMode = mode === 'tile-rummy' && Boolean(tabletop?.tileRummy);
   const gameCopy = getGameMeta(t, locale, activePack.id, appActions.customPacks);
 
   // Mobile 3-way view mode: auto-expand to Split when no Center Screen is connected (REQ-001)
@@ -583,6 +614,9 @@ export function ActiveTabletopView({
         activePack={activePack}
         gameTitle={gameCopy.title}
         isLudoMode={isLudoMode}
+        isYahtzeeMode={isYahtzeeMode}
+        isWordAgentsMode={isWordAgentsMode}
+        isTileRummyMode={isTileRummyMode}
         isPassiveTv={isPassiveTv}
         wakeLockActive={wakeLockActive}
         textScale={textScale}
@@ -611,6 +645,7 @@ export function ActiveTabletopView({
         markLocalTableAction={markLocalTableAction}
         handleBackToLobbyTap={handleBackToLobbyTap}
         onOpenOptions={appActions.openOptions}
+        onOpenRules={() => appActions.openRules(activePack.id)}
         onOpenQr={onOpenQr}
         onUpdateTvDisplay={appActions.updateTvDisplay}
         onClaimSeat={onClaimSeat}
@@ -639,6 +674,10 @@ export function ActiveTabletopView({
         onSetDiceCount={onSetDiceCount}
         onMoveLudoPawn={onMoveLudoPawn}
         onDragLudoPawn={onDragLudoPawn}
+        onScoreYahtzeeCategory={onScoreYahtzeeCategory}
+        onRevealWordAgentsCard={onRevealWordAgentsCard}
+        onEndWordAgentsTurn={onEndWordAgentsTurn}
+        onReturnTileRummyTile={onReturnTileRummyTile}
         onNotifyInfo={notifyInfo}
         play={play}
       />
@@ -656,6 +695,9 @@ export function ActiveTabletopView({
       seatedPlayers={seatedPlayers}
       activeTurnPlayer={activeTurnPlayer}
       isLudoMode={isLudoMode}
+      isYahtzeeMode={isYahtzeeMode}
+      isWordAgentsMode={isWordAgentsMode}
+      isTileRummyMode={isTileRummyMode}
       isPhonesOnly={isPhonesOnly}
       isCompactLandscape={isCompactLandscape}
       phoneViewMode={phoneViewMode}
@@ -718,6 +760,18 @@ export function ActiveTabletopView({
       onSetDiceCount={onSetDiceCount}
       onMoveLudoPawn={onMoveLudoPawn}
       onDragLudoPawn={onDragLudoPawn}
+      onScoreYahtzeeCategory={onScoreYahtzeeCategory}
+      onSetWordAgentsRole={onSetWordAgentsRole}
+      onGiveWordAgentsClue={onGiveWordAgentsClue}
+      onRevealWordAgentsCard={onRevealWordAgentsCard}
+      onEndWordAgentsTurn={onEndWordAgentsTurn}
+      onDrawTileRummyTile={onDrawTileRummyTile}
+      onPlayTileRummyMeld={onPlayTileRummyMeld}
+      onAddTileRummyToMeld={onAddTileRummyToMeld}
+      onReturnTileRummyTile={onReturnTileRummyTile}
+      onSortTileRummyRack={onSortTileRummyRack}
+      onUndoTileRummyTurn={onUndoTileRummyTurn}
+      onEndTileRummyTurn={onEndTileRummyTurn}
       onNotifyInfo={notifyInfo}
       play={play}
     />

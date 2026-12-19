@@ -17,6 +17,12 @@ interface FoleySnapshot {
   diceRollNonce: number;
   ludoLastCaptureAt: number | null;
   ludoPawnPositions: Record<string, string>;
+  yahtzeeFilledCount: number;
+  yahtzeeFinished: boolean;
+  wordAgentsRevealedCount: number;
+  wordAgentsWinnerTeam: string | null;
+  tileRummyMeldTiles: number;
+  tileRummyWinnerId: string | null;
 }
 
 function buildFoleySnapshot(tabletop: TabletopClientState): FoleySnapshot {
@@ -45,6 +51,21 @@ function buildFoleySnapshot(tabletop: TabletopClientState): FoleySnapshot {
     }
   }
 
+  let yahtzeeFilledCount = 0;
+  if (tabletop.yahtzee) {
+    for (const sheet of Object.values(tabletop.yahtzee.sheets)) {
+      yahtzeeFilledCount += Object.keys(sheet).length;
+    }
+  }
+
+  const wordAgentsRevealedCount = tabletop.wordAgents
+    ? tabletop.wordAgents.cards.filter((c) => c.revealed).length
+    : 0;
+
+  const tileRummyMeldTiles = tabletop.tileRummy
+    ? tabletop.tileRummy.melds.reduce((sum, meld) => sum + meld.tiles.length, 0)
+    : 0;
+
   return {
     gameId: tabletop.activeGameId,
     roundNumber: tabletop.roundNumber,
@@ -60,6 +81,12 @@ function buildFoleySnapshot(tabletop: TabletopClientState): FoleySnapshot {
     diceRollNonce: tabletop.dice.rollNonce,
     ludoLastCaptureAt: tabletop.ludo?.lastCapture?.at ?? null,
     ludoPawnPositions,
+    yahtzeeFilledCount,
+    yahtzeeFinished: Boolean(tabletop.yahtzee?.finished),
+    wordAgentsRevealedCount,
+    wordAgentsWinnerTeam: tabletop.wordAgents?.winnerTeam ?? null,
+    tileRummyMeldTiles,
+    tileRummyWinnerId: tabletop.tileRummy?.winnerPlayerId ?? null,
   };
 }
 
@@ -97,6 +124,32 @@ export function useTabletopFoley(
 
     // Suppress duplicate echo right after a TV-initiated local interaction
     if (Date.now() - lastLocalTableActionAtRef.current < 350) return;
+
+    // Priority 0: Yahtzee / Word Agents / Tile Rummy wins & actions
+    if (
+      (!prev.yahtzeeFinished && snap.yahtzeeFinished) ||
+      (!prev.wordAgentsWinnerTeam && snap.wordAgentsWinnerTeam) ||
+      (!prev.tileRummyWinnerId && snap.tileRummyWinnerId)
+    ) {
+      play('win');
+      return;
+    }
+    if (snap.yahtzeeFilledCount > prev.yahtzeeFilledCount) {
+      play('chip');
+      return;
+    }
+    if (snap.wordAgentsRevealedCount > prev.wordAgentsRevealedCount) {
+      play('flip');
+      return;
+    }
+    if (snap.tileRummyMeldTiles > prev.tileRummyMeldTiles) {
+      play('card');
+      return;
+    }
+    if (snap.tileRummyMeldTiles < prev.tileRummyMeldTiles) {
+      play('undo');
+      return;
+    }
 
     // Priority 1: Remote Poker pot award -> 'win'
     if (prev.pot > 0 && snap.pot === 0) {

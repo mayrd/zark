@@ -200,9 +200,12 @@ describe('Zark Milestone 3 — Game Packs, Custom Decks, Poker Chips, Trick Swee
   });
 
   it('maintains 130%-200% card scaling zone invariants and dynamic pack-aligned card placement', () => {
-    // 1. All 9 game packs retain expected IDs and safe bounds
+    // 1. All 12 built-in game packs retain expected IDs and safe bounds
     expect(GAME_PACKS.map((p) => p.id)).toEqual([
       'ludo',
+      'yahtzee',
+      'word-agents',
+      'tile-rummy',
       'color-match',
       'texas-holdem',
       'mau-mau',

@@ -27,6 +27,7 @@ export interface AppActionsContextValue {
   openOptions: () => void;
   openDiagnostics: () => void;
   openHistory: () => void;
+  openRules: (gameId?: GamePackId) => void;
   notify: (message: string, toneOrOpts?: ToastTone | NotifyOptions, action?: ToastAction) => void;
   connState: ConnectionState;
   initialRoute: ParsedRoute;

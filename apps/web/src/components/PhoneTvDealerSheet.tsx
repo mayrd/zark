@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { createPortal } from 'react-dom';
 import {
   AlertTriangle,
+  HelpCircle,
   History,
   RefreshCw,
   Sparkles,
@@ -52,6 +53,8 @@ export interface PhoneTvDealerSheetProps {
   onRollDice?: () => void;
   onToggleDieLock?: (dieId: string) => void;
   onSetDiceCount?: (count: number) => void;
+  onEndWordAgentsTurn?: () => void;
+  onEndTileRummyTurn?: () => void;
 }
 
 export function PhoneTvDealerSheet({
@@ -77,6 +80,8 @@ export function PhoneTvDealerSheet({
   onRollDice,
   onToggleDieLock,
   onSetDiceCount,
+  onEndWordAgentsTurn,
+  onEndTileRummyTurn,
 }: PhoneTvDealerSheetProps) {
   const { t } = useI18n();
   const { play } = useSound();
@@ -89,6 +94,7 @@ export function PhoneTvDealerSheet({
     removePlayer,
     customPacks,
     openHistory,
+    openRules,
   } = useAppActions();
 
   const titleId = useId();
@@ -263,6 +269,20 @@ export function PhoneTvDealerSheet({
           <div className="flex shrink-0 items-center gap-1.5">
             <button
               type="button"
+              data-open-rules-btn="sheet"
+              onClick={() => {
+                play('tap');
+                onClose();
+                openRules(activePack.id);
+              }}
+              aria-label={t.rulesUi.howToPlay}
+              title={t.rulesUi.howToPlay}
+              className="btn-tactile btn-tactile-surface flex min-h-[48px] min-w-[48px] shrink-0 items-center justify-center rounded-2xl"
+            >
+              <HelpCircle className="h-5 w-5 text-[var(--zark-accent)]" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
               data-open-history-btn="sheet"
               onClick={() => {
                 play('tap');
@@ -380,6 +400,8 @@ export function PhoneTvDealerSheet({
             onRollDice={onRollDice}
             onToggleDieLock={onToggleDieLock}
             onSetDiceCount={onSetDiceCount}
+            onEndWordAgentsTurn={onEndWordAgentsTurn}
+            onEndTileRummyTurn={onEndTileRummyTurn}
             renderConfirmedBtn={renderConfirmedBtn}
             play={play}
           />

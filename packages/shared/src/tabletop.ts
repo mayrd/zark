@@ -1,6 +1,9 @@
 import type { DiceState, LudoBoardState } from './board.js';
 import type { GamePackId } from './gamePacks.js';
 import type { TableEdge } from './room.js';
+import type { TileRummyState } from './tileRummy.js';
+import type { WordAgentsState } from './wordAgents.js';
+import type { YahtzeeState } from './yahtzee.js';
 
 export type CardSuit = 'spades' | 'hearts' | 'diamonds' | 'clubs';
 
@@ -171,10 +174,16 @@ export interface TabletopClientState {
   bids: Record<string, number | null>;
   scores: Record<string, number>;
   scoreHistory: ScoreRoundEntry[];
-  /** Reusable synced Dice primitive (Ludo + Freeplay Sandbox) */
+  /** Reusable synced Dice primitive (Ludo + Yahtzee + Freeplay Sandbox) */
   dice: DiceState;
   /** Active Ludo / Mensch ärgere dich nicht board state (when activeGameId === 'ludo') */
   ludo: LudoBoardState | null;
+  /** Active Yahtzee / Kniffel state (when activeGameId === 'yahtzee') */
+  yahtzee: YahtzeeState | null;
+  /** Active Word Agents state (when activeGameId === 'word-agents') */
+  wordAgents: WordAgentsState | null;
+  /** Active Tile Rummy state (when activeGameId === 'tile-rummy') */
+  tileRummy: TileRummyState | null;
   updatedAt: number;
 }
 

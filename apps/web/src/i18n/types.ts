@@ -1,4 +1,12 @@
-import type { RoomErrorCode, SupportedLocale, TableEdge, TabletopErrorCode } from '@zark/shared';
+import type {
+  BuiltInGamePackId,
+  RoomErrorCode,
+  SupportedLocale,
+  TableEdge,
+  TabletopErrorCode,
+  YahtzeeCategory,
+} from '@zark/shared';
+import type { GameRulesCopy } from './rules/en';
 
 export type Locale = SupportedLocale;
 
@@ -154,6 +162,8 @@ export interface TranslationDict {
     filterAll: string;
     categories: {
       board: string;
+      dice: string;
+      party: string;
       action: string;
       casino: string;
       classic: string;
@@ -166,18 +176,84 @@ export interface TranslationDict {
     seatingToggleShow: string;
     seatingToggleHide: string;
   };
-  games: Record<
-    | 'ludo'
-    | 'color-match'
-    | 'texas-holdem'
-    | 'mau-mau'
-    | 'rummy'
-    | 'skat'
-    | 'doppelkopf'
-    | 'wizard'
-    | 'sandbox',
-    { title: string; description: string }
-  >;
+  games: Record<BuiltInGamePackId, { title: string; description: string }>;
+  rules: Record<BuiltInGamePackId, GameRulesCopy>;
+  rulesUi: {
+    howToPlay: string;
+    stepsHeading: string;
+    controlsHeading: string;
+    devicePhone: string;
+    deviceTable: string;
+    deviceTv: string;
+    customFallback: string;
+  };
+  yahtzee: {
+    categories: Record<YahtzeeCategory, string>;
+    upperSection: string;
+    upperSubtotal: string;
+    upperBonus: string;
+    lowerSection: string;
+    lowerTotal: string;
+    grandTotal: string;
+    rollsLeft: string;
+    rollDice: string;
+    holdHint: string;
+    scratchConfirm: string;
+    rollFirstHint: string;
+    gameFinished: string;
+    winnerLabel: string;
+    soloSheet: string;
+    scoreAction: string;
+  };
+  wordAgents: {
+    redTeam: string;
+    blueTeam: string;
+    spymaster: string;
+    operative: string;
+    keycardTitle: string;
+    privacyHide: string;
+    privacyReveal: string;
+    clueWordPlaceholder: string;
+    clueCountLabel: string;
+    giveClue: string;
+    waitingClue: string;
+    guessesLeft: string;
+    unlimitedGuesses: string;
+    endTurn: string;
+    tapConfirmReveal: string;
+    assassinLabel: string;
+    neutralLabel: string;
+    redWins: string;
+    blueWins: string;
+    assassinReason: string;
+    allFoundReason: string;
+    teamTurn: string;
+    chooseTeamRole: string;
+    spymasterHint: string;
+  };
+  tileRummy: {
+    bagLabel: string;
+    tableMelds: string;
+    noMeldsYet: string;
+    yourRack: string;
+    validRun: string;
+    validGroup: string;
+    customMeld: string;
+    playMeld: string;
+    addToMeld: string;
+    returnTile: string;
+    drawTile: string;
+    undoTurn: string;
+    endTurn: string;
+    finishWin: string;
+    sortColor: string;
+    sortNumber: string;
+    winnerBanner: string;
+    rackRows: string;
+    rackStrip: string;
+    selectTilesHint: string;
+    meldPrefix: string;
+  };
   zones: Record<
     'draw' | 'discard' | 'flop' | 'turn' | 'river' | 'pot' | 'blind' | 'trump' | 'trick' | 'melds',
     string

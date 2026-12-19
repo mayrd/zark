@@ -17,15 +17,25 @@ Zark adapts seamlessly to how your family plays around the room:
 - **Phones + Center Screen**: Scan the QR code (or enter the localized word-pair code) on any phone for secret hands, tile racks, and personal controllers.
 - **Phones-Only Mode (`REQ-001`)**: No shared screen needed—every phone gets a Split / Table / Hand switcher and full dealer controls.
 
-## Built-In Game Library
+## Built-In Game Library (12 Games + Rules)
 
-- **Board & Family**: *Ludo / Mensch ärgere dich nicht*
+Every game card and tabletop screen includes an accessible **`?` How to Play** rules modal localized across all languages with Phone, Touch Table, and Passive TV guides.
+
+- **Board & Family**: *Ludo / Mensch ärgere dich nicht*, *Tile Rummy* (106-tile color-blind accessible rack & live meld validator)
+- **Dice**: *Yahtzee / Kniffel* (3-roll cap, tap-to-hold dice, 13-category scorecard with `+35` upper bonus)
+- **Party**: *Word Agents* (zero-trust TV 5×5 grid & Spymaster keycard with Privacy Shield, 140+ family-friendly words per locale)
 - **Action & Classic Cards**: *Color Match* (108-card), *Mau-Mau / Crazy Eights*, *Rummy*
 - **Casino**: *Texas Hold'em Poker* (chips, pot, Flop/Turn/River)
 - **Trick-Taking**: *Skat*, *Doppelkopf*, *Wizard* (with bid & trick scoreboard)
 - **Freeplay Sandbox**: Open 52/32-card table with synced 1–6 Dice Tray
 
 Full localization in **English, Deutsch, Español, and Français** (including localized word-pair room codes), 3 switchable family themes (**Walnut & Emerald**, **Sunlit Maple**, **Midnight Velvet**), 8 playful avatars, and per-device text/item scaling (`85%–160%` text, `75%–200%` items).
+
+## Custom Packs, Saved Games & Host PIN
+
+- **Drop-In Custom Game Packs**: Place valid `*.json` pack definitions in `/data/packs/` (inside `DATA_DIR`) to extend the Lobby catalog automatically (`GET /api/packs`).
+- **Saved Games & Game-Night Leaderboard**: SQLite v3 persists mid-game snapshots (`Save Snapshot` / `Resume`) and auto-records finished match winners for *Ludo*, *Yahtzee / Kniffel*, *Word Agents*, and *Tile Rummy*.
+- **Optional Host PIN (`LOBBY_PIN`)**: Set `LOBBY_PIN` in `.env` to require a PIN when creating new rooms (players joining existing rooms by code/QR never need the PIN).
 
 ---
 
@@ -42,6 +52,7 @@ pnpm dev
 ## Testing & Verification
 
 ```bash
+pnpm lint
 pnpm build
 pnpm typecheck
 pnpm test

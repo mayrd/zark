@@ -25,6 +25,9 @@ import {
   type TabletopClientState,
   type TabletopErrorCode,
   type TvDisplayUpdatePayload,
+  type WordAgentsPlayerRole,
+  type WordAgentsTeam,
+  type YahtzeeCategory,
 } from '@zark/shared';
 
 export interface PingSample {
@@ -979,6 +982,107 @@ export function useZarkRoom() {
     [handleTabletopAck],
   );
 
+  // --- Phase 4 Yahtzee / Kniffel, Word Agents & Tile Rummy Actions ---
+
+  const scoreYahtzeeCategory = useCallback(
+    (category: YahtzeeCategory, targetPlayerId?: string) => {
+      socketRef.current?.emit(
+        'yahtzee:score_category',
+        { category, playerId: targetPlayerId },
+        handleTabletopAck,
+      );
+    },
+    [handleTabletopAck],
+  );
+
+  const setWordAgentsRole = useCallback(
+    (team?: WordAgentsTeam, nextRole?: WordAgentsPlayerRole) => {
+      socketRef.current?.emit(
+        'word_agents:set_role',
+        { team, role: nextRole },
+        handleTabletopAck,
+      );
+    },
+    [handleTabletopAck],
+  );
+
+  const giveWordAgentsClue = useCallback(
+    (word: string, count: number) => {
+      socketRef.current?.emit('word_agents:give_clue', { word, count }, handleTabletopAck);
+    },
+    [handleTabletopAck],
+  );
+
+  const revealWordAgentsCard = useCallback(
+    (cardId: string) => {
+      socketRef.current?.emit('word_agents:reveal_card', { cardId }, handleTabletopAck);
+    },
+    [handleTabletopAck],
+  );
+
+  const endWordAgentsTurn = useCallback(() => {
+    socketRef.current?.emit('word_agents:end_turn', handleTabletopAck);
+  }, [handleTabletopAck]);
+
+  const drawTileRummyTile = useCallback(() => {
+    socketRef.current?.emit('tile_rummy:draw_tile', handleTabletopAck);
+  }, [handleTabletopAck]);
+
+  const playTileRummyMeld = useCallback(
+    (tileIds: string[]) => {
+      socketRef.current?.emit('tile_rummy:play_meld', { tileIds }, handleTabletopAck);
+    },
+    [handleTabletopAck],
+  );
+
+  const addTileRummyToMeld = useCallback(
+    (tileId: string, meldId: string, position?: 'start' | 'end') => {
+      socketRef.current?.emit(
+        'tile_rummy:add_to_meld',
+        { tileId, meldId, position },
+        handleTabletopAck,
+      );
+    },
+    [handleTabletopAck],
+  );
+
+  const moveTileRummyTile = useCallback(
+    (tileId: string, fromMeldId: string, toMeldId: string, position?: 'start' | 'end') => {
+      socketRef.current?.emit(
+        'tile_rummy:move_tile',
+        { tileId, fromMeldId, toMeldId, position },
+        handleTabletopAck,
+      );
+    },
+    [handleTabletopAck],
+  );
+
+  const returnTileRummyTile = useCallback(
+    (tileId: string, fromMeldId: string) => {
+      socketRef.current?.emit(
+        'tile_rummy:return_tile',
+        { tileId, fromMeldId },
+        handleTabletopAck,
+      );
+    },
+    [handleTabletopAck],
+  );
+
+  const sortTileRummyRack = useCallback(
+    (mode: 'color' | 'number') => {
+      socketRef.current?.emit('tile_rummy:sort_rack', { mode }, handleTabletopAck);
+    },
+    [handleTabletopAck],
+  );
+
+  const undoTileRummyTurn = useCallback(() => {
+    socketRef.current?.emit('tile_rummy:undo_turn', handleTabletopAck);
+  }, [handleTabletopAck]);
+
+  const endTileRummyTurn = useCallback(() => {
+    socketRef.current?.emit('tile_rummy:end_turn', handleTabletopAck);
+  }, [handleTabletopAck]);
+
   // --- Phase 3 Saved Games & Game-Night History Actions ---
 
   const saveGame = useCallback((label: string): Promise<boolean> => {
@@ -1082,6 +1186,9 @@ export function useZarkRoom() {
       tabletop &&
       (tabletop.activeGameId !== 'sandbox' ||
         tabletop.ludo !== null ||
+        tabletop.yahtzee !== null ||
+        tabletop.wordAgents !== null ||
+        tabletop.tileRummy !== null ||
         tabletop.communityCards.length > 0 ||
         tabletop.drawPileCount > 0 ||
         tabletop.myHand.length > 0 ||
@@ -1160,6 +1267,19 @@ export function useZarkRoom() {
     setDiceCount,
     moveLudoPawn,
     dragLudoPawn,
+    scoreYahtzeeCategory,
+    setWordAgentsRole,
+    giveWordAgentsClue,
+    revealWordAgentsCard,
+    endWordAgentsTurn,
+    drawTileRummyTile,
+    playTileRummyMeld,
+    addTileRummyToMeld,
+    moveTileRummyTile,
+    returnTileRummyTile,
+    sortTileRummyRack,
+    undoTileRummyTurn,
+    endTileRummyTurn,
     getJoinUrl,
   };
 }

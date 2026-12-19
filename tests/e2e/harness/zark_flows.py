@@ -60,10 +60,13 @@ RE_QR_BUTTON = re.compile(r"qr|invite|einladen|invitar|inviter", re.I)
 
 GAME_TITLE_REGEXES: dict[str, re.Pattern[str]] = {
     "ludo": re.compile(r"ludo|mensch ärgere|parchís|petits chevaux", re.I),
+    "yahtzee": re.compile(r"yahtzee|kniffel|yams|generala", re.I),
+    "word-agents": re.compile(r"word agents|wort-agenten|agentes|agents secrets", re.I),
+    "tile-rummy": re.compile(r"tile rummy|zahlen-rommé|rummy de fichas|rami de tuiles", re.I),
     "color-match": re.compile(r"color match|farbmatch", re.I),
     "texas-holdem": re.compile(r"texas hold'em|hold'em", re.I),
     "mau-mau": re.compile(r"mau-mau|crazy eights|ocho loco|8 américain", re.I),
-    "rummy": re.compile(r"rummy|rommé|rami", re.I),
+    "rummy": re.compile(r"^(?!.*(tile|zahlen|fichas|tuiles)).*(rummy|rommé|rami)", re.I),
     "skat": re.compile(r"\bskat\b", re.I),
     "doppelkopf": re.compile(r"doppelkopf", re.I),
     "wizard": re.compile(r"wizard", re.I),
@@ -360,6 +363,7 @@ def _wait_for_tabletop_active(page: Page, timeout_ms: int = 8000) -> None:
             const text = document.body.innerText || '';
             const hasLobbyLibrary = /game library|spiele-bibliothek|biblioteca de juegos|bibliothèque de jeux/i.test(text);
             if (hasLobbyLibrary) return false;
+            if (document.querySelector('[data-ludo-board], [data-yahtzee-board], [data-word-agents-board], [data-tile-rummy-board], [data-yahtzee-phone], [data-word-agents-phone], [data-tile-rummy-phone]')) return true;
             const hasTabletopCopy = /back to lobby|zurück zur lobby|volver a la sala|retour au salon|roll die|würfeln|lanzar dado|tirar dado|lancer le dé|next turn|nächster zug|\\bweiter\\b|siguiente|suivant|draw card|karte ziehen|robar carta|piocher|new round|neue runde|nueva ronda|nouvelle manche|sort hand|sortieren|ordenar|trier|table tools|table controls|tisch-?menü|tisch-?steuerung|controles(?: de mesa)?|outils table|contrôles de table/i.test(text);
             if (hasTabletopCopy) return true;
             const hasCompactBack = Array.from(document.querySelectorAll('button')).some((b) => {
@@ -414,14 +418,15 @@ def launch_game(page: Page, game_id: str) -> None:
     if show_lib is not None:
         show_lib.click()
 
-    card = _find_visible(page.get_by_role("button", name=pattern))
+    card = _find_visible(page.locator(f'[data-launch-game="{game_id}"]'))
     if card is None:
-        # Try clicking "All Games" filter first
         all_btn = _find_visible(
             page.get_by_role("button", name=re.compile(r"all games|alle spiele|todos|tous les jeux", re.I))
         )
         if all_btn is not None:
             all_btn.click()
+        card = _find_visible(page.locator(f'[data-launch-game="{game_id}"]'))
+    if card is None:
         card = _find_visible(page.get_by_role("button", name=pattern))
     if card is None:
         raise AssertionError(f"Game launch card for {game_id!r} not found in Lobby")

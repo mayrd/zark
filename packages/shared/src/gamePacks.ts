@@ -3,6 +3,9 @@ import type { DeckPreset } from './tabletop.js';
 
 export type BuiltInGamePackId =
   | 'ludo'
+  | 'yahtzee'
+  | 'word-agents'
+  | 'tile-rummy'
   | 'color-match'
   | 'texas-holdem'
   | 'mau-mau'
@@ -14,7 +17,15 @@ export type BuiltInGamePackId =
 
 export type GamePackId = BuiltInGamePackId | (string & {});
 
-export type GameCategory = 'board' | 'action' | 'casino' | 'classic' | 'trick-taking' | 'sandbox';
+export type GameCategory =
+  | 'board'
+  | 'dice'
+  | 'party'
+  | 'action'
+  | 'casino'
+  | 'classic'
+  | 'trick-taking'
+  | 'sandbox';
 
 export type TableZoneKind =
   | 'draw'
@@ -42,7 +53,7 @@ export interface TableZoneDef {
 }
 
 export interface GamePackModules {
-  mode?: 'cards' | 'ludo';
+  mode?: 'cards' | 'ludo' | 'yahtzee' | 'word-agents' | 'tile-rummy';
   turnTracker?: boolean;
   reverseDirection?: boolean;
   chipsPot?: boolean;
@@ -99,6 +110,50 @@ export const GAME_PACKS: readonly GamePackDef[] = [
     zones: [],
     modules: {
       mode: 'ludo',
+      turnTracker: true,
+    },
+  },
+  {
+    id: 'yahtzee',
+    category: 'dice',
+    accentId: 'amber',
+    minPlayers: 1,
+    maxPlayers: 6,
+    durationMinutes: '15–30',
+    deckPreset: 'standard-52',
+    initialDealCount: 0,
+    zones: [],
+    modules: {
+      mode: 'yahtzee',
+      turnTracker: true,
+    },
+  },
+  {
+    id: 'word-agents',
+    category: 'party',
+    accentId: 'sky',
+    minPlayers: 4,
+    maxPlayers: 8,
+    durationMinutes: '15–25',
+    deckPreset: 'standard-52',
+    initialDealCount: 0,
+    zones: [],
+    modules: {
+      mode: 'word-agents',
+    },
+  },
+  {
+    id: 'tile-rummy',
+    category: 'board',
+    accentId: 'emerald',
+    minPlayers: 2,
+    maxPlayers: 4,
+    durationMinutes: '20–45',
+    deckPreset: 'standard-52',
+    initialDealCount: 0,
+    zones: [],
+    modules: {
+      mode: 'tile-rummy',
       turnTracker: true,
     },
   },

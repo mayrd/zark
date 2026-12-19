@@ -62,6 +62,8 @@ export interface LobbyViewProps {
 
 const CATEGORIES: readonly GameCategory[] = [
   'board',
+  'dice',
+  'party',
   'action',
   'casino',
   'classic',
