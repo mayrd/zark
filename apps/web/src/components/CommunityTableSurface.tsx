@@ -15,13 +15,10 @@ import {
   ChevronRight,
   Coins,
   Dices,
-  Layers,
   QrCode,
   RefreshCw,
-  RotateCcw,
   RotateCw,
   Settings2,
-  Shuffle,
   Sparkles,
   Trophy,
   Undo2,
@@ -47,6 +44,20 @@ import { DiceTrayWidget } from './DiceTrayWidget';
 import { PlayingCard } from './PlayingCard';
 import { PlayerAvatarIcon } from './art/PlayerAvatarIcon';
 import { PokerChipSvg } from './art/PokerChipSvg';
+import {
+  CONFIRM_TIMEOUT_MS,
+  DOUBLE_TAP_WINDOW_MS,
+  FLAT_TABLE_ROTATE_KEY,
+  FLIP_TIP_DISMISSED_KEY,
+  RESET_CHIPS_SUPPRESS_TTL_MS,
+  clamp,
+  findSeatPlayerAtPoint,
+  getCardDisplayRotation,
+  readStoredBoolPref,
+  saveBoolPref,
+  type DestructiveActionId,
+} from './tabletop/communityGeometry';
+import { TableControlsSheet } from './tabletop/TableControlsSheet';
 
 export interface CommunityTableSurfaceProps {
   tabletop: TabletopClientState | null;
@@ -106,77 +117,6 @@ interface ActivePointerDrag {
   locked: boolean;
   pullBelowActive: boolean;
   hoveredSeatPlayerId: string | null;
-}
-
-const FLAT_TABLE_ROTATE_KEY = 'zark.pref.flatTableRotate';
-const FLIP_TIP_DISMISSED_KEY = 'zark.pref.doubleTapFlipTipDismissed';
-const DOUBLE_TAP_WINDOW_MS = 450;
-const CONFIRM_TIMEOUT_MS = 4000;
-const RESET_CHIPS_SUPPRESS_TTL_MS = 5000;
-
-type DestructiveActionId = 'new_round' | 'recall_all' | 'deck_52' | 'deck_32' | 'reset_chips';
-
-function clamp(v: number, min: number, max: number): number {
-  return Math.max(min, Math.min(max, v));
-}
-
-function readStoredBoolPref(key: string): boolean | null {
-  if (typeof window === 'undefined') return null;
-  try {
-    const raw = window.localStorage.getItem(key);
-    if (raw === 'true' || raw === '1') return true;
-    if (raw === 'false' || raw === '0') return false;
-    return null;
-  } catch {
-    return null;
-  }
-}
-
-function saveBoolPref(key: string, value: boolean): void {
-  if (typeof window === 'undefined') return;
-  try {
-    window.localStorage.setItem(key, value ? 'true' : 'false');
-  } catch {
-    // Ignore storage errors (private mode / quota)
-  }
-}
-
-function getEdgeRotationDeg(edge?: TableEdge): number {
-  switch (edge) {
-    case 'north':
-      return 180;
-    case 'east':
-      return -90;
-    case 'west':
-      return 90;
-    case 'south':
-    default:
-      return 0;
-  }
-}
-
-function getCardDisplayRotation(card: PublicCommunityCard, flatTableRotate: boolean): number {
-  if (!flatTableRotate) return card.rotation;
-  const edgeDeg = getEdgeRotationDeg(card.lastOriginEdge);
-  if (edgeDeg === 0) return card.rotation;
-  // Avoid double-rotating if server already baked 90°/180° orientation via rotateToSeat
-  if (Math.abs(card.rotation) > 25) {
-    const residualJitter = (((card.rotation % 90) + 135) % 90) - 45;
-    return edgeDeg + residualJitter;
-  }
-  return card.rotation + edgeDeg;
-}
-
-function findSeatPlayerAtPoint(clientX: number, clientY: number): string | null {
-  const elements = document.elementsFromPoint(clientX, clientY);
-  for (const el of elements) {
-    const seatEl = el.closest?.('[data-seat-player-id]');
-    if (seatEl) {
-      const id = seatEl.getAttribute('data-seat-player-id');
-      if (id) return id;
-    }
-  }
-  return null;
 }
 
 export function CommunityTableSurface({
@@ -1514,209 +1454,30 @@ export function CommunityTableSurface({
       </div>
 
       {/* 5. Portaled 1-Tap "Table Controls" Sheet (z-50 on document.body -> NEVER clips!) */}
-      {!zenMode &&
-        controlsOpen &&
-        typeof document !== 'undefined' &&
-        createPortal(
-          <div
-            className="fixed inset-0 z-50 flex items-end justify-center bg-black/65 backdrop-blur-sm sm:items-center zark-safe-all"
-            onClick={closeControlsSheet}
-          >
-            <div
-              ref={controlsDialogRef}
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby={controlsTitleId}
-              className="zark-panel max-h-[90dvh] w-full max-w-lg overflow-y-auto overscroll-contain rounded-3xl border-2 p-4 shadow-2xl sm:p-5"
-              onClick={(e) => e.stopPropagation()}
-            >
-              {/* Sheet Header */}
-              <div className="mb-4 flex min-w-0 flex-wrap items-center justify-between gap-2 border-b border-[var(--zark-border)] pb-3">
-                <div className="flex min-w-0 flex-1 items-center gap-2">
-                  <Settings2
-                    className="h-5 w-5 shrink-0 text-[var(--zark-accent)]"
-                    aria-hidden="true"
-                  />
-                  <h2
-                    id={controlsTitleId}
-                    className="font-display truncate text-lg font-bold text-[var(--zark-text)]"
-                  >
-                    {t.ux.tableControls}
-                  </h2>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    play('tap');
-                    closeControlsSheet();
-                  }}
-                  aria-label={t.ux.closeDialog}
-                  title={t.ux.closeDialog}
-                  className="btn-tactile btn-tactile-surface flex min-h-[48px] min-w-[48px] shrink-0 items-center justify-center rounded-2xl"
-                >
-                  <X className="h-5 w-5" aria-hidden="true" />
-                </button>
-              </div>
-
-              <div className="flex min-w-0 flex-col gap-4">
-                {/* Group 1: Deal & Shuffle (+ 0-Player QR CTA) */}
-                <div className="flex min-w-0 flex-wrap items-center gap-2.5">
-                  <div className="inline-flex max-w-full min-h-[48px] flex-wrap items-center overflow-hidden rounded-2xl border-2 border-[var(--zark-border)] bg-[var(--zark-panel-alt)]">
-                    <span className="px-2.5 text-sm font-bold text-[var(--zark-text-muted)]">
-                      {t.tabletop.dealLabel}
-                    </span>
-                    {[1, 5].map((count) => (
-                      <button
-                        key={count}
-                        type="button"
-                        disabled={!hasSeatedPlayers || communityCards.length === 0}
-                        onClick={() => {
-                          play('card');
-                          onDealCards(count);
-                        }}
-                        aria-label={`${t.tabletop.dealLabel} +${count}`}
-                        className="flex min-h-[48px] min-w-[48px] items-center justify-center border-l border-[var(--zark-border)] px-3 font-mono text-sm font-extrabold text-[var(--zark-text)] transition hover:bg-[var(--zark-accent-soft)] disabled:opacity-35"
-                      >
-                        +{count}
-                      </button>
-                    ))}
-                  </div>
-
-                  <button
-                    type="button"
-                    disabled={communityCards.length === 0}
-                    onClick={() => {
-                      play('shuffle');
-                      onShuffleDeck();
-                      handleNotify(t.tabletop.shuffle);
-                    }}
-                    className="btn-tactile btn-tactile-surface inline-flex min-h-[48px] min-w-[48px] max-w-full items-center gap-2 rounded-2xl px-4 py-2 text-sm font-extrabold disabled:opacity-35"
-                  >
-                    <Shuffle
-                      className="h-4 w-4 shrink-0 text-[var(--zark-accent)]"
-                      aria-hidden="true"
-                    />
-                    <span>{t.tabletop.shuffle}</span>
-                  </button>
-
-                  {!hasSeatedPlayers && handleOpenQr && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        play('tap');
-                        closeControlsSheet();
-                        handleOpenQr();
-                      }}
-                      className="btn-tactile btn-tactile-gold inline-flex min-h-[48px] min-w-[48px] max-w-full items-center gap-2 rounded-2xl px-4 py-2 text-sm font-extrabold"
-                    >
-                      <QrCode className="h-4 w-4 shrink-0" aria-hidden="true" />
-                      <span>{t.ux.scanQrToDeal}</span>
-                    </button>
-                  )}
-                </div>
-
-                {/* Group 2: Display & Surface (Flat Table Rotate + Quick Item Scale) */}
-                <div className="flex min-w-0 flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-[var(--zark-border)] bg-[var(--zark-panel-alt)]/60 p-3">
-                  <button
-                    type="button"
-                    aria-pressed={localFlatRotate}
-                    onClick={handleToggleFlatTableRotate}
-                    className={`btn-tactile inline-flex min-h-[48px] min-w-[48px] max-w-full items-center gap-2 rounded-2xl px-3.5 py-2 text-sm font-extrabold ${
-                      localFlatRotate ? 'btn-tactile-emerald' : 'btn-tactile-surface'
-                    }`}
-                  >
-                    <RotateCw className="h-4 w-4 shrink-0" aria-hidden="true" />
-                    <span>{t.tabletop.flatTableMode}</span>
-                  </button>
-
-                  <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
-                    <span className="min-w-0 text-xs font-bold text-[var(--zark-text-muted)]">
-                      {t.displayScale.itemSize}
-                    </span>
-                    <QuickItemScaleButtons />
-                  </div>
-                </div>
-
-                {/* Group 3: 2-Tap Confirmed Actions */}
-                <div className="grid min-w-0 grid-cols-1 gap-2.5 border-t border-[var(--zark-border)] pt-3 sm:grid-cols-2">
-                  {activePack.id !== 'sandbox' &&
-                    renderConfirmedActionButton({
-                      id: 'new_round',
-                      label: t.assisted.newRound,
-                      icon: RefreshCw,
-                      toneClass: 'btn-tactile-gold',
-                      primaryHeight: true,
-                      onConfirm: () => {
-                        play('shuffle');
-                        onNewRound();
-                        handleNotify(t.assisted.newRound);
-                      },
-                    })}
-
-                  {renderConfirmedActionButton({
-                    id: 'recall_all',
-                    label: t.tabletop.recallAll,
-                    icon: RotateCcw,
-                    toneClass: 'btn-tactile-surface',
-                    onConfirm: () => {
-                      play('shuffle');
-                      onRecallAll();
-                      handleNotify(t.tabletop.recallAll);
-                    },
-                  })}
-
-                  {(activePack.id === 'sandbox' || activePack.id === 'mau-mau') && (
-                    <>
-                      {renderConfirmedActionButton({
-                        id: 'deck_52',
-                        label: t.tabletop.deck52,
-                        icon: Layers,
-                        toneClass:
-                          tabletop?.deckPreset === 'standard-52'
-                            ? 'btn-tactile-gold'
-                            : 'btn-tactile-surface',
-                        onConfirm: () => {
-                          play('shuffle');
-                          onSpawnDeck('standard-52');
-                          handleNotify(t.tabletop.deck52);
-                        },
-                      })}
-
-                      {renderConfirmedActionButton({
-                        id: 'deck_32',
-                        label: t.tabletop.deck32,
-                        icon: Layers,
-                        toneClass:
-                          tabletop?.deckPreset === 'skat-32'
-                            ? 'btn-tactile-gold'
-                            : 'btn-tactile-surface',
-                        onConfirm: () => {
-                          play('shuffle');
-                          onSpawnDeck('skat-32');
-                          handleNotify(t.tabletop.deck32);
-                        },
-                      })}
-                    </>
-                  )}
-
-                  {activePack.modules.chipsPot &&
-                    renderConfirmedActionButton({
-                      id: 'reset_chips',
-                      label: t.assisted.resetChips,
-                      icon: Coins,
-                      toneClass: 'btn-tactile-surface',
-                      onConfirm: () => {
-                        play('tap');
-                        onResetChips();
-                        handleNotify(t.assisted.resetChips);
-                      },
-                    })}
-                </div>
-              </div>
-            </div>
-          </div>,
-          document.body,
-        )}
+      {!zenMode && (
+        <TableControlsSheet
+          open={controlsOpen}
+          titleId={controlsTitleId}
+          dialogRef={controlsDialogRef}
+          activePack={activePack}
+          tabletop={tabletop}
+          hasSeatedPlayers={hasSeatedPlayers}
+          communityCardCount={communityCards.length}
+          localFlatRotate={localFlatRotate}
+          handleOpenQr={handleOpenQr}
+          closeControlsSheet={closeControlsSheet}
+          handleToggleFlatTableRotate={handleToggleFlatTableRotate}
+          handleNotify={handleNotify}
+          onDealCards={onDealCards}
+          onShuffleDeck={onShuffleDeck}
+          onNewRound={onNewRound}
+          onRecallAll={onRecallAll}
+          onSpawnDeck={onSpawnDeck}
+          onResetChips={onResetChips}
+          play={play}
+          renderConfirmedActionButton={renderConfirmedActionButton}
+        />
+      )}
 
       {/* 6. Portaled Celebration Confetti (z-50 on document.body) */}
       {celebrating &&

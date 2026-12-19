@@ -1,0 +1,690 @@
+import { ArrowLeft, QrCode, SlidersHorizontal, Trophy, Tv } from 'lucide-react';
+import type {
+  DeckPreset,
+  GamePackDef,
+  LudoPosition,
+  RoomPlayer,
+  RoomState,
+  TableEdge,
+  TabletopClientState,
+} from '@zark/shared';
+import type { SoundEffectName } from '../../hooks/useSound';
+import { useI18n } from '../../i18n';
+import { AdaptiveTableCanvas } from '../AdaptiveTableCanvas';
+import { CommunityTableSurface } from '../CommunityTableSurface';
+import { LudoBoardSurface } from '../LudoBoardSurface';
+import { LudoPhoneController } from '../LudoPhoneController';
+import { PhoneTvDealerSheet } from '../PhoneTvDealerSheet';
+import { PokerChipTray } from '../PokerChipTray';
+import { PrivateHandTray } from '../PrivateHandTray';
+import { ScoreboardDrawer } from '../ScoreboardDrawer';
+
+export type PhoneViewMode = 'split' | 'table' | 'hand';
+
+export interface PhoneTabletopShellProps {
+  room: RoomState;
+  tabletop: TabletopClientState | null;
+  activePack: GamePackDef;
+  currentPlayer: RoomPlayer | null;
+  currentPlayerId: string | null;
+  seatedPlayers: RoomPlayer[];
+  activeTurnPlayer: RoomPlayer | null;
+  isLudoMode: boolean;
+  isPhonesOnly: boolean;
+  isCompactLandscape: boolean;
+  phoneViewMode: PhoneViewMode;
+  setPhoneViewMode: (mode: PhoneViewMode) => void;
+  textScale: number;
+  itemScale: number;
+  wakeLockActive: boolean;
+  showSeatPicker: boolean;
+  onSetShowSeatPicker: (open: boolean) => void;
+  backConfirmArmed: boolean;
+  handleBackToLobbyTap: () => void;
+  scoreboardOpen: boolean;
+  setScoreboardOpen: (open: boolean) => void;
+  tvDealerOpen: boolean;
+  setTvDealerOpen: (open: boolean) => void;
+  fourColorSuits: boolean;
+  flatTableRotate: boolean;
+  handleToggleFlatTableRotate: () => void;
+  highlightedSeatPlayerId: string | null;
+  setHighlightedSeatPlayerId: (id: string | null) => void;
+  turnPulseActive: boolean;
+  canUndoLastSend: boolean;
+  undoCount: number;
+  handleUndoLastSend: () => void;
+  handlePlayerSendToCommunity: (
+    cardIds: string[],
+    opts?: { xHint?: number; yHint?: number; rotateToSeat?: boolean },
+  ) => void;
+  chipsByPlayer?: Record<string, number>;
+  betsByPlayer?: Record<string, number>;
+  tricksByPlayer?: Record<string, number>;
+  scoresByPlayer?: Record<string, number>;
+  bidsByPlayer?: Record<string, number | null>;
+  onOpenOptions: () => void;
+  onOpenQr: () => void;
+  onClaimSeat: (edge: TableEdge) => void;
+  onLeaveSeat: () => void;
+  onRemovePlayer: (playerId: string) => void;
+  onSpawnDeck: (preset: DeckPreset) => void;
+  onNewRound: () => void;
+  onDealCards: (countPerPlayer: number) => void;
+  onShuffleDeck: () => void;
+  onRecallAll: () => void;
+  onStartCardDrag: (cardId: string) => Promise<boolean>;
+  onMoveCardDrag: (cardId: string, x: number, y: number) => void;
+  onEndCardDrag: (cardId: string, x: number, y: number) => void;
+  onFlipCard: (cardId: string) => void;
+  onPullToHand: (opts?: { cardId?: string; cardIds?: string[]; targetPlayerId?: string }) => void;
+  onReorderHand: (orderedCardIds: string[]) => void;
+  onSortHand: () => void;
+  onAdvanceTurn: () => void;
+  onReverseDirection: () => void;
+  onBetChips: (amount: number, allIn?: boolean) => void;
+  onAwardPot: (winnerPlayerId: string) => void;
+  onResetChips: () => void;
+  onDealHoldemStage: () => void;
+  onClaimTrick: (winnerPlayerId: string) => void;
+  onSetBid: (playerId: string, bid: number | null) => void;
+  onAdjustScore: (playerId: string, delta: number) => void;
+  onCommitWizardRound: () => void;
+  onRollDice: () => void;
+  onToggleDieLock: (dieId: string) => void;
+  onSetDiceCount: (count: number) => void;
+  onMoveLudoPawn: (pawnId: string) => void;
+  onDragLudoPawn: (pawnId: string, target: LudoPosition) => void;
+  onNotifyInfo: (msg: string) => void;
+  play: (effect: SoundEffectName) => void;
+}
+
+export function PhoneTabletopShell({
+  room,
+  tabletop,
+  activePack,
+  currentPlayer,
+  currentPlayerId,
+  seatedPlayers,
+  activeTurnPlayer,
+  isLudoMode,
+  isPhonesOnly,
+  isCompactLandscape,
+  phoneViewMode,
+  setPhoneViewMode,
+  textScale,
+  itemScale,
+  wakeLockActive,
+  showSeatPicker,
+  onSetShowSeatPicker,
+  backConfirmArmed,
+  handleBackToLobbyTap,
+  scoreboardOpen,
+  setScoreboardOpen,
+  tvDealerOpen,
+  setTvDealerOpen,
+  fourColorSuits,
+  flatTableRotate,
+  handleToggleFlatTableRotate,
+  highlightedSeatPlayerId,
+  setHighlightedSeatPlayerId,
+  turnPulseActive,
+  canUndoLastSend,
+  undoCount,
+  handleUndoLastSend,
+  handlePlayerSendToCommunity,
+  chipsByPlayer,
+  betsByPlayer,
+  tricksByPlayer,
+  scoresByPlayer,
+  bidsByPlayer,
+  onOpenOptions,
+  onOpenQr,
+  onClaimSeat,
+  onLeaveSeat,
+  onRemovePlayer,
+  onSpawnDeck,
+  onNewRound,
+  onDealCards,
+  onShuffleDeck,
+  onRecallAll,
+  onStartCardDrag,
+  onMoveCardDrag,
+  onEndCardDrag,
+  onFlipCard,
+  onPullToHand,
+  onReorderHand,
+  onSortHand,
+  onAdvanceTurn,
+  onReverseDirection,
+  onBetChips,
+  onAwardPot,
+  onResetChips,
+  onDealHoldemStage,
+  onClaimTrick,
+  onSetBid,
+  onAdjustScore,
+  onCommitWizardRound,
+  onRollDice,
+  onToggleDieLock,
+  onSetDiceCount,
+  onMoveLudoPawn,
+  onDragLudoPawn,
+  onNotifyInfo,
+  play,
+}: PhoneTabletopShellProps) {
+  const { t } = useI18n();
+
+  const showTablePane =
+    phoneViewMode === 'split' || phoneViewMode === 'table' || (showSeatPicker && !isLudoMode);
+  const showHandPane = phoneViewMode === 'split' || phoneViewMode === 'hand';
+  const isSplitLayout = showTablePane && showHandPane;
+  const isPortraitLudoSplit = isLudoMode && isSplitLayout && !isCompactLandscape;
+  const isLudoTableOnly = isLudoMode && phoneViewMode === 'table';
+  const unlockLudoVerticalScroll = isPortraitLudoSplit || isLudoTableOnly;
+  const ludoHasWinner = Boolean(
+    tabletop?.ludo && (tabletop.ludo.winnerPlayerId || tabletop.ludo.winnerCorner !== null),
+  );
+
+  const myWizardBid =
+    currentPlayerId && tabletop ? (tabletop.bids[currentPlayerId] ?? null) : null;
+  const myWizardTricks =
+    currentPlayerId && tabletop ? (tabletop.tricks[currentPlayerId] ?? 0) : 0;
+
+  const viewModes: readonly { mode: PhoneViewMode; label: string }[] = [
+    { mode: 'split', label: t.ux.viewSplit },
+    { mode: 'table', label: t.ux.viewTable },
+    { mode: 'hand', label: t.ux.viewHand },
+  ];
+
+  const compactMobileBar = textScale > 1.0;
+
+  const lockSingleViewport =
+    (phoneViewMode === 'table' && !isLudoMode) ||
+    (phoneViewMode === 'hand' &&
+      !isLudoMode &&
+      !isCompactLandscape &&
+      textScale <= 1.2 &&
+      itemScale <= 1.35) ||
+    (isCompactLandscape && isSplitLayout);
+
+  const tablePaneClass =
+    phoneViewMode === 'table'
+      ? isLudoMode
+        ? 'flex min-w-0 flex-1 flex-col overflow-hidden'
+        : 'flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto overflow-x-hidden'
+      : isCompactLandscape
+        ? isLudoMode
+          ? 'flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden'
+          : 'flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto overflow-x-hidden'
+        : showSeatPicker && !isLudoMode
+          ? 'flex max-h-[44dvh] min-w-0 shrink-0 flex-col overflow-y-auto overflow-x-hidden'
+          : isLudoMode
+            ? ludoHasWinner
+              ? 'flex min-h-[220px] min-w-0 flex-1 flex-col overflow-hidden'
+              : 'flex min-h-[220px] max-h-[52dvh] min-w-0 flex-1 flex-col overflow-hidden'
+            : compactMobileBar
+              ? 'flex h-[31dvh] min-h-[202px] max-h-[245px] min-w-0 shrink-0 flex-col overflow-y-auto overflow-x-hidden'
+              : 'flex h-[40dvh] min-h-[225px] max-h-[340px] min-w-0 shrink-0 flex-col overflow-y-auto overflow-x-hidden';
+
+  const handPaneClass =
+    isCompactLandscape && isSplitLayout
+      ? 'relative z-10 flex min-h-0 min-w-0 flex-[0_0_50%] max-w-[50%] flex-col gap-1.5 overflow-y-auto overflow-x-hidden'
+      : phoneViewMode === 'hand'
+        ? 'relative z-10 flex min-h-0 min-w-0 flex-1 flex-col gap-1.5'
+        : isLudoMode
+          ? 'relative z-10 flex min-w-0 shrink-0 flex-col gap-1.5'
+          : compactMobileBar
+            ? 'relative z-10 flex min-w-0 flex-1 flex-col gap-[4px]'
+            : 'relative z-10 flex min-w-0 flex-1 flex-col gap-1.5';
+
+  const showConditionalSubStrip =
+    (showSeatPicker && !isLudoMode) ||
+    (activePack.modules.scoreSheet === 'wizard-bids' &&
+      !showHandPane &&
+      Boolean(currentPlayer?.seat) &&
+      Boolean(tabletop));
+
+  return (
+    <div
+      data-mobile-view-mode={phoneViewMode}
+      data-phones-only={isPhonesOnly ? 'true' : 'false'}
+      className={`mx-auto flex w-full max-w-3xl flex-col overflow-x-hidden ${
+        compactMobileBar ? 'gap-[4px]' : 'gap-1.5 sm:gap-2'
+      } ${lockSingleViewport ? 'h-full min-h-0 flex-1' : 'min-h-full flex-none'}`}
+    >
+      {/* Single Slim Mobile Top Navigation Row (~56px) */}
+      <div className="zark-panel zark-landscape-tight relative z-30 flex shrink-0 flex-col gap-[4px] rounded-2xl border-2 px-[4px] py-[4px] backdrop-blur-md sm:rounded-3xl sm:px-2.5 sm:py-1.5">
+        <div className="flex flex-nowrap items-center justify-between gap-[4px] md:gap-2">
+          {/* Left: 2-Tap Back Guard */}
+          <button
+            type="button"
+            aria-live="polite"
+            onClick={handleBackToLobbyTap}
+            aria-label={
+              backConfirmArmed
+                ? `${t.tabletop.backToLobby}: ${t.ux.tapAgainConfirm}`
+                : t.tabletop.backToLobby
+            }
+            className={`btn-tactile inline-flex min-h-[48px] min-w-[48px] shrink-0 items-center justify-center gap-1 rounded-xl text-[13px] font-extrabold leading-tight md:rounded-2xl md:px-3 md:text-[14px] ${
+              backConfirmArmed
+                ? 'border-2 border-b-4 border-[#881337] bg-[#be123c] px-2.5 text-white shadow-[0_6px_18px_rgba(159,18,57,0.34)] hover:brightness-105'
+                : 'btn-tactile-surface px-2'
+            }`}
+            style={
+              backConfirmArmed
+                ? { background: 'linear-gradient(180deg, #be123c 0%, #9f1239 100%)' }
+                : undefined
+            }
+          >
+            <ArrowLeft
+              className={`h-[18px] w-[18px] shrink-0 ${
+                backConfirmArmed ? '' : 'text-[var(--zark-accent)]'
+              }`}
+              aria-hidden="true"
+            />
+            {backConfirmArmed ? (
+              <span className="whitespace-nowrap">{t.ux.tapAgainConfirm}</span>
+            ) : (
+              <span className="hidden whitespace-nowrap md:inline">{t.ux.shortBack}</span>
+            )}
+          </button>
+
+          {/* Center: Compact 3-Way Split / Table / Hand Switcher */}
+          <div
+            role="group"
+            aria-label={t.tabletop.activeTitle}
+            className={`${
+              backConfirmArmed ? 'hidden md:grid' : 'grid'
+            } min-w-0 flex-1 max-w-[236px] grid-cols-3 gap-[2px] rounded-xl border border-[var(--zark-border)] bg-[var(--zark-panel-alt)] p-[2px] md:max-w-[280px] md:gap-1 md:p-1`}
+          >
+            {viewModes.map(({ mode, label }) => {
+              const active = phoneViewMode === mode;
+              return (
+                <button
+                  key={mode}
+                  type="button"
+                  data-view-mode={mode}
+                  aria-pressed={active}
+                  onClick={() => {
+                    play('tap');
+                    if (mode === 'hand') {
+                      onSetShowSeatPicker(false);
+                    }
+                    setPhoneViewMode(mode);
+                  }}
+                  className={`btn-tactile inline-flex min-h-[48px] min-w-[48px] items-center justify-center rounded-lg px-[2px] py-[2px] text-center text-[11px] min-[390px]:text-[12px] md:text-[14px] font-extrabold leading-none ${
+                    active
+                      ? 'btn-tactile-gold'
+                      : 'bg-transparent text-[var(--zark-text)] hover:bg-[var(--zark-panel-solid)]/60'
+                  }`}
+                >
+                  <span className="truncate">{label}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Right: Score (when applicable), TV & Dealer Remote, Options, QR (>=480px) */}
+          <div className="flex shrink-0 items-center gap-[4px] md:gap-1.5">
+            {activePack.modules.scoreSheet && (
+              <button
+                type="button"
+                aria-label={t.assisted.scoreboard}
+                onClick={() => {
+                  play('tap');
+                  setScoreboardOpen(true);
+                }}
+                className="btn-tactile btn-tactile-gold inline-flex min-h-[48px] min-w-[48px] shrink-0 items-center justify-center gap-1 rounded-xl px-2 text-[13px] font-extrabold leading-tight md:rounded-2xl md:px-3 md:text-[14px]"
+              >
+                <Trophy className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
+                <span className="hidden whitespace-nowrap md:inline">{t.ux.shortScore}</span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              data-phone-tv-dealer-btn="true"
+              onClick={() => {
+                play('tap');
+                setTvDealerOpen(true);
+              }}
+              aria-label={t.ux.tvAndDealerTitle}
+              title={t.ux.tvAndDealerTitle}
+              className={`btn-tactile relative inline-flex min-h-[48px] min-w-[48px] shrink-0 items-center justify-center gap-1 rounded-xl px-2 text-[13px] font-extrabold leading-tight md:rounded-2xl md:px-3 md:text-[14px] ${
+                room.tvDisplay.activeOverlay !== 'none' && room.tableScreenCount > 0
+                  ? 'btn-tactile-gold'
+                  : 'btn-tactile-surface'
+              }`}
+            >
+              <Tv
+                className={`h-[18px] w-[18px] shrink-0 ${
+                  room.tvDisplay.activeOverlay !== 'none' && room.tableScreenCount > 0
+                    ? ''
+                    : 'text-[var(--zark-accent)]'
+                }`}
+                aria-hidden="true"
+              />
+              <span className="hidden whitespace-nowrap md:inline">
+                {room.tableScreenCount > 0 ? t.ux.tvRemoteShort : t.ux.dealerTab}
+              </span>
+              {room.tableScreenCount > 0 && (
+                <span
+                  aria-hidden="true"
+                  className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-[var(--zark-secondary)]"
+                />
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                play('tap');
+                onOpenOptions();
+              }}
+              aria-label={t.options.buttonLabel}
+              title={t.options.buttonLabel}
+              className="btn-tactile btn-tactile-surface inline-flex min-h-[48px] min-w-[48px] shrink-0 items-center justify-center gap-1 rounded-xl px-2 text-[13px] font-extrabold leading-tight md:rounded-2xl md:px-3 md:text-[14px]"
+            >
+              <SlidersHorizontal
+                className="h-[18px] w-[18px] shrink-0 text-[var(--zark-accent)]"
+                aria-hidden="true"
+              />
+              <span className="hidden whitespace-nowrap md:inline">{t.options.buttonLabel}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                play('tap');
+                onOpenQr();
+              }}
+              aria-label={`${t.tabletop.showQr} (${room.code})`}
+              title={`${t.tabletop.showQr} — ${room.code}`}
+              className="btn-tactile btn-tactile-surface hidden min-h-[48px] min-w-[48px] shrink-0 items-center justify-center gap-1 rounded-xl px-2 text-[13px] font-extrabold leading-tight min-[480px]:inline-flex md:rounded-2xl md:px-3 md:text-[14px]"
+            >
+              <QrCode
+                className="h-[18px] w-[18px] shrink-0 text-[var(--zark-accent)]"
+                aria-hidden="true"
+              />
+              <span className="hidden font-mono text-[12px] tracking-wider md:inline">
+                {room.code}
+              </span>
+            </button>
+          </div>
+        </div>
+
+        {/* Conditional Sub-Strip ONLY when Seat Picker is active or Wizard Table-only Bid Pill is needed */}
+        {showConditionalSubStrip && (
+          <div className="flex flex-wrap items-center justify-end gap-[6px] border-t border-[var(--zark-border)] pt-[4px]">
+            {activePack.modules.scoreSheet === 'wizard-bids' &&
+              !showHandPane &&
+              currentPlayer?.seat &&
+              tabletop && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    play('tap');
+                    setScoreboardOpen(true);
+                  }}
+                  className="btn-tactile btn-tactile-surface inline-flex min-h-[48px] min-w-[48px] items-center gap-1 rounded-xl px-[10px] py-[4px] font-mono text-[13px] font-extrabold leading-tight"
+                >
+                  {myWizardBid === null
+                    ? t.ux.setWizardBid
+                    : `${t.ux.bidProgressLabel} ${myWizardTricks}/${myWizardBid}`}
+                </button>
+              )}
+
+            {showSeatPicker && !isLudoMode && (
+              <button
+                type="button"
+                onClick={() => {
+                  play('tap');
+                  onSetShowSeatPicker(false);
+                }}
+                className="btn-tactile btn-tactile-gold inline-flex min-h-[48px] min-w-[48px] items-center rounded-xl px-[12px] py-[6px] text-[13px] font-extrabold leading-tight"
+              >
+                {t.tabletop.closeSeatPicker}
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* Main Content Area: Vertical Split in Portrait, Side-by-Side in Compact Landscape */}
+      <div
+        className={`flex flex-1 ${compactMobileBar ? 'gap-[4px]' : 'gap-1.5 sm:gap-2'} ${
+          lockSingleViewport ? 'min-h-0' : ''
+        } ${isCompactLandscape && isSplitLayout ? 'flex-row items-stretch' : 'flex-col'}`}
+      >
+        {/* Community Board / Table Pane */}
+        {showTablePane && (
+          <div className={tablePaneClass}>
+            {isLudoMode && tabletop?.ludo ? (
+              <div
+                className={`zark-wood-frame flex w-full flex-1 flex-col overflow-hidden rounded-2xl border-[3px] sm:rounded-3xl ${
+                  unlockLudoVerticalScroll ? '' : 'h-full min-h-0'
+                }`}
+              >
+                <LudoBoardSurface
+                  ludo={tabletop.ludo}
+                  dice={tabletop.dice}
+                  players={room.players}
+                  turnPlayerId={tabletop.turnPlayerId}
+                  compact={true}
+                  hideControls={showHandPane}
+                  minBoardSize={
+                    isPortraitLudoSplit
+                      ? 202
+                      : isLudoTableOnly
+                        ? isCompactLandscape
+                          ? 202
+                          : 240
+                        : undefined
+                  }
+                  onRollDice={onRollDice}
+                  onMovePawn={onMoveLudoPawn}
+                  onDragPawn={onDragLudoPawn}
+                  onAdvanceTurn={onAdvanceTurn}
+                  onNewRound={onNewRound}
+                />
+              </div>
+            ) : (
+              <AdaptiveTableCanvas
+                room={room}
+                currentPlayerId={currentPlayerId}
+                canSelfSeat={showSeatPicker}
+                compact={true}
+                fullHeight={!showSeatPicker}
+                mobileStripMode={true}
+                handCounts={tabletop?.handCounts ?? {}}
+                turnPlayerId={activePack.modules.turnTracker ? tabletop?.turnPlayerId : null}
+                chipsByPlayer={chipsByPlayer}
+                betsByPlayer={betsByPlayer}
+                tricksByPlayer={tricksByPlayer}
+                scoresByPlayer={scoresByPlayer}
+                bidsByPlayer={bidsByPlayer}
+                highlightedPlayerId={highlightedSeatPlayerId}
+                onClaimSeat={(edge) => {
+                  onClaimSeat(edge);
+                  onSetShowSeatPicker(false);
+                }}
+                onRemovePlayer={onRemovePlayer}
+              >
+                <CommunityTableSurface
+                  tabletop={tabletop}
+                  seatedPlayers={seatedPlayers}
+                  compact={true}
+                  controllingTvLive={phoneViewMode === 'table' && room.tableScreenCount > 0}
+                  hideTurnSpotlight={isSplitLayout}
+                  fourColorSuits={fourColorSuits}
+                  currentPlayerId={currentPlayerId}
+                  flatTableRotate={flatTableRotate}
+                  onToggleFlatTableRotate={handleToggleFlatTableRotate}
+                  onHighlightSeatPlayer={setHighlightedSeatPlayerId}
+                  onSpawnDeck={onSpawnDeck}
+                  onNewRound={onNewRound}
+                  onDealCards={onDealCards}
+                  onShuffleDeck={onShuffleDeck}
+                  onRecallAll={onRecallAll}
+                  onStartCardDrag={onStartCardDrag}
+                  onMoveCardDrag={onMoveCardDrag}
+                  onEndCardDrag={onEndCardDrag}
+                  onFlipCard={onFlipCard}
+                  onPullToHand={onPullToHand}
+                  onAdvanceTurn={onAdvanceTurn}
+                  onReverseDirection={onReverseDirection}
+                  onDealHoldemStage={onDealHoldemStage}
+                  onAwardPot={onAwardPot}
+                  onResetChips={onResetChips}
+                  onClaimTrick={onClaimTrick}
+                  onRollDice={onRollDice}
+                  onToggleDieLock={onToggleDieLock}
+                  onSetDiceCount={onSetDiceCount}
+                  turnDirection={tabletop?.turnDirection}
+                  roundNumber={tabletop?.roundNumber}
+                  seatedPlayerCount={seatedPlayers.length}
+                  canUndoLastSend={canUndoLastSend}
+                  undoCount={undoCount}
+                  onUndoLastSend={handleUndoLastSend}
+                  onOpenQr={onOpenQr}
+                  onNotify={onNotifyInfo}
+                />
+              </AdaptiveTableCanvas>
+            )}
+          </div>
+        )}
+
+        {/* Personal Ludo Controller OR Poker Chips + Private Card Hand Pane */}
+        {showHandPane && (
+          <div className={handPaneClass}>
+            {isLudoMode && tabletop?.ludo ? (
+              <LudoPhoneController
+                ludo={tabletop.ludo}
+                dice={tabletop.dice}
+                currentPlayer={currentPlayer}
+                players={room.players}
+                turnPlayerId={tabletop.turnPlayerId}
+                docked={isSplitLayout || isCompactLandscape}
+                turnPulseActive={turnPulseActive}
+                onClaimSeat={onClaimSeat}
+                onLeaveSeat={onLeaveSeat}
+                onRemovePlayer={onRemovePlayer}
+                onNewRound={onNewRound}
+                onRollDice={onRollDice}
+                onMovePawn={onMoveLudoPawn}
+                onAdvanceTurn={onAdvanceTurn}
+              />
+            ) : (
+              (() => {
+                const pokerChipTray =
+                  activePack.modules.chipsPot && currentPlayerId && tabletop ? (
+                    <PokerChipTray
+                      myChips={tabletop.chips[currentPlayerId] ?? 0}
+                      myBet={tabletop.playerBets[currentPlayerId] ?? 0}
+                      pot={tabletop.pot}
+                      compact={isSplitLayout || isCompactLandscape}
+                      disabled={!currentPlayer?.seat}
+                      onBet={onBetChips}
+                    />
+                  ) : null;
+                const placeHandBeforeChips = isSplitLayout && !isCompactLandscape;
+
+                return (
+                  <>
+                    {!placeHandBeforeChips && pokerChipTray}
+
+                    <PrivateHandTray
+                      currentPlayer={currentPlayer}
+                      hand={tabletop?.myHand ?? []}
+                      drawPileCount={tabletop?.drawPileCount ?? 0}
+                      fourColorSuits={fourColorSuits}
+                      wakeLockActive={wakeLockActive}
+                      showSeatPicker={showSeatPicker}
+                      rotateToSeat={flatTableRotate}
+                      compact={isSplitLayout || isCompactLandscape}
+                      activeGameId={tabletop?.activeGameId}
+                      turnPlayer={activeTurnPlayer}
+                      turnDirection={tabletop?.turnDirection}
+                      roundNumber={tabletop?.roundNumber}
+                      canAdvanceTurn={Boolean(
+                        activePack.modules.turnTracker && seatedPlayers.length > 0,
+                      )}
+                      canReverseDirection={Boolean(activePack.modules.reverseDirection)}
+                      onAdvanceTurn={onAdvanceTurn}
+                      onReverseDirection={onReverseDirection}
+                      canUndoLastSend={canUndoLastSend}
+                      undoCount={undoCount}
+                      onUndoLastSend={handleUndoLastSend}
+                      turnPulseActive={turnPulseActive}
+                      isWizardMode={activePack.modules.scoreSheet === 'wizard-bids'}
+                      myBid={myWizardBid}
+                      myTricks={myWizardTricks}
+                      onSetMyBid={
+                        currentPlayerId && currentPlayer?.seat
+                          ? (bid) => onSetBid(currentPlayerId, bid)
+                          : undefined
+                      }
+                      onOpenScoreboard={
+                        activePack.modules.scoreSheet ? () => setScoreboardOpen(true) : undefined
+                      }
+                      onToggleSeatPicker={() => onSetShowSeatPicker(!showSeatPicker)}
+                      onLeaveSeat={onLeaveSeat}
+                      onSendToCommunity={handlePlayerSendToCommunity}
+                      onPullFromDrawPile={() => onPullToHand({})}
+                      onFlipCard={onFlipCard}
+                      onReorderHand={onReorderHand}
+                      onSortHand={onSortHand}
+                    />
+
+                    {placeHandBeforeChips && pokerChipTray}
+                  </>
+                );
+              })()
+            )}
+          </div>
+        )}
+      </div>
+
+      {tabletop && activePack.modules.scoreSheet && (
+        <ScoreboardDrawer
+          open={scoreboardOpen}
+          mode={activePack.modules.scoreSheet}
+          players={room.players}
+          tabletop={tabletop}
+          onClose={() => setScoreboardOpen(false)}
+          onSetBid={onSetBid}
+          onAdjustScore={onAdjustScore}
+          onCommitWizardRound={onCommitWizardRound}
+        />
+      )}
+
+      <PhoneTvDealerSheet
+        open={tvDealerOpen}
+        onClose={() => setTvDealerOpen(false)}
+        context="tabletop"
+        room={room}
+        tabletop={tabletop}
+        currentPlayerId={currentPlayerId}
+        onSwitchToTableView={() => {
+          onSetShowSeatPicker(false);
+          setPhoneViewMode('table');
+        }}
+        onOpenPhoneQr={onOpenQr}
+        onDealCards={onDealCards}
+        onShuffleDeck={onShuffleDeck}
+        onNewRound={onNewRound}
+        onRecallAll={onRecallAll}
+        onSpawnDeck={onSpawnDeck}
+        onDealHoldemStage={onDealHoldemStage}
+        onAwardPot={onAwardPot}
+        onResetChips={onResetChips}
+        onClaimTrick={onClaimTrick}
+        onAdvanceTurn={onAdvanceTurn}
+        onRollDice={onRollDice}
+        onToggleDieLock={onToggleDieLock}
+        onSetDiceCount={onSetDiceCount}
+      />
+    </div>
+  );
+}

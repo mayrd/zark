@@ -163,7 +163,7 @@ export class LudoEngine {
     this.winnerPlayerId = null;
     this.lastCapture = undefined;
 
-    let activeCorners: LudoCorner[] = [];
+    let activeCorners: LudoCorner[];
     if (seatedPlayerIds.length === 0) {
       activeCorners = [0, 1, 2, 3];
     } else if (seatedPlayerIds.length === 1) {

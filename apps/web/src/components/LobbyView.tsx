@@ -2,15 +2,12 @@ import { useEffect, useRef, useState } from 'react';
 import {
   ArrowRightLeft,
   Check,
-  Clock,
   Copy,
-  Eye,
   Gamepad2,
   LayoutGrid,
   LogOut,
   Maximize2,
   Minimize2,
-  Pencil,
   Play,
   QrCode,
   RotateCcw,
@@ -26,13 +23,10 @@ import {
   EDGE_CAPACITY,
   GAME_PACKS,
   MAX_SEATED_PLAYERS,
-  PLAYER_AVATARS,
-  SEAT_ACCENTS,
   TABLE_EDGES,
   getSeatAccent,
   type DeviceRole,
   type GameCategory,
-  type GamePackDef,
   type GamePackId,
   type PlayerAvatarId,
   type RoomPlayer,
@@ -46,8 +40,9 @@ import { copyTextWithFallback, shareRoomInvite } from '../utils/shareInvite';
 import { AdaptiveTableCanvas } from './AdaptiveTableCanvas';
 import { PhoneTvDealerSheet } from './PhoneTvDealerSheet';
 import { TvPassiveLobby } from './TvPassiveLobby';
-import { GameCoverArt } from './art/GameCoverArt';
 import { PlayerAvatarIcon } from './art/PlayerAvatarIcon';
+import { GameLibrarySection } from './lobby/GameLibrarySection';
+import { LobbyRosterSection } from './lobby/LobbyRosterSection';
 
 export interface LobbyViewProps {
   room: RoomState;
@@ -78,16 +73,6 @@ const EDGE_ARROWS: Readonly<Record<TableEdge, string>> = {
   east: '→',
   west: '←',
 };
-
-type ReadinessKind = 'ready' | 'solo' | 'needs';
-
-function getPackReadiness(pack: GamePackDef, seatedCount: number): ReadinessKind {
-  if (seatedCount >= pack.minPlayers) return 'ready';
-  if ((seatedCount === 0 && pack.minPlayers === 1) || (seatedCount === 1 && pack.minPlayers > 1)) {
-    return 'solo';
-  }
-  return 'needs';
-}
 
 export function LobbyView({
   room,
@@ -177,9 +162,6 @@ export function LobbyView({
       : GAME_PACKS.filter((p) => p.category === selectedCategory);
 
   const formatEdgeLabel = (edge: TableEdge): string => `${EDGE_ARROWS[edge]} ${t.edges[edge]}`;
-
-  const formatDuration = (durationMinutes: string): string =>
-    durationMinutes === '∞' ? '∞' : `${durationMinutes} ${t.library.minutesUnit}`;
 
   const flashCopied = (kind: 'code' | 'link') => {
     setCopiedKind(kind);
@@ -719,147 +701,16 @@ export function LobbyView({
               )}
             </>
           ) : (
-            <div className="zark-panel flex min-w-0 flex-col gap-2.5 rounded-2xl border-2 p-3 backdrop-blur-md sm:gap-5 sm:rounded-3xl sm:p-5">
-              <div className="flex min-w-0 flex-col gap-2 sm:gap-3">
-                <div>
-                  <h2 className="font-display flex items-center gap-2 text-xl font-bold text-[var(--zark-text)] sm:gap-2.5 sm:text-2xl">
-                    <Gamepad2 className="h-6 w-6 shrink-0 text-[var(--zark-accent)] sm:h-7 sm:w-7" aria-hidden="true" />
-                    <span>{t.library.title}</span>
-                  </h2>
-                  <p className="zark-landscape-compact-hide mt-1 hidden text-sm text-[var(--zark-text-muted)] sm:block sm:text-base">
-                    {t.library.subtitle}
-                  </p>
-                </div>
-
-                {/* Horizontal Scrollable Category Rail (min-w-0 prevents page overflow) */}
-                <div
-                  className="w-full min-w-0 overflow-x-auto pb-1 sm:pb-1.5"
-                  role="group"
-                  aria-label={t.library.title}
-                >
-                  <div className="flex w-max min-w-full flex-nowrap gap-2 lg:w-full lg:flex-wrap">
-                    <button
-                      type="button"
-                      aria-pressed={selectedCategory === 'all'}
-                      onClick={() => {
-                        play('tap');
-                        setSelectedCategory('all');
-                      }}
-                      className={`btn-tactile min-h-[48px] min-w-[48px] shrink-0 whitespace-nowrap rounded-2xl px-4 py-2 text-sm font-extrabold ${
-                        selectedCategory === 'all' ? 'btn-tactile-gold' : 'btn-tactile-surface'
-                      }`}
-                    >
-                      {t.library.filterAll}
-                    </button>
-                    {CATEGORIES.map((cat) => (
-                      <button
-                        key={cat}
-                        type="button"
-                        aria-pressed={selectedCategory === cat}
-                        onClick={() => {
-                          play('tap');
-                          setSelectedCategory(cat);
-                        }}
-                        className={`btn-tactile min-h-[48px] min-w-[48px] shrink-0 whitespace-nowrap rounded-2xl px-4 py-2 text-sm font-extrabold ${
-                          selectedCategory === cat ? 'btn-tactile-gold' : 'btn-tactile-surface'
-                        }`}
-                      >
-                        {t.library.categories[cat]}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </div>
-
-              {/* Illustrated Game Box Cards Grid (3 cols on xl for Center Screen) */}
-              <div
-                className={`grid gap-4 sm:grid-cols-2 ${
-                  role === 'table' ? 'xl:grid-cols-3' : ''
-                }`}
-              >
-                {filteredPacks.map((pack) => {
-                  const copy = t.games[pack.id];
-                  const readiness = getPackReadiness(pack, seatedCount);
-                  const readinessLabel =
-                    readiness === 'ready'
-                      ? t.ux.readyToPlay
-                      : readiness === 'solo'
-                        ? t.ux.soloDemo
-                        : `${t.ux.needsPlayers} ${pack.minPlayers}`;
-                  const readinessClasses =
-                    readiness === 'ready'
-                      ? 'border-[var(--zark-secondary)] bg-[var(--zark-secondary-soft)] text-[var(--zark-text)]'
-                      : readiness === 'solo'
-                        ? 'border-[var(--zark-accent)] bg-[var(--zark-accent-soft)] text-[var(--zark-text)]'
-                        : 'border-[var(--zark-border-strong)] bg-[var(--zark-panel-solid)] text-[var(--zark-text-muted)]';
-
-                  return (
-                    <button
-                      key={pack.id}
-                      type="button"
-                      onClick={() => {
-                        play('card');
-                        onLaunchGame(pack.id);
-                      }}
-                      className="btn-tactile group flex min-w-0 flex-col justify-between overflow-hidden rounded-3xl border-2 border-b-[5px] border-[var(--zark-border)] bg-[var(--zark-panel-alt)] text-left shadow-lg hover:border-[var(--zark-accent)]"
-                    >
-                      {/* Handcrafted Box Cover Illustration */}
-                      <div className="relative h-24 w-full overflow-hidden border-b-2 border-[var(--zark-border)] sm:h-32">
-                        <GameCoverArt
-                          gameId={pack.id}
-                          className="h-full w-full transition duration-300 group-hover:scale-105"
-                        />
-                        <span className="absolute left-3 top-3 rounded-xl border border-white/40 bg-black/70 px-3 py-1 text-xs font-extrabold uppercase tracking-wide text-white backdrop-blur-sm">
-                          {t.library.categories[pack.category]}
-                        </span>
-                      </div>
-
-                      <div className="flex min-w-0 flex-1 flex-col justify-between p-3.5 sm:p-4">
-                        <div className="min-w-0">
-                          <div className="flex flex-wrap items-start justify-between gap-2">
-                            <h3 className="font-display min-w-0 text-xl font-bold leading-tight text-[var(--zark-text)]">
-                              {copy.title}
-                            </h3>
-                            <span
-                              className={`inline-flex shrink-0 items-center rounded-xl border px-2.5 py-1 text-xs font-extrabold ${readinessClasses}`}
-                            >
-                              {readinessLabel}
-                            </span>
-                          </div>
-                          <p className="mt-1.5 text-sm font-medium leading-relaxed text-[var(--zark-text-muted)]">
-                            {copy.description}
-                          </p>
-                        </div>
-
-                        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--zark-border)] pt-3">
-                          <span className="inline-flex flex-wrap items-center gap-3 text-sm font-bold text-[var(--zark-text-muted)]">
-                            <span className="inline-flex items-center gap-1 tabular-nums">
-                              <Users
-                                className="h-4 w-4 shrink-0 text-[var(--zark-accent)]"
-                                aria-hidden="true"
-                              />
-                              {pack.minPlayers}–{pack.maxPlayers}
-                            </span>
-                            <span className="inline-flex items-center gap-1 tabular-nums">
-                              <Clock
-                                className="h-4 w-4 shrink-0 text-[var(--zark-secondary)]"
-                                aria-hidden="true"
-                              />
-                              {formatDuration(pack.durationMinutes)}
-                            </span>
-                          </span>
-
-                          <span className="btn-tactile-gold inline-flex min-h-[48px] items-center gap-2 rounded-2xl px-4 py-2 text-sm font-extrabold">
-                            <Play className="h-4 w-4 shrink-0 fill-current" aria-hidden="true" />
-                            <span>{t.library.launchGame}</span>
-                          </span>
-                        </div>
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
+            <GameLibrarySection
+              role={role}
+              categories={CATEGORIES}
+              selectedCategory={selectedCategory}
+              onSelectCategory={setSelectedCategory}
+              filteredPacks={filteredPacks}
+              seatedCount={seatedCount}
+              onLaunchGame={onLaunchGame}
+              play={play}
+            />
           )}
         </section>
 
@@ -976,253 +827,26 @@ export function LobbyView({
           </div>
 
           {/* Connected Players Roster + Host Seat Controls + Collapsible Profile Editor */}
-          <div
-            className={
-              role === 'player'
-                ? 'lg:border-t-2 lg:border-[var(--zark-border)] lg:pt-4'
-                : 'border-t-2 border-[var(--zark-border)] pt-4'
-            }
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2 text-sm font-bold text-[var(--zark-text-muted)]">
-              <span>
-                {t.lobby.playersCount} ({seatedCount}/{MAX_SEATED_PLAYERS})
-              </span>
-              {role === 'player' && currentPlayer?.seat && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    play('tap');
-                    onLeaveSeat();
-                  }}
-                  className="inline-flex min-h-[48px] min-w-[48px] items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-bold text-[var(--zark-accent)] hover:underline"
-                >
-                  <Eye className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  <span>{t.lobby.moveToSpectator}</span>
-                </button>
-              )}
-            </div>
-
-            {room.players.length === 0 ? (
-              <p className="mt-2.5 text-sm text-[var(--zark-text-muted)]">
-                {t.lobby.waitingForPlayers}
-              </p>
-            ) : (
-              <div className="mt-3 flex flex-col gap-2.5">
-                {room.players.map((p) => {
-                  const accent = getSeatAccent(p.accentId);
-                  const isAway = p.presence === 'away';
-                  const isYou = p.id === currentPlayerId;
-                  const isAssignOpen = !showSeatMap && assigningPlayerId === p.id;
-                  const isSeatMapFocused = showSeatMap && seatMapSelectedPlayer?.id === p.id;
-                  const canRemoveAway = isAway && (role === 'table' || !isYou);
-
-                  return (
-                    <div
-                      key={p.id}
-                      className="rounded-2xl border-2 bg-[var(--zark-panel-alt)] p-2.5"
-                      style={{ borderColor: accent.hex }}
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex min-w-[min(100%,11rem)] flex-1 items-center gap-2.5">
-                          <div className="relative shrink-0">
-                            <PlayerAvatarIcon avatarId={p.avatarId} className="h-8 w-8" />
-                            <span
-                              className={`absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-[var(--zark-panel-alt)] ${
-                                isAway ? 'bg-[var(--zark-danger)]' : 'bg-[var(--zark-secondary)]'
-                              }`}
-                              aria-hidden="true"
-                            />
-                          </div>
-
-                          <div className="min-w-0 flex-1">
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              <span className="truncate text-sm font-bold text-[var(--zark-text)]">
-                                {p.name}
-                              </span>
-                              {isYou && (
-                                <span className="rounded-md border border-[var(--zark-accent)]/60 bg-[var(--zark-accent-soft)] px-1.5 py-0.5 text-[11px] font-extrabold text-[var(--zark-text)]">
-                                  {t.lobby.youBadge}
-                                </span>
-                              )}
-                            </div>
-
-                            <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                              {p.seat ? (
-                                <span className="inline-flex items-center rounded-lg border border-[var(--zark-border)] bg-[var(--zark-panel-solid)] px-2 py-0.5 text-xs font-extrabold text-[var(--zark-text)]">
-                                  {formatEdgeLabel(p.seat.edge)}
-                                </span>
-                              ) : (
-                                <span className="inline-flex items-center gap-1 rounded-lg border border-[var(--zark-border)] bg-[var(--zark-panel-solid)] px-2 py-0.5 text-xs font-bold text-[var(--zark-text-muted)]">
-                                  <Eye className="h-3 w-3 shrink-0" aria-hidden="true" />
-                                  <span>{t.lobby.spectatorsCount}</span>
-                                </span>
-                              )}
-
-                              {isAway && (
-                                <span className="inline-flex items-center rounded-lg border border-[var(--zark-danger)] bg-[var(--zark-danger-soft)] px-2 py-0.5 text-xs font-extrabold text-[var(--zark-text)]">
-                                  {t.ux.awayBadge}
-                                </span>
-                              )}
-                            </div>
-                          </div>
-                        </div>
-
-                        <div className="flex min-w-0 max-w-full flex-wrap items-center gap-1.5">
-                          <button
-                            type="button"
-                            aria-label={`${t.ux.assignSeat}: ${p.name}`}
-                            aria-expanded={!showSeatMap ? isAssignOpen : undefined}
-                            aria-pressed={showSeatMap ? isSeatMapFocused : undefined}
-                            onClick={() => {
-                                  play('tap');
-                                  if (showSeatMap) {
-                                    setAssigningPlayerId(p.id);
-                                  } else {
-                                    setAssigningPlayerId((prev) => (prev === p.id ? null : p.id));
-                                  }
-                                }}
-                                className={`btn-tactile inline-flex min-h-[48px] min-w-[48px] max-w-full items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-extrabold leading-tight ${
-                                  isAssignOpen || isSeatMapFocused
-                                    ? 'btn-tactile-gold'
-                                    : 'btn-tactile-surface'
-                                }`}
-                              >
-                                <ArrowRightLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
-                                <span className="min-w-0 break-words">{t.ux.assignSeat}</span>
-                              </button>
-
-                            {canRemoveAway && (
-                              <button
-                                type="button"
-                                aria-label={`${t.ux.removeAwayPlayer}: ${p.name}`}
-                                title={t.ux.removeAwayPlayer}
-                                onClick={() => {
-                                  play('tap');
-                                  removePlayer(p.id);
-                                }}
-                                className="btn-tactile inline-flex min-h-[48px] min-w-[48px] items-center justify-center rounded-xl border-2 border-[var(--zark-danger)] bg-[var(--zark-danger-soft)] px-2.5 text-[var(--zark-danger)] hover:brightness-105"
-                              >
-                                <UserX className="h-5 w-5 shrink-0" aria-hidden="true" />
-                              </button>
-                            )}
-                          </div>
-                      </div>
-
-                      {/* Expandable Host Seat Reassignment Tray */}
-                      {isAssignOpen && (
-                        <div className="mt-2.5 border-t border-[var(--zark-border)] pt-2.5">
-                          {renderHostSeatEdgeGrid(p)}
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-
-            {/* Collapsible Quick Profile Editor for Joined Player */}
-            {role === 'player' && currentPlayer && (
-              <div className="mt-4 border-t border-[var(--zark-border)] pt-3.5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex min-w-[min(100%,10rem)] flex-1 items-center gap-2.5">
-                    <PlayerAvatarIcon
-                      avatarId={currentPlayer.avatarId}
-                      className="h-9 w-9 shrink-0"
-                    />
-                    <span className="min-w-0 truncate text-sm font-bold text-[var(--zark-text)]">
-                      {currentPlayer.name}
-                    </span>
-                    <span
-                      className="h-4 w-4 shrink-0 rounded-full border-2 border-[var(--zark-panel-solid)] ring-1 ring-[var(--zark-border-strong)]"
-                      style={{ backgroundColor: getSeatAccent(currentPlayer.accentId).hex }}
-                      aria-hidden="true"
-                    />
-                  </div>
-
-                  <button
-                    type="button"
-                    aria-expanded={editingProfile}
-                    onClick={() => {
-                      play('tap');
-                      setEditingProfile((v) => !v);
-                    }}
-                    className={`btn-tactile inline-flex min-h-[48px] min-w-[48px] shrink-0 items-center justify-center gap-1.5 rounded-2xl px-3.5 py-2 text-xs font-extrabold sm:text-sm ${
-                      editingProfile ? 'btn-tactile-gold' : 'btn-tactile-surface'
-                    }`}
-                  >
-                    <Pencil className="h-4 w-4 shrink-0" aria-hidden="true" />
-                    <span>{editingProfile ? t.ux.hideProfile : t.ux.editProfile}</span>
-                  </button>
-                </div>
-
-                {editingProfile && (
-                  <div className="mt-3.5 space-y-3.5">
-                    <div>
-                      <p className="mb-2 text-xs font-extrabold uppercase tracking-wider text-[var(--zark-text-muted)]">
-                        {t.avatars.pickerLabel}
-                      </p>
-                      <div className="grid grid-cols-[repeat(auto-fit,minmax(48px,1fr))] gap-1.5 sm:gap-2">
-                        {PLAYER_AVATARS.map((av) => {
-                          const selected = (currentPlayer.avatarId ?? 'fox') === av.id;
-                          return (
-                            <button
-                              key={av.id}
-                              type="button"
-                              aria-label={t.avatars[av.id]}
-                              aria-pressed={selected}
-                              title={t.avatars[av.id]}
-                              onClick={() => {
-                                play('tap');
-                                onUpdateAvatar(av.id);
-                              }}
-                              className={`btn-tactile flex min-h-[48px] min-w-[48px] w-full items-center justify-center rounded-xl border-2 p-1.5 transition ${
-                                selected
-                                  ? 'border-[var(--zark-accent)] bg-[var(--zark-accent-soft)] ring-2 ring-[var(--zark-accent)]/40'
-                                  : 'border-[var(--zark-border)] bg-[var(--zark-panel-alt)] hover:border-[var(--zark-accent)]/60'
-                              }`}
-                            >
-                              <PlayerAvatarIcon avatarId={av.id} className="h-8 w-8 shrink-0" />
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-
-                    <div className="flex flex-wrap gap-2">
-                      {SEAT_ACCENTS.map((accent) => {
-                        const selected = currentPlayer.accentId === accent.id;
-                        const accentName = t.accents[accent.id] ?? accent.label;
-                        return (
-                          <button
-                            key={accent.id}
-                            type="button"
-                            aria-label={accentName}
-                            aria-pressed={selected}
-                            title={accentName}
-                            onClick={() => {
-                              play('tap');
-                              onUpdateAccent(accent.id);
-                            }}
-                            className={`btn-tactile flex min-h-[48px] min-w-[48px] items-center justify-center rounded-2xl border-2 transition ${
-                              selected
-                                ? 'border-[var(--zark-accent)] bg-[var(--zark-accent-soft)] ring-2 ring-[var(--zark-accent)]/40'
-                                : 'border-[var(--zark-border)] bg-[var(--zark-panel-solid)] hover:border-[var(--zark-accent)]/60'
-                            }`}
-                          >
-                            <span
-                              className="h-7 w-7 rounded-full border-2 border-[var(--zark-panel-solid)] ring-1 ring-[var(--zark-border-strong)] shadow"
-                              style={{ backgroundColor: accent.hex }}
-                              aria-hidden="true"
-                            />
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
+          <LobbyRosterSection
+            room={room}
+            role={role}
+            currentPlayer={currentPlayer}
+            currentPlayerId={currentPlayerId}
+            seatedCount={seatedCount}
+            showSeatMap={showSeatMap}
+            assigningPlayerId={assigningPlayerId}
+            seatMapSelectedPlayer={seatMapSelectedPlayer}
+            editingProfile={editingProfile}
+            onToggleEditingProfile={() => setEditingProfile((v) => !v)}
+            onSelectAssignPlayer={setAssigningPlayerId}
+            onLeaveSeat={onLeaveSeat}
+            onRemovePlayer={removePlayer}
+            onUpdateAccent={onUpdateAccent}
+            onUpdateAvatar={onUpdateAvatar}
+            formatEdgeLabel={formatEdgeLabel}
+            renderHostSeatEdgeGrid={renderHostSeatEdgeGrid}
+            play={play}
+          />
         </section>
       </div>
 

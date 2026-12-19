@@ -3,12 +3,10 @@ import {
   EDGE_CAPACITY,
   MAX_SEATED_PLAYERS,
   PLAYER_AVATARS,
-  PLAYER_AVATAR_IDS,
   SEAT_ACCENTS,
   TABLE_EDGES,
   createDefaultTvDisplay,
   extractInitials,
-  normalizeAvatarId,
   normalizeLocale,
   normalizeRoomCode,
   type CardBackStyle,
@@ -23,113 +21,37 @@ import {
   type RoomJoinPayload,
   type RoomLookupResponse,
   type RoomPhase,
-  type RoomPlayer,
   type RoomSessionResponse,
   type RoomState,
   type SeatPosition,
-  type SupportedLocale,
   type TableEdge,
   type TabletopActionResponse,
   type TabletopClientState,
-  type TvDisplaySettings,
   type TvDisplayUpdatePayload,
-  type TvOverlayKind,
-  type TvThemeId,
 } from '@zark/shared';
 import type { ZarkDatabase } from './db.js';
-import { TabletopEngine, type PersistedTabletopState } from './tabletopEngine.js';
+import {
+  hydratePersistedRoom,
+  serializePersistedRoom,
+  serializePublicRoom as buildPublicRoom,
+  type InternalPlayer,
+  type InternalRoom,
+} from './roomPersistence.js';
+import {
+  VALID_ACCENT_IDS,
+  VALID_AVATAR_IDS,
+  VALID_TV_OVERLAYS,
+  VALID_TV_THEMES,
+  clampScale,
+  sanitizePlayerName,
+} from './roomSanitizers.js';
+import { TabletopEngine } from './tabletopEngine.js';
 import { generateWordPairCode } from './wordCodes.js';
-
-interface InternalPlayer extends RoomPlayer {
-  token: string;
-  socketIds: Set<string>;
-}
-
-interface InternalRoom {
-  code: string;
-  locale: SupportedLocale;
-  phase: RoomPhase;
-  createdAt: number;
-  updatedAt: number;
-  players: Map<string, InternalPlayer>;
-  tableSocketIds: Set<string>;
-  tabletop: TabletopEngine;
-  tvDisplay: TvDisplaySettings;
-  tvPairCode: string | null;
-}
-
-interface PersistedRoomPayload {
-  code: string;
-  locale?: SupportedLocale;
-  phase: RoomPhase;
-  createdAt: number;
-  updatedAt: number;
-  players: Array<{
-    id: string;
-    token: string;
-    name: string;
-    initials: string;
-    accentId: string;
-    avatarId?: PlayerAvatarId;
-    seat: SeatPosition | null;
-    joinedAt: number;
-  }>;
-  tabletop?: PersistedTabletopState;
-  tvDisplay?: Partial<TvDisplaySettings>;
-}
 
 export interface SocketBinding {
   code: string;
   role: DeviceRole;
   playerId?: string;
-}
-
-const VALID_ACCENT_IDS = new Set(SEAT_ACCENTS.map((a) => a.id));
-const VALID_AVATAR_IDS = new Set<string>(PLAYER_AVATAR_IDS);
-const VALID_TV_THEMES = new Set<TvThemeId>(['walnut', 'sunlit', 'midnight']);
-const VALID_TV_OVERLAYS = new Set<TvOverlayKind>(['none', 'qr', 'scoreboard']);
-
-function clampScale(value: number, min: number, max: number): number {
-  return Math.round(Math.max(min, Math.min(max, value)) * 100) / 100;
-}
-
-function sanitizeTvDisplay(
-  raw: Partial<TvDisplaySettings> | undefined,
-  fallbackLocale: SupportedLocale,
-): TvDisplaySettings {
-  const base = createDefaultTvDisplay(fallbackLocale, false);
-  if (!raw) return base;
-  return {
-    cleanMode: typeof raw.cleanMode === 'boolean' ? raw.cleanMode : base.cleanMode,
-    theme: raw.theme && VALID_TV_THEMES.has(raw.theme) ? raw.theme : base.theme,
-    locale: raw.locale ? normalizeLocale(raw.locale) : base.locale,
-    itemScale:
-      typeof raw.itemScale === 'number' && Number.isFinite(raw.itemScale)
-        ? clampScale(raw.itemScale, 0.75, 2.0)
-        : base.itemScale,
-    textScale:
-      typeof raw.textScale === 'number' && Number.isFinite(raw.textScale)
-        ? clampScale(raw.textScale, 0.85, 1.6)
-        : base.textScale,
-    fourColorSuits:
-      typeof raw.fourColorSuits === 'boolean' ? raw.fourColorSuits : base.fourColorSuits,
-    flatTableRotate:
-      typeof raw.flatTableRotate === 'boolean' ? raw.flatTableRotate : base.flatTableRotate,
-    muted: typeof raw.muted === 'boolean' ? raw.muted : base.muted,
-    activeOverlay:
-      raw.activeOverlay && VALID_TV_OVERLAYS.has(raw.activeOverlay)
-        ? raw.activeOverlay
-        : base.activeOverlay,
-    revision:
-      typeof raw.revision === 'number' && Number.isInteger(raw.revision) && raw.revision >= 0
-        ? raw.revision
-        : base.revision,
-  };
-}
-
-function sanitizePlayerName(raw?: string): string {
-  const cleaned = (raw ?? '').trim().replace(/\s+/g, ' ').slice(0, 24);
-  return cleaned;
 }
 
 export class RoomManager {
@@ -1363,52 +1285,11 @@ export class RoomManager {
   }
 
   private serializePublicRoom(room: InternalRoom): RoomState {
-    const players: RoomPlayer[] = Array.from(room.players.values())
-      .sort((a, b) => a.joinedAt - b.joinedAt)
-      .map((p) => ({
-        id: p.id,
-        name: p.name,
-        initials: p.initials,
-        accentId: p.accentId,
-        avatarId: p.avatarId ?? 'fox',
-        seat: p.seat ? { ...p.seat } : null,
-        presence: p.presence,
-        joinedAt: p.joinedAt,
-      }));
-
-    return {
-      code: room.code,
-      locale: room.locale,
-      phase: room.phase,
-      createdAt: room.createdAt,
-      updatedAt: room.updatedAt,
-      players,
-      tableScreenCount: room.tableSocketIds.size,
-      tvDisplay: { ...room.tvDisplay },
-      tvPairCode: room.tvPairCode,
-    };
+    return buildPublicRoom(room);
   }
 
   private persistRoom(room: InternalRoom): void {
-    const payload: PersistedRoomPayload = {
-      code: room.code,
-      locale: room.locale,
-      phase: room.phase,
-      createdAt: room.createdAt,
-      updatedAt: room.updatedAt,
-      players: Array.from(room.players.values()).map((p) => ({
-        id: p.id,
-        token: p.token,
-        name: p.name,
-        initials: p.initials,
-        accentId: p.accentId,
-        avatarId: p.avatarId,
-        seat: p.seat,
-        joinedAt: p.joinedAt,
-      })),
-      tabletop: room.tabletop.serialize(),
-      tvDisplay: { ...room.tvDisplay },
-    };
+    const payload = serializePersistedRoom(room);
     this.database.saveRoomSnapshot(room.code, JSON.stringify(payload), room.updatedAt);
   }
 
@@ -1416,35 +1297,8 @@ export class RoomManager {
     const snapshots = this.database.loadAllRoomSnapshots();
     for (const snap of snapshots) {
       try {
-        const parsed = JSON.parse(snap.stateJson) as PersistedRoomPayload;
-        const locale = normalizeLocale(parsed.locale);
-        const players = new Map<string, InternalPlayer>();
-        for (const p of parsed.players) {
-          players.set(p.id, {
-            id: p.id,
-            token: p.token,
-            name: p.name,
-            initials: p.initials,
-            accentId: p.accentId,
-            avatarId: normalizeAvatarId(p.avatarId),
-            seat: p.seat,
-            presence: 'away',
-            joinedAt: p.joinedAt,
-            socketIds: new Set(),
-          });
-        }
-        this.rooms.set(parsed.code, {
-          code: parsed.code,
-          locale,
-          phase: parsed.phase,
-          createdAt: parsed.createdAt,
-          updatedAt: parsed.updatedAt,
-          players,
-          tableSocketIds: new Set(),
-          tabletop: new TabletopEngine(parsed.tabletop),
-          tvDisplay: sanitizeTvDisplay(parsed.tvDisplay, locale),
-          tvPairCode: null,
-        });
+        const room = hydratePersistedRoom(snap.stateJson);
+        this.rooms.set(room.code, room);
       } catch {
         // Ignore corrupted snapshot rows rather than crashing boot
       }

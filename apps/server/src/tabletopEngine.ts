@@ -1,187 +1,38 @@
-import crypto from 'node:crypto';
 import {
-  CARD_SUITS,
-  DOPPELKOPF_RANKS,
-  SKAT_32_RANKS,
-  STANDARD_52_RANKS,
   compareCardFaces,
   getGamePack,
   type CardBackStyle,
-  type CardFace,
   type CardLiveMovedEvent,
-  type ColorCardColor,
-  type ColorCardValue,
   type DeckPreset,
   type DeviceRole,
-  type DiceState,
   type GamePackId,
   type HoldemStage,
-  type LudoBoardState,
   type LudoPosition,
-  type PrivateHandCard,
-  type PublicCommunityCard,
   type ScoreRoundEntry,
   type TableEdge,
   type TabletopActionResponse,
   type TabletopClientState,
 } from '@zark/shared';
 import { DiceEngine, LudoEngine } from './boardEngine.js';
+import {
+  buildFacesForPreset,
+  clamp,
+  edgeBaseRotation,
+  organicJitter,
+  shuffleInPlace,
+} from './engines/deckBuilder.js';
+import {
+  projectTabletopForClient,
+  serializeTabletopState,
+  type InternalCard,
+  type PersistedTabletopState,
+} from './engines/tabletopProjection.js';
 
-export interface InternalCard {
-  id: string;
-  face: CardFace;
-  backStyle: CardBackStyle;
-  zone: 'community' | 'hand' | 'won_trick';
-  ownerPlayerId: string | null;
-  faceUp: boolean;
-  x: number;
-  y: number;
-  rotation: number;
-  zIndex: number;
-  handOrder: number;
-  lastOriginEdge?: TableEdge;
-  lockedBySocketId?: string;
-  lockedByPlayerId?: string | null;
-  lockedByAccentId?: string;
-}
-
-export interface PersistedTabletopState {
-  activeGameId?: GamePackId;
-  deckPreset: DeckPreset;
-  backStyle: CardBackStyle;
-  roundNumber?: number;
-  turnPlayerId?: string | null;
-  turnDirection?: 1 | -1;
-  chips?: Record<string, number>;
-  pot?: number;
-  playerBets?: Record<string, number>;
-  holdemStage?: HoldemStage;
-  tricks?: Record<string, number>;
-  bids?: Record<string, number | null>;
-  scores?: Record<string, number>;
-  scoreHistory?: ScoreRoundEntry[];
-  dice?: DiceState;
-  ludo?: LudoBoardState | null;
-  nextZIndex: number;
-  updatedAt: number;
-  cards: Array<Omit<InternalCard, 'lockedBySocketId' | 'lockedByPlayerId' | 'lockedByAccentId'>>;
-}
+export type { InternalCard, PersistedTabletopState };
 
 const DEFAULT_DRAW_X = 0.24;
 const DEFAULT_DRAW_Y = 0.5;
 const DRAW_PILE_RADIUS = 0.14;
-const COLOR_SUITS: readonly Exclude<ColorCardColor, 'wild'>[] = ['red', 'blue', 'green', 'yellow'];
-const COLOR_DUPLICATED_VALUES: readonly Exclude<ColorCardValue, '0' | 'wild' | '+4'>[] = [
-  '1',
-  '2',
-  '3',
-  '4',
-  '5',
-  '6',
-  '7',
-  '8',
-  '9',
-  'skip',
-  'reverse',
-  '+2',
-];
-
-function clamp(value: number, min: number, max: number): number {
-  return Math.max(min, Math.min(max, value));
-}
-
-function organicJitter(maxAbsDeg: number = 4): number {
-  return (crypto.randomInt(maxAbsDeg * 20 + 1) - maxAbsDeg * 10) / 10;
-}
-
-function edgeBaseRotation(edge: TableEdge | null | undefined, rotateToSeat: boolean): number {
-  if (!rotateToSeat || !edge) return 0;
-  switch (edge) {
-    case 'north':
-      return 180;
-    case 'east':
-      return -90;
-    case 'west':
-      return 90;
-    case 'south':
-    default:
-      return 0;
-  }
-}
-
-function buildFacesForPreset(preset: DeckPreset): CardFace[] {
-  const faces: CardFace[] = [];
-
-  switch (preset) {
-    case 'standard-52': {
-      for (const suit of CARD_SUITS) {
-        for (const rank of STANDARD_52_RANKS) {
-          faces.push({ kind: 'standard', suit, rank });
-        }
-      }
-      break;
-    }
-    case 'skat-32': {
-      for (const suit of CARD_SUITS) {
-        for (const rank of SKAT_32_RANKS) {
-          faces.push({ kind: 'standard', suit, rank });
-        }
-      }
-      break;
-    }
-    case 'doppelkopf-40': {
-      for (let copy = 0; copy < 2; copy++) {
-        for (const suit of CARD_SUITS) {
-          for (const rank of DOPPELKOPF_RANKS) {
-            faces.push({ kind: 'standard', suit, rank });
-          }
-        }
-      }
-      break;
-    }
-    case 'rummy-110': {
-      for (let copy = 0; copy < 2; copy++) {
-        for (const suit of CARD_SUITS) {
-          for (const rank of STANDARD_52_RANKS) {
-            faces.push({ kind: 'standard', suit, rank });
-          }
-        }
-      }
-      for (let j = 1; j <= 6; j++) {
-        faces.push({ kind: 'joker', variant: j });
-      }
-      break;
-    }
-    case 'color-match-108': {
-      for (const color of COLOR_SUITS) {
-        faces.push({ kind: 'color', color, value: '0' });
-        for (const value of COLOR_DUPLICATED_VALUES) {
-          faces.push({ kind: 'color', color, value });
-          faces.push({ kind: 'color', color, value });
-        }
-      }
-      for (let i = 0; i < 4; i++) {
-        faces.push({ kind: 'color', color: 'wild', value: 'wild' });
-        faces.push({ kind: 'color', color: 'wild', value: '+4' });
-      }
-      break;
-    }
-    case 'wizard-60': {
-      for (const suit of CARD_SUITS) {
-        for (const rank of STANDARD_52_RANKS) {
-          faces.push({ kind: 'standard', suit, rank });
-        }
-      }
-      for (let i = 1; i <= 4; i++) {
-        faces.push({ kind: 'wizard', variant: i });
-        faces.push({ kind: 'jester', variant: i });
-      }
-      break;
-    }
-  }
-
-  return faces;
-}
 
 export class TabletopEngine {
   private activeGameId: GamePackId = 'sandbox';
@@ -430,7 +281,7 @@ export class TabletopEngine {
 
     const anchor = this.getDrawAnchor();
     const rawFaces = buildFacesForPreset(preset);
-    this.shuffleInPlace(rawFaces);
+    shuffleInPlace(rawFaces);
 
     rawFaces.forEach((face, idx) => {
       const id = `c_${idx + 1}_${preset}`;
@@ -796,7 +647,7 @@ export class TabletopEngine {
     const pileCards = faceDownCommunity.filter((c) => this.isNearDrawPile(c));
     const target = pileCards.length > 0 ? pileCards : faceDownCommunity;
 
-    this.shuffleInPlace(target);
+    shuffleInPlace(target);
     target.forEach((card, idx) => {
       const stackOffset = Math.min(idx, 12) * 0.0008;
       card.x = clamp(anchor.x - stackOffset, 0.06, 0.94);
@@ -818,7 +669,7 @@ export class TabletopEngine {
 
     const anchor = this.getDrawAnchor();
     const allCards = Array.from(this.cards.values());
-    this.shuffleInPlace(allCards);
+    shuffleInPlace(allCards);
     this.nextZIndex = 1;
     this.holdemStage = 'preflop';
 
@@ -1225,122 +1076,58 @@ export class TabletopEngine {
   }
 
   projectForClient(role: DeviceRole, viewerPlayerId?: string): TabletopClientState {
-    const communityCards: PublicCommunityCard[] = [];
-    const myHand: PrivateHandCard[] = [];
-    const handCounts: Record<string, number> = {};
-    let drawPileCount = 0;
-
-    for (const card of this.cards.values()) {
-      if (card.zone === 'community') {
-        if (!card.faceUp && this.isNearDrawPile(card)) {
-          drawPileCount++;
-        }
-        const projected: PublicCommunityCard = {
-          id: card.id,
-          faceUp: card.faceUp,
-          backStyle: card.backStyle,
-          x: card.x,
-          y: card.y,
-          rotation: card.rotation,
-          zIndex: card.zIndex,
-          lastOriginEdge: card.lastOriginEdge,
-        };
-        if (card.faceUp) {
-          projected.face = { ...card.face };
-        }
-        if (card.lockedByAccentId) {
-          projected.lockedBy = {
-            playerId: card.lockedByPlayerId ?? null,
-            accentId: card.lockedByAccentId,
-          };
-        }
-        communityCards.push(projected);
-      } else if (card.zone === 'hand' && card.ownerPlayerId) {
-        handCounts[card.ownerPlayerId] = (handCounts[card.ownerPlayerId] ?? 0) + 1;
-        if (role === 'player' && viewerPlayerId && card.ownerPlayerId === viewerPlayerId) {
-          myHand.push({
-            id: card.id,
-            face: { ...card.face },
-            backStyle: card.backStyle,
-            faceUp: card.faceUp,
-            handOrder: card.handOrder,
-          });
-        }
-      }
-    }
-
-    communityCards.sort((a, b) => a.zIndex - b.zIndex);
-    myHand.sort((a, b) => a.handOrder - b.handOrder);
-
-    const diceState = this.diceEngine.serialize();
-    const ludoState = this.ludoEngine
-      ? this.ludoEngine.project(this.turnPlayerId, this.diceEngine.getActiveRollValue())
-      : null;
-
-    return {
-      activeGameId: this.activeGameId,
-      deckPreset: this.deckPreset,
-      roundNumber: this.roundNumber,
-      turnPlayerId: this.turnPlayerId,
-      turnDirection: this.turnDirection,
-      communityCards,
-      myHand,
-      handCounts,
-      drawPileCount,
-      chips: { ...this.chips },
-      pot: this.pot,
-      playerBets: { ...this.playerBets },
-      holdemStage: this.holdemStage,
-      tricks: { ...this.tricks },
-      bids: { ...this.bids },
-      scores: { ...this.scores },
-      scoreHistory: this.scoreHistory.map((entry) => ({
-        round: entry.round,
-        deltas: { ...entry.deltas },
-        bids: entry.bids ? { ...entry.bids } : undefined,
-        tricks: entry.tricks ? { ...entry.tricks } : undefined,
-      })),
-      dice: diceState,
-      ludo: ludoState,
-      updatedAt: this.updatedAt,
-    };
+    return projectTabletopForClient(
+      {
+        activeGameId: this.activeGameId,
+        deckPreset: this.deckPreset,
+        backStyle: this.backStyle,
+        roundNumber: this.roundNumber,
+        turnPlayerId: this.turnPlayerId,
+        turnDirection: this.turnDirection,
+        chips: this.chips,
+        pot: this.pot,
+        playerBets: this.playerBets,
+        holdemStage: this.holdemStage,
+        tricks: this.tricks,
+        bids: this.bids,
+        scores: this.scores,
+        scoreHistory: this.scoreHistory,
+        dice: this.diceEngine.serialize(),
+        ludo: this.ludoEngine
+          ? this.ludoEngine.project(this.turnPlayerId, this.diceEngine.getActiveRollValue())
+          : null,
+        nextZIndex: this.nextZIndex,
+        updatedAt: this.updatedAt,
+        cards: this.cards.values(),
+      },
+      (card) => this.isNearDrawPile(card),
+      role,
+      viewerPlayerId,
+    );
   }
 
   serialize(): PersistedTabletopState {
-    return {
+    return serializeTabletopState({
       activeGameId: this.activeGameId,
       deckPreset: this.deckPreset,
       backStyle: this.backStyle,
       roundNumber: this.roundNumber,
       turnPlayerId: this.turnPlayerId,
       turnDirection: this.turnDirection,
-      chips: { ...this.chips },
+      chips: this.chips,
       pot: this.pot,
-      playerBets: { ...this.playerBets },
+      playerBets: this.playerBets,
       holdemStage: this.holdemStage,
-      tricks: { ...this.tricks },
-      bids: { ...this.bids },
-      scores: { ...this.scores },
+      tricks: this.tricks,
+      bids: this.bids,
+      scores: this.scores,
       scoreHistory: this.scoreHistory,
       dice: this.diceEngine.serialize(),
       ludo: this.ludoEngine ? this.ludoEngine.project(this.turnPlayerId, null) : null,
       nextZIndex: this.nextZIndex,
       updatedAt: this.updatedAt,
-      cards: Array.from(this.cards.values()).map((c) => ({
-        id: c.id,
-        face: { ...c.face },
-        backStyle: c.backStyle,
-        zone: c.zone,
-        ownerPlayerId: c.ownerPlayerId,
-        faceUp: c.faceUp,
-        x: c.x,
-        y: c.y,
-        rotation: c.rotation,
-        zIndex: c.zIndex,
-        handOrder: c.handOrder,
-        lastOriginEdge: c.lastOriginEdge,
-      })),
-    };
+      cards: this.cards.values(),
+    });
   }
 
   private getDrawCandidates(): InternalCard[] {
@@ -1383,14 +1170,5 @@ export class TabletopEngine {
     card.lockedBySocketId = undefined;
     card.lockedByPlayerId = undefined;
     card.lockedByAccentId = undefined;
-  }
-
-  private shuffleInPlace<T>(items: T[]): void {
-    for (let i = items.length - 1; i > 0; i--) {
-      const j = crypto.randomInt(i + 1);
-      const tmp = items[i]!;
-      items[i] = items[j]!;
-      items[j] = tmp;
-    }
   }
 }

@@ -12,20 +12,15 @@ import {
   ArrowDown,
   ArrowLeftRight,
   ArrowUp,
-  ArrowUpDown,
   ChevronLeft,
   ChevronRight,
   Eye,
   EyeOff,
-  GalleryHorizontalEnd,
-  LayoutGrid,
   MapPin,
   Minus,
   Plus,
-  Send,
   Sparkles,
   Undo2,
-  X,
 } from 'lucide-react';
 import {
   getSeatAccent,
@@ -40,6 +35,8 @@ import { useI18n } from '../i18n';
 import type { TranslationDict } from '../i18n/types';
 import { PlayingCard } from './PlayingCard';
 import { PlayerAvatarIcon } from './art/PlayerAvatarIcon';
+import { HandActionBar } from './tabletop/HandActionBar';
+import { HandCardSlot } from './tabletop/HandCardSlot';
 
 export interface PrivateHandTrayProps {
   currentPlayer: RoomPlayer | null;
@@ -934,70 +931,38 @@ export function PrivateHandTray({
       activeCardDrag?.phase === 'vertical-throw' && activeCardDrag.cardId === card.id;
     const isSelected = validSelectedIds.includes(card.id);
     const isRecentlyDrawn = !isSelected && !isDraggingThis && recentCardIdSet.has(card.id);
-    const centerIndex = (totalCount - 1) / 2;
-    const fanAngle = enableFan
-      ? Math.max(-maxFanAngleDeg, Math.min(maxFanAngleDeg, (index - centerIndex) * fanStepDeg))
-      : 0;
-    const fanDropY = enableFan
-      ? Math.min(maxFanDrop, Math.abs(index - centerIndex) * 1.2)
-      : 0;
-    const ty = isSelected ? -selectedLiftPx : fanDropY;
 
     return (
-      <div
+      <HandCardSlot
         key={card.id}
-        role="button"
-        tabIndex={privacyShield ? -1 : 0}
-        aria-pressed={isSelected}
-        aria-label={getCardAriaLabel(card, t)}
-        data-hand-card-id={card.id}
-        data-selected={isSelected ? 'true' : 'false'}
-        data-newly-drawn={isRecentlyDrawn ? 'true' : undefined}
-        onPointerDown={(e) => handleCardPointerDown(e, card.id)}
+        card={card}
+        index={index}
+        totalCount={totalCount}
+        rowOverlapPx={rowOverlapPx}
+        enableFan={enableFan}
+        isDraggingThis={isDraggingThis}
+        isSelected={isSelected}
+        isRecentlyDrawn={isRecentlyDrawn}
+        privacyShield={privacyShield}
+        ariaLabel={getCardAriaLabel(card, t)}
+        maxFanAngleDeg={maxFanAngleDeg}
+        fanStepDeg={fanStepDeg}
+        maxFanDrop={maxFanDrop}
+        selectedLiftPx={selectedLiftPx}
+        scaledW={scaledW}
+        scaledH={scaledH}
+        handCardScale={handCardScale}
+        fourColorSuits={fourColorSuits}
+        hiddenPlayLabel={t.tabletop.hiddenPlayBadge}
+        newBadgeLabel={t.ux.newCardBadge}
+        cardSize={cardSize}
+        dragAccentId={currentPlayer?.accentId ?? 'amber'}
+        onPointerDown={handleCardPointerDown}
         onPointerMove={handleCardPointerMove}
         onPointerUp={(e) => handleCardPointerEnd(e, false)}
         onPointerCancel={(e) => handleCardPointerEnd(e, true)}
-        onKeyDown={(e) => handleCardKeyDown(e, card.id)}
-        className={`relative flex shrink-0 touch-pan-x select-none items-end justify-center focus-visible:z-50 ${
-          isDraggingThis
-            ? 'opacity-30'
-            : isSelected
-              ? 'z-30 cursor-pointer'
-              : 'cursor-pointer hover:z-40'
-        }`}
-        style={{
-          width: `${Math.round(scaledW)}px`,
-          height: `${Math.round(scaledH)}px`,
-          marginLeft: index > 0 ? `${-rowOverlapPx}px` : undefined,
-          transform: `translate3d(0, ${ty}px, 0) rotate(${fanAngle}deg)`,
-          transformOrigin: 'bottom center',
-          transition: isDraggingThis
-            ? 'none'
-            : 'transform 180ms cubic-bezier(0.22, 1, 0.36, 1), opacity 140ms ease',
-        }}
-      >
-        <div
-          style={{
-            transform: `scale(${handCardScale})`,
-            transformOrigin: 'bottom center',
-          }}
-        >
-          <PlayingCard
-            face={card.face}
-            faceUp={card.faceUp}
-            backStyle={card.backStyle}
-            fourColorSuits={fourColorSuits}
-            ownerPeek={true}
-            hiddenPlayLabel={t.tabletop.hiddenPlayBadge}
-            size={cardSize}
-            selected={isSelected}
-            newlyDrawn={isRecentlyDrawn}
-            newBadgeLabel={t.ux.newCardBadge}
-            dragging={isDraggingThis}
-            dragAccentId={currentPlayer?.accentId ?? 'amber'}
-          />
-        </div>
-      </div>
+        onKeyDown={handleCardKeyDown}
+      />
     );
   };
 
@@ -1523,172 +1488,25 @@ export function PrivateHandTray({
       )}
 
       {/* Single-Row Contextual Bottom Thumb Bar (Zero Height Shift Between Idle & Selected States) */}
-      <div
-        data-hand-thumb-bar="true"
-        className="flex shrink-0 flex-nowrap items-stretch gap-[4px] rounded-b-[13px] border-t-2 border-[var(--zark-border)] bg-[var(--zark-panel-alt)]/85 px-[6px] py-[6px] sm:gap-1.5 sm:rounded-b-[21px] sm:px-3 sm:py-2 zark-landscape-tight"
-      >
-        {validSelectedIds.length > 0 && !privacyShield ? (
-          <>
-            {singleSelectedIndex !== -1 && hand.length > 1 && (
-              <>
-                <button
-                  type="button"
-                  onClick={() => handleMoveSelectedCard(-1)}
-                  disabled={singleSelectedIndex <= 0}
-                  aria-label={t.ux.moveCardLeft}
-                  title={t.ux.moveCardLeft}
-                  className="btn-tactile btn-tactile-surface flex min-h-[56px] min-w-[48px] shrink-0 items-center justify-center rounded-[14px] px-[4px] disabled:opacity-35"
-                >
-                  <ChevronLeft className="h-5 w-5" aria-hidden="true" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleMoveSelectedCard(1)}
-                  disabled={singleSelectedIndex >= hand.length - 1}
-                  aria-label={t.ux.moveCardRight}
-                  title={t.ux.moveCardRight}
-                  className="btn-tactile btn-tactile-surface flex min-h-[56px] min-w-[48px] shrink-0 items-center justify-center rounded-[14px] px-[4px] disabled:opacity-35"
-                >
-                  <ChevronRight className="h-5 w-5" aria-hidden="true" />
-                </button>
-              </>
-            )}
-
-            <button
-              type="button"
-              data-hand-flip-toggle="true"
-              aria-pressed={allSelectedFaceDown}
-              aria-label={allSelectedFaceDown ? t.ux.playFaceUp : t.ux.playFaceDown}
-              title={allSelectedFaceDown ? t.ux.playFaceUp : t.ux.playFaceDown}
-              onClick={handleToggleSelectedFaceDown}
-              className={`btn-tactile inline-flex min-h-[56px] min-w-[48px] shrink-0 flex-col items-center justify-center gap-[2px] rounded-[14px] px-[4px] py-[4px] text-[10px] font-extrabold leading-none ${
-                allSelectedFaceDown ? 'btn-tactile-gold' : 'btn-tactile-surface'
-              }`}
-            >
-              {allSelectedFaceDown ? (
-                <Eye className="h-4 w-4 shrink-0" aria-hidden="true" />
-              ) : (
-                <EyeOff
-                  className="h-4 w-4 shrink-0 text-[var(--zark-accent)]"
-                  aria-hidden="true"
-                />
-              )}
-              <span className="whitespace-nowrap">
-                {allSelectedFaceDown ? t.ux.playFaceUp : t.ux.playFaceDown}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={handleSendSelectedButton}
-              className="btn-tactile btn-tactile-gold inline-flex min-h-[56px] min-w-0 flex-1 items-center justify-center gap-[4px] rounded-[14px] px-[6px] py-[6px] text-center text-[11px] min-[390px]:text-[12px] font-extrabold leading-tight sm:text-sm"
-            >
-              <Send className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span className="line-clamp-2 break-words">
-                {t.tabletop.sendSelected} ({validSelectedIds.length})
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                play('tap');
-                setSelectedIds([]);
-              }}
-              aria-label={t.tabletop.clearSelection}
-              title={t.tabletop.clearSelection}
-              className="btn-tactile btn-tactile-surface flex min-h-[56px] min-w-[48px] shrink-0 items-center justify-center gap-[4px] rounded-[14px] px-[6px] text-[12px] font-extrabold leading-tight"
-            >
-              <X className="h-5 w-5 shrink-0" aria-hidden="true" />
-              <span className="hidden sm:inline">{t.tabletop.clearSelection}</span>
-            </button>
-          </>
-        ) : (
-          <>
-            <button
-              type="button"
-              onClick={handleDrawButton}
-              disabled={!currentPlayer?.seat || drawPileCount <= 0}
-              title={!currentPlayer?.seat ? t.ux.seatRequiredError : t.tabletop.drawCard}
-              className="btn-tactile btn-tactile-gold inline-flex min-h-[56px] min-w-0 flex-1 items-center justify-center gap-[4px] rounded-[14px] px-[8px] py-[6px] text-center text-[11px] min-[390px]:text-[12px] font-extrabold leading-tight disabled:opacity-40 sm:text-sm"
-            >
-              <ArrowDown className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span className="line-clamp-2 break-words">
-                {t.tabletop.drawCard} ({drawPileCount})
-              </span>
-            </button>
-
-            {hand.length >= 7 && (
-              <button
-                type="button"
-                data-hand-layout-toggle="true"
-                aria-pressed={effectiveLayout === 'rows'}
-                aria-label={
-                  effectiveLayout === 'rows' ? t.ux.handLayoutStrip : t.ux.handLayoutRows
-                }
-                title={
-                  effectiveLayout === 'rows' ? t.ux.handLayoutStrip : t.ux.handLayoutRows
-                }
-                onClick={toggleHandLayout}
-                className={`btn-tactile inline-flex min-h-[56px] min-w-[48px] shrink-0 flex-col items-center justify-center gap-[2px] rounded-[14px] px-[5px] py-[4px] text-[10px] font-extrabold leading-none ${
-                  effectiveLayout === 'rows' ? 'btn-tactile-gold' : 'btn-tactile-surface'
-                }`}
-              >
-                {effectiveLayout === 'rows' ? (
-                  <GalleryHorizontalEnd className="h-4 w-4 shrink-0" aria-hidden="true" />
-                ) : (
-                  <LayoutGrid
-                    className="h-4 w-4 shrink-0 text-[var(--zark-accent)]"
-                    aria-hidden="true"
-                  />
-                )}
-                <span className="whitespace-nowrap">
-                  {effectiveLayout === 'rows' ? t.ux.handLayoutStrip : t.ux.handLayoutRows}
-                </span>
-              </button>
-            )}
-
-            <button
-              type="button"
-              onClick={() => {
-                play('shuffle');
-                onSortHand();
-              }}
-              disabled={hand.length < 2 || privacyShield}
-              aria-label={t.tabletop.sortHand}
-              title={t.tabletop.sortHand}
-              className="btn-tactile btn-tactile-surface inline-flex min-h-[56px] min-w-[48px] shrink-0 flex-col items-center justify-center gap-[2px] rounded-[14px] px-[5px] py-[4px] text-[10px] font-extrabold leading-none disabled:opacity-40"
-            >
-              <ArrowUpDown
-                className="h-4 w-4 shrink-0 text-[var(--zark-accent)]"
-                aria-hidden="true"
-              />
-              <span className="whitespace-nowrap">{t.tabletop.sortHand}</span>
-            </button>
-
-            <button
-              type="button"
-              data-privacy-shield-toggle="true"
-              aria-pressed={privacyShield}
-              aria-label={privacyShield ? t.tabletop.privacyShieldOn : t.tabletop.privacyShield}
-              title={privacyShield ? t.tabletop.privacyShieldOn : t.tabletop.privacyShield}
-              onClick={togglePrivacyShield}
-              className={`btn-tactile inline-flex min-h-[56px] min-w-[48px] shrink-0 flex-col items-center justify-center gap-[2px] rounded-[14px] px-[5px] py-[4px] text-[10px] font-extrabold leading-none ${
-                privacyShield ? 'btn-tactile-gold' : 'btn-tactile-surface'
-              }`}
-            >
-              {privacyShield ? (
-                <Eye className="h-4 w-4 shrink-0" aria-hidden="true" />
-              ) : (
-                <EyeOff className="h-4 w-4 shrink-0" aria-hidden="true" />
-              )}
-              <span className="whitespace-nowrap">
-                {privacyShield ? t.tabletop.privacyShieldOn : t.tabletop.privacyShield}
-              </span>
-            </button>
-          </>
-        )}
-      </div>
+      <HandActionBar
+        selectedCount={validSelectedIds.length}
+        privacyShield={privacyShield}
+        singleSelectedIndex={singleSelectedIndex}
+        handLength={hand.length}
+        allSelectedFaceDown={allSelectedFaceDown}
+        hasSeat={Boolean(currentPlayer?.seat)}
+        drawPileCount={drawPileCount}
+        effectiveLayout={effectiveLayout}
+        onMoveSelectedCard={handleMoveSelectedCard}
+        onToggleSelectedFaceDown={handleToggleSelectedFaceDown}
+        onSendSelected={handleSendSelectedButton}
+        onClearSelection={() => setSelectedIds([])}
+        onDraw={handleDrawButton}
+        onToggleHandLayout={toggleHandLayout}
+        onSortHand={onSortHand}
+        onTogglePrivacyShield={togglePrivacyShield}
+        play={play}
+      />
 
       {/* Portaled Unclipped Drag Ghost when Throwing Card Upward */}
       {activeCardDrag?.phase === 'vertical-throw' &&

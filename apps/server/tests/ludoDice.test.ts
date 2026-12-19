@@ -105,7 +105,7 @@ describe('Zark Milestone 4 — Reusable Dice Primitive & Ludo / Mensch ärgere d
       if (!p1.ok || !p2.ok || !p1.playerId || !p2.playerId) throw new Error('join failed');
 
       manager.launchGame('t1', 'ludo');
-      let state = manager.getTabletopStateForClient(code, 'table')!;
+      const state = manager.getTabletopStateForClient(code, 'table')!;
       expect(state.activeGameId).toBe('ludo');
       expect(state.ludo).not.toBeNull();
       expect(state.ludo!.pawns).toHaveLength(8);
