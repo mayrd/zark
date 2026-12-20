@@ -640,6 +640,8 @@ export function App() {
                 onEndCardDrag={zark.endCardDrag}
                 onFlipCard={zark.flipCard}
                 onSendToCommunity={zark.sendToCommunity}
+                remoteAims={zark.remoteAims}
+                onEmitThrowAim={zark.emitThrowAim}
                 onPullToHand={zark.pullToHand}
                 onReorderHand={zark.reorderHand}
                 onSortHand={zark.sortHand}

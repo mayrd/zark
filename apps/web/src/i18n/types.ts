@@ -524,5 +524,13 @@ export interface TranslationDict {
     historyLoggedSuccess: string;
     winnerLabel: string;
     savedPlayersLabel: string;
+
+    // Group H: Guided Card-Throw Aiming & Table-Edge Hand Counts
+    aimDropOn: string;
+    aimDropTable: string;
+    aimDragToAim: string;
+    aimPullDownCancel: string;
+    aimingBadge: string;
+    handCardsAria: string;
   };
 }

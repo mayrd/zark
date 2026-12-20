@@ -33,6 +33,7 @@ import {
   type RoomPlayer,
   type TableEdge,
   type TabletopClientState,
+  type ThrowAimUpdatedEvent,
 } from '@zark/shared';
 import { useOptionalAppActions } from '../hooks/useAppActions';
 import { QuickItemScaleButtons, useDisplayScale } from '../hooks/useDisplayScale';
@@ -58,6 +59,7 @@ import {
   type DestructiveActionId,
 } from './tabletop/communityGeometry';
 import { TableControlsSheet } from './tabletop/TableControlsSheet';
+import type { LocalThrowAim } from './tabletop/throwAiming';
 
 export interface CommunityTableSurfaceProps {
   tabletop: TabletopClientState | null;
@@ -100,6 +102,8 @@ export interface CommunityTableSurfaceProps {
   onUndoLastSend?: () => void;
   onOpenQr?: () => void;
   onNotify?: (message: string) => void;
+  remoteAims?: readonly ThrowAimUpdatedEvent[];
+  localAim?: LocalThrowAim | null;
 }
 
 interface ActivePointerDrag {
@@ -159,6 +163,8 @@ export function CommunityTableSurface({
   onUndoLastSend,
   onOpenQr,
   onNotify,
+  remoteAims,
+  localAim,
 }: CommunityTableSurfaceProps) {
   const { t } = useI18n();
   const { textScale, itemScale } = useDisplayScale();
@@ -669,6 +675,53 @@ export function CommunityTableSurface({
     [localOverrides],
   );
 
+  const activeAims = useMemo(() => {
+    const byPlayer = new Map<
+      string,
+      {
+        playerId: string;
+        playerName: string;
+        accentId: string;
+        avatarId: RoomPlayer['avatarId'];
+        x: number;
+        y: number;
+        zoneId: string | null;
+        cardCount: number;
+        ready: boolean;
+      }
+    >();
+    if (remoteAims) {
+      for (const aim of remoteAims) {
+        if (!aim.active) continue;
+        byPlayer.set(aim.playerId, {
+          playerId: aim.playerId,
+          playerName: aim.playerName,
+          accentId: aim.accentId,
+          avatarId: aim.avatarId,
+          x: aim.x,
+          y: aim.y,
+          zoneId: aim.zoneId ?? null,
+          cardCount: aim.cardCount,
+          ready: true,
+        });
+      }
+    }
+    if (localAim) {
+      byPlayer.set(localAim.playerId, {
+        playerId: localAim.playerId,
+        playerName: localAim.playerName,
+        accentId: localAim.accentId,
+        avatarId: localAim.avatarId,
+        x: localAim.x,
+        y: localAim.y,
+        zoneId: localAim.zoneId,
+        cardCount: localAim.cardCount,
+        ready: localAim.ready,
+      });
+    }
+    return Array.from(byPlayer.values());
+  }, [localAim, remoteAims]);
+
   const syncLocalOverride = useCallback(
     (cardId: string, data: { x: number; y: number; pullBelow: boolean } | null) => {
       setLocalOverrides((prev) => {
@@ -1153,21 +1206,25 @@ export function CommunityTableSurface({
         {/* 4A. Isolated Multi-Touch Card Felt Surface (`isolate z-0` traps ALL card zIndex!) */}
         <div
           ref={surfaceRef}
+          data-community-felt="true"
           onPointerDown={() => setSelectedCardId(null)}
           className="relative isolate z-0 min-h-0 flex-1 touch-none select-none overflow-visible"
         >
           {/* Declarative Gold-Trimmed Felt Mat Zones */}
           {activePack.zones.map((zone) => {
             const isPot = zone.kind === 'pot';
+            const isTargeted = activeAims.some((a) => a.ready && a.zoneId === zone.id);
             return (
               <div
                 key={zone.id}
-                className={`pointer-events-none absolute flex flex-col items-center rounded-2xl border-2 border-dashed ${
-                  isPot
-                    ? 'justify-center border-amber-300/75 bg-amber-400/15 shadow-[inset_0_0_24px_rgba(251,191,36,0.2)]'
-                    : zone.kind === 'trump' || zone.kind === 'blind'
-                      ? 'justify-start border-amber-200/50 bg-black/15 pt-1.5'
-                      : 'justify-start border-white/25 bg-black/15 pt-1.5'
+                className={`pointer-events-none absolute flex flex-col items-center rounded-2xl border-2 border-dashed transition-all duration-100 ${
+                  isTargeted
+                    ? 'justify-start border-amber-300 bg-amber-300/20 pt-1.5 shadow-[0_0_24px_rgba(251,191,36,0.35)]'
+                    : isPot
+                      ? 'justify-center border-amber-300/75 bg-amber-400/15 shadow-[inset_0_0_24px_rgba(251,191,36,0.2)]'
+                      : zone.kind === 'trump' || zone.kind === 'blind'
+                        ? 'justify-start border-amber-200/50 bg-black/15 pt-1.5'
+                        : 'justify-start border-white/25 bg-black/15 pt-1.5'
                 }`}
                 style={{
                   left: `${zone.x * 100}%`,
@@ -1193,7 +1250,11 @@ export function CommunityTableSurface({
                     </div>
                   </div>
                 ) : (
-                  <span className="font-display rounded-md bg-black/30 px-2 py-0.5 text-xs font-bold uppercase tracking-widest text-white">
+                  <span
+                    className={`font-display rounded-md px-2 py-0.5 text-xs font-bold uppercase tracking-widest ${
+                      isTargeted ? 'bg-amber-300 text-[#1f1408]' : 'bg-black/30 text-white'
+                    }`}
+                  >
                     {t.zones[zone.kind]}
                   </span>
                 )}
@@ -1264,6 +1325,59 @@ export function CommunityTableSurface({
 
         {/* 4B. Sibling Felt HUD Overlay Layer (z-20 — NEVER obscured by z-0 cards!) */}
         <div className="pointer-events-none absolute inset-0 z-20">
+          {/* Live Card-Throw Landing Reticles (from local Split drag or remote phone aim preview) */}
+          {activeAims.map((aim) => {
+            const aimAccent = getSeatAccent(aim.accentId);
+            const reticleW = Math.round(baseCardW * effectiveCardScale);
+            const reticleH = Math.round(baseCardH * effectiveCardScale);
+            return (
+              <div
+                key={aim.playerId}
+                data-table-aim-reticle={aim.playerId}
+                className={`absolute transition-[left,top,opacity] duration-75 ease-linear ${
+                  aim.ready ? 'opacity-100' : 'opacity-40'
+                }`}
+                style={{
+                  left: `${aim.x * 100}%`,
+                  top: `${aim.y * 100}%`,
+                  width: `${reticleW}px`,
+                  height: `${reticleH}px`,
+                  transform: 'translate(-50%, -50%)',
+                }}
+              >
+                <div
+                  className="flex h-full w-full items-center justify-center rounded-xl border-2 border-dashed"
+                  style={{
+                    borderColor: aimAccent.hex,
+                    backgroundColor: `${aimAccent.hex}24`,
+                    boxShadow: aim.ready
+                      ? `0 0 24px ${aimAccent.hex}, inset 0 0 14px ${aimAccent.glow}`
+                      : undefined,
+                  }}
+                >
+                  <span
+                    className="h-3 w-3 rounded-full border-2 border-white shadow"
+                    style={{ backgroundColor: aimAccent.hex }}
+                  />
+                </div>
+                {aim.playerName && (
+                  <div
+                    className="absolute bottom-[calc(100%+4px)] left-1/2 flex max-w-[160px] -translate-x-1/2 items-center gap-1 whitespace-nowrap rounded-full border border-white/80 bg-[var(--zark-panel-solid)]/95 px-2 py-0.5 text-[11px] font-extrabold text-[var(--zark-text)] shadow-lg"
+                    style={{ borderColor: aimAccent.hex }}
+                  >
+                    <PlayerAvatarIcon avatarId={aim.avatarId} className="h-3.5 w-3.5 shrink-0" />
+                    <span className="truncate">{aim.playerName}</span>
+                    {aim.cardCount > 1 && (
+                      <span className="font-mono text-[10px] font-black text-[var(--zark-accent)]">
+                        ×{aim.cardCount}
+                      </span>
+                    )}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+
           {/* Subtle live remote-control indicator when phone is in Table view paired with a TV */}
           {controllingTvLive && (
             <div

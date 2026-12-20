@@ -58,6 +58,8 @@ import type {
   SpawnDeckPayload,
   TabletopActionResponse,
   TabletopClientState,
+  ThrowAimPreviewPayload,
+  ThrowAimUpdatedEvent,
 } from './tabletop.js';
 import type {
   TileRummyAddToMeldPayload,
@@ -150,6 +152,7 @@ export interface ServerToClientEvents {
   'tv:linked': (payload: TvLinkedEvent) => void;
   'tabletop:state': (state: TabletopClientState) => void;
   'tabletop:card_moved': (event: CardLiveMovedEvent) => void;
+  'tabletop:aim_updated': (event: ThrowAimUpdatedEvent) => void;
 }
 
 export interface ClientToServerEvents {
@@ -242,6 +245,7 @@ export interface ClientToServerEvents {
     payload: SendToCommunityPayload,
     ack?: (response: TabletopActionResponse) => void,
   ) => void;
+  'tabletop:aim_preview': (payload: ThrowAimPreviewPayload) => void;
   'tabletop:pull_to_hand': (
     payload: PullToHandPayload,
     ack?: (response: TabletopActionResponse) => void,

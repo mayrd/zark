@@ -7,7 +7,6 @@ import {
   Award,
   Coins,
   Eye,
-  Layers,
   Plus,
   Sparkles,
   Trophy,
@@ -25,6 +24,7 @@ import { useDisplayScale } from '../hooks/useDisplayScale';
 import { useShortViewport } from '../hooks/useShortViewport';
 import { useI18n } from '../i18n';
 import { PlayerAvatarIcon } from './art/PlayerAvatarIcon';
+import { HandCardCountBadge } from './tabletop/HandCardCountBadge';
 
 export interface AdaptiveTableCanvasProps {
   room: RoomState;
@@ -150,18 +150,26 @@ export function AdaptiveTableCanvas({
     const playerBid = bidsByPlayer?.[player.id];
     const hasScores = scoresByPlayer !== undefined;
     const playerScore = scoresByPlayer?.[player.id] ?? 0;
+    const isStrip = variant === 'strip';
+    const isCompactHorizontalCenter = compactCenterRails && variant === 'horizontal';
+    const isCompactVerticalCenter = compactCenterRails && variant === 'vertical';
+    const isVerticalRail = variant === 'vertical';
+    const showHandCountBadge = handCounts !== undefined;
+    const handCountBadgeSize = isStrip
+      ? 'strip'
+      : isCompactHorizontalCenter || isCompactVerticalCenter || variant === 'compass'
+        ? 'compact'
+        : 'rail';
+    const handCountAriaLabel = `${player.name}: ${cardCount} ${t.ux.handCardsAria}`;
     const hasMetrics =
       isAway ||
-      handCounts !== undefined ||
+      (showHandCountBadge && isVerticalRail) ||
+      isOneCardLeft ||
       playerChips !== undefined ||
       (playerBet !== undefined && playerBet > 0) ||
       hasBids ||
       playerTricks !== undefined ||
       hasScores;
-
-    const isStrip = variant === 'strip';
-    const isCompactHorizontalCenter = compactCenterRails && variant === 'horizontal';
-    const isCompactVerticalCenter = compactCenterRails && variant === 'vertical';
 
     const containerLayoutClasses =
       isStrip
@@ -297,18 +305,14 @@ export function AdaptiveTableCanvas({
                   </span>
                 )}
 
-                {handCounts !== undefined && (
-                  <span
-                    title={t.tabletop.cardsCount}
-                    className={`inline-flex items-center gap-1 font-mono font-extrabold tabular-nums text-[var(--zark-text-muted)] ${
-                      isCenterCompactAvatar ? 'text-[13px] leading-none' : 'text-xs'
-                    }`}
-                  >
-                    <Layers
-                      className={`${isCenterCompactAvatar ? 'h-[14px] w-[14px]' : 'h-3.5 w-3.5'} shrink-0 text-[var(--zark-text-muted)]`}
-                      aria-hidden="true"
+                {showHandCountBadge && isVerticalRail && (
+                  <span className="ml-[3px] mt-[2px] inline-flex shrink-0 items-center">
+                    <HandCardCountBadge
+                      count={cardCount}
+                      accentHex={accent.hex}
+                      size={handCountBadgeSize}
+                      ariaLabel={handCountAriaLabel}
                     />
-                    {cardCount}
                   </span>
                 )}
 
@@ -411,6 +415,15 @@ export function AdaptiveTableCanvas({
             )}
           </div>
         </div>
+
+        {showHandCountBadge && !isVerticalRail && (
+          <HandCardCountBadge
+            count={cardCount}
+            accentHex={accent.hex}
+            size={handCountBadgeSize}
+            ariaLabel={handCountAriaLabel}
+          />
+        )}
 
         {isAway && (
           <button

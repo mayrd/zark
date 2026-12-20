@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { ArrowLeft, QrCode, SlidersHorizontal, Trophy, Tv } from 'lucide-react';
 import type {
   DeckPreset,
@@ -7,6 +8,8 @@ import type {
   RoomState,
   TableEdge,
   TabletopClientState,
+  ThrowAimPreviewPayload,
+  ThrowAimUpdatedEvent,
   WordAgentsPlayerRole,
   WordAgentsTeam,
   YahtzeeCategory,
@@ -27,6 +30,7 @@ import { WordAgentsBoardSurface } from '../wordAgents/WordAgentsBoardSurface';
 import { WordAgentsPhoneController } from '../wordAgents/WordAgentsPhoneController';
 import { YahtzeeBoardSurface } from '../yahtzee/YahtzeeBoardSurface';
 import { YahtzeePhoneController } from '../yahtzee/YahtzeePhoneController';
+import type { LocalThrowAim } from './throwAiming';
 
 export type PhoneViewMode = 'split' | 'table' | 'hand';
 
@@ -68,8 +72,17 @@ export interface PhoneTabletopShellProps {
   handleUndoLastSend: () => void;
   handlePlayerSendToCommunity: (
     cardIds: string[],
-    opts?: { xHint?: number; yHint?: number; rotateToSeat?: boolean },
+    opts?: {
+      xHint?: number;
+      yHint?: number;
+      rotateToSeat?: boolean;
+      targetX?: number;
+      targetY?: number;
+      targetZoneId?: string;
+    },
   ) => void;
+  remoteAims?: readonly ThrowAimUpdatedEvent[];
+  onEmitThrowAim?: (payload: ThrowAimPreviewPayload) => void;
   chipsByPlayer?: Record<string, number>;
   betsByPlayer?: Record<string, number>;
   tricksByPlayer?: Record<string, number>;
@@ -160,6 +173,8 @@ export function PhoneTabletopShell({
   undoCount,
   handleUndoLastSend,
   handlePlayerSendToCommunity,
+  remoteAims,
+  onEmitThrowAim,
   chipsByPlayer,
   betsByPlayer,
   tricksByPlayer,
@@ -213,7 +228,12 @@ export function PhoneTabletopShell({
   play,
 }: PhoneTabletopShellProps) {
   const { t } = useI18n();
+  const [localThrowAim, setLocalThrowAim] = useState<LocalThrowAim | null>(null);
   const isSpecialMode = isLudoMode || isYahtzeeMode || isWordAgentsMode || isTileRummyMode;
+
+  useEffect(() => {
+    setLocalThrowAim(null);
+  }, [phoneViewMode, room.code]);
 
   const showTablePane =
     phoneViewMode === 'split' || phoneViewMode === 'table' || (showSeatPicker && !isSpecialMode);
@@ -615,6 +635,8 @@ export function PhoneTabletopShell({
                   onUndoLastSend={handleUndoLastSend}
                   onOpenQr={onOpenQr}
                   onNotify={onNotifyInfo}
+                  remoteAims={remoteAims}
+                  localAim={localThrowAim}
                 />
               </AdaptiveTableCanvas>
             )}
@@ -705,6 +727,10 @@ export function PhoneTabletopShell({
                       rotateToSeat={flatTableRotate}
                       compact={isSplitLayout || isCompactLandscape}
                       activeGameId={tabletop?.activeGameId}
+                      activePackZones={activePack.zones}
+                      communityCards={tabletop?.communityCards ?? []}
+                      seatedPlayers={seatedPlayers}
+                      handCounts={tabletop?.handCounts}
                       turnPlayer={activeTurnPlayer}
                       turnDirection={tabletop?.turnDirection}
                       roundNumber={tabletop?.roundNumber}
@@ -732,6 +758,8 @@ export function PhoneTabletopShell({
                       onToggleSeatPicker={() => onSetShowSeatPicker(!showSeatPicker)}
                       onLeaveSeat={onLeaveSeat}
                       onSendToCommunity={handlePlayerSendToCommunity}
+                      onEmitThrowAim={onEmitThrowAim}
+                      onLocalThrowAimChange={setLocalThrowAim}
                       onPullFromDrawPile={() => onPullToHand({})}
                       onFlipCard={onFlipCard}
                       onReorderHand={onReorderHand}

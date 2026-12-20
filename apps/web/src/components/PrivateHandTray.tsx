@@ -27,7 +27,10 @@ import {
   type CardFace,
   type GamePackId,
   type PrivateHandCard,
+  type PublicCommunityCard,
   type RoomPlayer,
+  type TableZoneDef,
+  type ThrowAimPreviewPayload,
 } from '@zark/shared';
 import { useDisplayScale } from '../hooks/useDisplayScale';
 import { useSound } from '../hooks/useSound';
@@ -36,7 +39,14 @@ import type { TranslationDict } from '../i18n/types';
 import { PlayingCard } from './PlayingCard';
 import { PlayerAvatarIcon } from './art/PlayerAvatarIcon';
 import { HandActionBar } from './tabletop/HandActionBar';
+import { HandCardCountBadge } from './tabletop/HandCardCountBadge';
 import { HandCardSlot } from './tabletop/HandCardSlot';
+import {
+  computeAimFromPointer,
+  type LocalThrowAim,
+  type ResolvedAim,
+} from './tabletop/throwAiming';
+import { ThrowAimPad } from './tabletop/ThrowAimPad';
 
 export interface PrivateHandTrayProps {
   currentPlayer: RoomPlayer | null;
@@ -49,6 +59,10 @@ export interface PrivateHandTrayProps {
   /** True when rendered in Split Mode or compact landscape alongside CommunityTableSurface */
   compact?: boolean;
   activeGameId?: GamePackId;
+  activePackZones?: readonly TableZoneDef[];
+  communityCards?: readonly PublicCommunityCard[];
+  seatedPlayers?: readonly RoomPlayer[];
+  handCounts?: Record<string, number>;
   /** Live turn state for the always-visible Turn pill & Hand-mode turn runway controls */
   turnPlayer?: RoomPlayer | null;
   turnDirection?: 1 | -1;
@@ -71,8 +85,17 @@ export interface PrivateHandTrayProps {
   onLeaveSeat: () => void;
   onSendToCommunity: (
     cardIds: string[],
-    opts?: { xHint?: number; yHint?: number; rotateToSeat?: boolean },
+    opts?: {
+      xHint?: number;
+      yHint?: number;
+      rotateToSeat?: boolean;
+      targetX?: number;
+      targetY?: number;
+      targetZoneId?: string;
+    },
   ) => void;
+  onEmitThrowAim?: (payload: ThrowAimPreviewPayload) => void;
+  onLocalThrowAimChange?: (aim: LocalThrowAim | null) => void;
   onPullFromDrawPile: () => void;
   onFlipCard: (cardId: string) => void;
   onReorderHand: (orderedCardIds: string[]) => void;
@@ -96,6 +119,9 @@ interface HandCardGesture {
   phase: CardGesturePhase;
   readyToSend: boolean;
   scrollStartLeft: number;
+  aim: ResolvedAim | null;
+  directOnSurface: boolean;
+  hasLocalFelt: boolean;
 }
 
 interface EdgePullGesture {
@@ -192,6 +218,10 @@ export function PrivateHandTray({
   rotateToSeat,
   compact = false,
   activeGameId,
+  activePackZones,
+  communityCards,
+  seatedPlayers,
+  handCounts,
   turnPlayer = null,
   turnDirection = 1,
   roundNumber = 1,
@@ -211,6 +241,8 @@ export function PrivateHandTray({
   onToggleSeatPicker,
   onLeaveSeat,
   onSendToCommunity,
+  onEmitThrowAim,
+  onLocalThrowAimChange,
   onPullFromDrawPile,
   onFlipCard,
   onReorderHand,
@@ -249,6 +281,10 @@ export function PrivateHandTray({
   const autoScrollRaf2Ref = useRef<number | null>(null);
   const prevHandMetaRef = useRef<{ key: string; ids: Set<string> } | null>(null);
   const recentTimerRef = useRef<number | null>(null);
+  const onEmitThrowAimRef = useRef(onEmitThrowAim);
+  onEmitThrowAimRef.current = onEmitThrowAim;
+  const onLocalThrowAimChangeRef = useRef(onLocalThrowAimChange);
+  onLocalThrowAimChangeRef.current = onLocalThrowAimChange;
 
   // Close bid editor if leaving Wizard mode or unseating
   useEffect(() => {
@@ -270,6 +306,10 @@ export function PrivateHandTray({
       }
       if (recentTimerRef.current !== null) {
         window.clearTimeout(recentTimerRef.current);
+      }
+      if (cardGestureRef.current?.phase === 'vertical-throw') {
+        onLocalThrowAimChangeRef.current?.(null);
+        onEmitThrowAimRef.current?.({ active: false });
       }
     };
   }, []);
@@ -640,6 +680,65 @@ export function PrivateHandTray({
     }
   };
 
+  const updateGestureAim = (gesture: HandCardGesture, clientX: number, clientY: number) => {
+    const localFeltEl =
+      typeof document !== 'undefined'
+        ? document.querySelector<HTMLElement>('[data-community-felt="true"]')
+        : null;
+    const rawLocalRect = localFeltEl?.getBoundingClientRect() ?? null;
+    const localFeltRect =
+      rawLocalRect && rawLocalRect.width > 40 && rawLocalRect.height > 40 ? rawLocalRect : null;
+
+    let surfaceRect: DOMRect | null = localFeltRect;
+    if (!surfaceRect && typeof document !== 'undefined') {
+      const padFeltEl = document.querySelector<HTMLElement>('[data-throw-aim-felt="true"]');
+      const rawPadRect = padFeltEl?.getBoundingClientRect() ?? null;
+      if (rawPadRect && rawPadRect.width > 40 && rawPadRect.height > 40) {
+        surfaceRect = rawPadRect;
+      }
+    }
+
+    const elapsed = Math.max(16, performance.now() - gesture.startTime);
+    const vy = gesture.dy / elapsed;
+    const resolved = computeAimFromPointer({
+      clientX,
+      clientY,
+      dx: gesture.dx,
+      zones: activePackZones ?? [],
+      surfaceRect,
+    });
+    gesture.aim = resolved;
+    gesture.directOnSurface = resolved.directOnSurface;
+    gesture.hasLocalFelt = Boolean(localFeltRect);
+    gesture.readyToSend =
+      resolved.directOnSurface || gesture.dy < -56 || (gesture.dy < -32 && vy < -0.5);
+
+    const bundleCount = validSelectedIds.includes(gesture.cardId) ? validSelectedIds.length : 1;
+    if (localFeltRect) {
+      onLocalThrowAimChangeRef.current?.({
+        playerId: currentPlayer?.id ?? 'local',
+        playerName: currentPlayer?.name ?? '',
+        accentId: currentPlayer?.accentId ?? 'amber',
+        avatarId: currentPlayer?.avatarId ?? 'fox',
+        x: resolved.x,
+        y: resolved.y,
+        zoneId: resolved.zone?.id ?? null,
+        cardCount: bundleCount,
+        ready: gesture.readyToSend,
+      });
+    } else {
+      onLocalThrowAimChangeRef.current?.(null);
+    }
+
+    onEmitThrowAimRef.current?.({
+      active: gesture.readyToSend,
+      x: resolved.x,
+      y: resolved.y,
+      zoneId: resolved.zone?.id ?? null,
+      cardCount: bundleCount,
+    });
+  };
+
   // Scroll-first card gestures: native touch-pan-x horizontal scrolling, steep upward throw via drag ghost, tap select, double-tap flip
   const handleCardPointerDown = (e: PointerEvent<HTMLDivElement>, cardId: string) => {
     if (privacyShield) return;
@@ -660,6 +759,9 @@ export function PrivateHandTray({
       phase: 'pending',
       readyToSend: false,
       scrollStartLeft: handScrollRef.current?.scrollLeft ?? 0,
+      aim: null,
+      directOnSurface: false,
+      hasLocalFelt: false,
     };
     cardGestureRef.current = gesture;
   };
@@ -696,9 +798,7 @@ export function PrivateHandTray({
         } catch {
           // Ignore
         }
-        const elapsed = Math.max(16, performance.now() - gesture.startTime);
-        const vy = dy / elapsed;
-        gesture.readyToSend = dy < -56 || (dy < -32 && vy < -0.5);
+        updateGestureAim(gesture, e.clientX, e.clientY);
         setActiveCardDrag({ ...gesture });
         return;
       }
@@ -731,9 +831,7 @@ export function PrivateHandTray({
     }
 
     if (gesture.phase === 'vertical-throw') {
-      const elapsed = Math.max(16, performance.now() - gesture.startTime);
-      const vy = dy / elapsed;
-      gesture.readyToSend = dy < -56 || (dy < -32 && vy < -0.5);
+      updateGestureAim(gesture, e.clientX, e.clientY);
       setActiveCardDrag({ ...gesture });
       return;
     }
@@ -748,8 +846,13 @@ export function PrivateHandTray({
     const gesture = cardGestureRef.current;
     if (!gesture || gesture.pointerId !== e.pointerId) return;
 
+    const wasVerticalThrow = gesture.phase === 'vertical-throw';
     cardGestureRef.current = null;
     setActiveCardDrag(null);
+    if (wasVerticalThrow) {
+      onLocalThrowAimChangeRef.current?.(null);
+      onEmitThrowAimRef.current?.({ active: false });
+    }
 
     try {
       if (e.currentTarget.hasPointerCapture(e.pointerId)) {
@@ -761,7 +864,7 @@ export function PrivateHandTray({
 
     if (cancelled || gesture.phase === 'mouse-scroll') return;
 
-    if (gesture.phase === 'vertical-throw') {
+    if (wasVerticalThrow) {
       if (gesture.readyToSend) {
         const idsToSend = validSelectedIds.includes(gesture.cardId)
           ? validSelectedIds
@@ -770,7 +873,14 @@ export function PrivateHandTray({
         const yHint = Math.max(-1, Math.min(1, -gesture.dy / 160));
         play('card');
         vibrate(18);
-        onSendToCommunity(idsToSend, { xHint, yHint, rotateToSeat });
+        onSendToCommunity(idsToSend, {
+          xHint,
+          yHint,
+          rotateToSeat,
+          targetX: gesture.aim?.x,
+          targetY: gesture.aim?.y,
+          targetZoneId: gesture.aim?.zone?.id,
+        });
         setSelectedIds((prev) => prev.filter((id) => !idsToSend.includes(id)));
       }
       return;
@@ -886,6 +996,7 @@ export function PrivateHandTray({
     onSetMyBid(next);
   };
 
+  const isVerticalThrow = activeCardDrag?.phase === 'vertical-throw';
   const isLaunchingUp = Boolean(activeCardDrag?.readyToSend);
   const isMyTurn = Boolean(turnPlayer && currentPlayer && turnPlayer.id === currentPlayer.id);
   const turnAccent = turnPlayer ? getSeatAccent(turnPlayer.accentId) : null;
@@ -896,6 +1007,17 @@ export function PrivateHandTray({
     activeCardDrag && validSelectedIds.includes(activeCardDrag.cardId)
       ? validSelectedIds.length
       : 1;
+  const otherSeatedPlayers = (seatedPlayers ?? []).filter(
+    (p) => p.seat !== null && p.id !== currentPlayer?.id,
+  );
+  const showHandOpponentsStrip =
+    !compact &&
+    !isTightHeight &&
+    !privacyShield &&
+    effectiveLayout === 'strip' &&
+    handCardScale < 1.75 &&
+    otherSeatedPlayers.length > 0 &&
+    handCounts !== undefined;
 
   const canScroll = effectiveLayout === 'strip' && scrollMetrics.maxScroll > 4;
   const canScrollLeft = canScroll && scrollMetrics.scrollLeft > 4;
@@ -1086,10 +1208,25 @@ export function PrivateHandTray({
         </div>
 
         {/* Non-shifting Release-to-Send Banner Overlay while flicking card upward */}
-        {isLaunchingUp && (
-          <div className="font-display absolute inset-0 z-20 flex items-center justify-center gap-2 rounded-t-[13px] border-b border-[var(--zark-accent)] bg-[var(--zark-accent)] px-3 text-sm font-extrabold text-[var(--zark-accent-text)] shadow-md sm:rounded-t-[21px]">
-            <ArrowUp className="h-4 w-4 shrink-0 animate-bounce" aria-hidden="true" />
-            <span className="truncate">{t.tabletop.releaseToSend}</span>
+        {isVerticalThrow && (
+          <div
+            className={`font-display absolute inset-0 z-20 flex items-center justify-center gap-2 rounded-t-[13px] border-b px-3 text-sm font-extrabold shadow-md sm:rounded-t-[21px] ${
+              isLaunchingUp
+                ? 'border-[var(--zark-accent)] bg-[var(--zark-accent)] text-[var(--zark-accent-text)]'
+                : 'border-[var(--zark-border-strong)] bg-[var(--zark-panel-solid)] text-[var(--zark-text)]'
+            }`}
+          >
+            <ArrowUp
+              className={`h-4 w-4 shrink-0 ${isLaunchingUp ? 'animate-bounce' : 'opacity-60'}`}
+              aria-hidden="true"
+            />
+            <span className="truncate">
+              {isLaunchingUp
+                ? activeCardDrag?.aim?.zone
+                  ? `${t.ux.aimDropOn}: ${t.zones[activeCardDrag.aim.zone.kind]}`
+                  : t.ux.aimDropTable
+                : t.ux.aimPullDownCancel}
+            </span>
           </div>
         )}
       </div>
@@ -1291,12 +1428,47 @@ export function PrivateHandTray({
           </div>
         )}
 
+        {/* Non-interactive opponent hand counts strip in Hand-Only runway (zero impact on cardAreaTop!) */}
+        {showHandOpponentsStrip && (
+          <div
+            data-hand-opponents-strip="true"
+            className={`pointer-events-none absolute inset-x-2 z-10 flex flex-wrap items-center justify-center gap-1.5 ${
+              showRunwayBar ? 'top-[62px]' : 'top-2'
+            }`}
+          >
+            {otherSeatedPlayers.map((op) => {
+              const opAccent = getSeatAccent(op.accentId);
+              const opCount = handCounts?.[op.id] ?? 0;
+              return (
+                <div
+                  key={op.id}
+                  data-opponent-hand-pill={op.id}
+                  className="inline-flex max-w-[165px] items-center gap-1.5 rounded-full border bg-[var(--zark-panel-solid)]/90 px-2 py-0.5 shadow-sm"
+                  style={{ borderColor: `${opAccent.hex}bb` }}
+                >
+                  <PlayerAvatarIcon avatarId={op.avatarId} className="h-4 w-4 shrink-0" />
+                  <span className="max-w-[74px] truncate text-[11px] font-extrabold text-[var(--zark-text)]">
+                    {op.name}
+                  </span>
+                  <HandCardCountBadge
+                    count={opCount}
+                    accentHex={opAccent.hex}
+                    size="strip"
+                    ariaLabel={`${op.name}: ${opCount} ${t.ux.handCardsAria}`}
+                  />
+                </div>
+              );
+            })}
+          </div>
+        )}
+
         {/* Subtle non-interactive throw-to-table runway cue in full Hand strip mode */}
         {!isTightHeight &&
           handCardScale < 1.75 &&
           effectiveLayout === 'strip' &&
           hand.length > 0 &&
-          !privacyShield && (
+          !privacyShield &&
+          !showHandOpponentsStrip && (
           <div
             aria-hidden="true"
             className={`pointer-events-none absolute inset-x-4 z-0 flex flex-col items-center gap-1 text-center opacity-55 ${
@@ -1508,16 +1680,41 @@ export function PrivateHandTray({
         play={play}
       />
 
+      {/* Portaled Mini-Table Aiming Pad in Hand-Only mode during upward card throw */}
+      {isVerticalThrow &&
+        activeCardDrag &&
+        !activeCardDrag.hasLocalFelt &&
+        activeCardDrag.aim &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <ThrowAimPad
+            zones={activePackZones ?? []}
+            communityCards={communityCards ?? []}
+            seatedPlayers={seatedPlayers ?? []}
+            currentPlayerId={currentPlayer?.id ?? null}
+            accentId={currentPlayer?.accentId ?? 'amber'}
+            aim={activeCardDrag.aim}
+            ready={activeCardDrag.readyToSend}
+            cardCount={dragBundleCount}
+          />,
+          document.body,
+        )}
+
       {/* Portaled Unclipped Drag Ghost when Throwing Card Upward */}
-      {activeCardDrag?.phase === 'vertical-throw' &&
+      {isVerticalThrow &&
+        activeCardDrag &&
         dragCard &&
         typeof document !== 'undefined' &&
         createPortal(
           <div
             aria-hidden="true"
-            className="pointer-events-none fixed left-0 top-0 z-[70]"
+            className={`pointer-events-none fixed left-0 top-0 z-[70] ${
+              activeCardDrag.directOnSurface ? 'opacity-65' : 'opacity-100'
+            }`}
             style={{
-              transform: `translate3d(${activeCardDrag.currentX}px, ${activeCardDrag.currentY}px, 0) translate(-50%, -65%) rotate(${Math.max(-18, Math.min(18, activeCardDrag.dx * 0.08))}deg) scale(${Math.min(1.4, handCardScale * 1.06)})`,
+              transform: activeCardDrag.directOnSurface
+                ? `translate3d(${activeCardDrag.currentX}px, ${activeCardDrag.currentY}px, 0) translate(-50%, -115%) rotate(${Math.max(-10, Math.min(10, activeCardDrag.dx * 0.04))}deg) scale(0.45)`
+                : `translate3d(${activeCardDrag.currentX}px, ${activeCardDrag.currentY}px, 0) translate(-50%, -65%) rotate(${Math.max(-18, Math.min(18, activeCardDrag.dx * 0.08))}deg) scale(${Math.min(1.4, handCardScale * 1.06)})`,
             }}
           >
             <div className="relative">

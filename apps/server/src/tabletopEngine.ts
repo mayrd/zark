@@ -974,6 +974,7 @@ export class TabletopEngine {
     xHint: number = 0,
     yHint: number = 0,
     rotateToSeat: boolean = false,
+    target?: { x?: number; y?: number; zoneId?: string },
   ): TabletopActionResponse {
     if (cardIds.length === 0) {
       return { ok: false, error: 'CARD_NOT_FOUND' };
@@ -990,37 +991,59 @@ export class TabletopEngine {
     }
 
     const pack = getGamePack(this.activeGameId, this.extraPacks);
-    const primaryTargetZone =
-      pack.zones.find((z) => z.kind === 'discard') ??
-      pack.zones.find((z) => z.kind === 'trick') ??
-      pack.zones.find((z) => z.kind === 'melds');
+    const hasExplicitCoords =
+      target !== undefined &&
+      typeof target.x === 'number' &&
+      Number.isFinite(target.x) &&
+      typeof target.y === 'number' &&
+      Number.isFinite(target.y);
+    const matchedZone =
+      !hasExplicitCoords && target?.zoneId
+        ? pack.zones.find((z) => z.id === target.zoneId)
+        : undefined;
 
-    const clampedXHint = clamp(xHint, -1, 1);
-    const clampedYHint = clamp(yHint, -1, 1);
+    let baseX: number;
+    let baseY: number;
 
-    let baseX = primaryTargetZone ? primaryTargetZone.x : 0.56;
-    let baseY = primaryTargetZone ? primaryTargetZone.y : 0.5;
+    if (hasExplicitCoords) {
+      baseX = clamp(target.x!, 0.12, 0.88);
+      baseY = clamp(target.y!, 0.14, 0.86);
+    } else if (matchedZone) {
+      baseX = clamp(matchedZone.x, 0.12, 0.88);
+      baseY = clamp(matchedZone.y, 0.14, 0.86);
+    } else {
+      const primaryTargetZone =
+        pack.zones.find((z) => z.kind === 'discard') ??
+        pack.zones.find((z) => z.kind === 'trick') ??
+        pack.zones.find((z) => z.kind === 'melds');
 
-    switch (edge) {
-      case 'south':
-        baseX += clampedXHint * 0.16;
-        baseY += 0.06 - clampedYHint * 0.1;
-        break;
-      case 'north':
-        baseX -= clampedXHint * 0.16;
-        baseY -= 0.06 - clampedYHint * 0.1;
-        break;
-      case 'west':
-        baseX -= 0.06 - clampedYHint * 0.1;
-        baseY += clampedXHint * 0.14;
-        break;
-      case 'east':
-        baseX += 0.06 - clampedYHint * 0.1;
-        baseY -= clampedXHint * 0.14;
-        break;
-      default:
-        baseX += clampedXHint * 0.16;
-        break;
+      const clampedXHint = clamp(xHint, -1, 1);
+      const clampedYHint = clamp(yHint, -1, 1);
+
+      baseX = primaryTargetZone ? primaryTargetZone.x : 0.56;
+      baseY = primaryTargetZone ? primaryTargetZone.y : 0.5;
+
+      switch (edge) {
+        case 'south':
+          baseX += clampedXHint * 0.16;
+          baseY += 0.06 - clampedYHint * 0.1;
+          break;
+        case 'north':
+          baseX -= clampedXHint * 0.16;
+          baseY -= 0.06 - clampedYHint * 0.1;
+          break;
+        case 'west':
+          baseX -= 0.06 - clampedYHint * 0.1;
+          baseY += clampedXHint * 0.14;
+          break;
+        case 'east':
+          baseX += 0.06 - clampedYHint * 0.1;
+          baseY -= clampedXHint * 0.14;
+          break;
+        default:
+          baseX += clampedXHint * 0.16;
+          break;
+      }
     }
 
     const spreadStep = cardsToMove.length > 1 ? 0.055 : 0;
@@ -1030,7 +1053,8 @@ export class TabletopEngine {
       card.zone = 'community';
       card.ownerPlayerId = null;
       card.x = clamp(baseX + startOffset + index * spreadStep, 0.12, 0.88);
-      card.y = clamp(baseY + (index % 2 === 0 ? -0.008 : 0.008), 0.14, 0.86);
+      const staggerY = cardsToMove.length > 1 ? (index % 2 === 0 ? -0.008 : 0.008) : 0;
+      card.y = clamp(baseY + staggerY, 0.14, 0.86);
       card.rotation = edgeBaseRotation(edge, rotateToSeat) + organicJitter(4);
       card.zIndex = this.nextZIndex++;
       card.lastOriginEdge = edge ?? 'south';

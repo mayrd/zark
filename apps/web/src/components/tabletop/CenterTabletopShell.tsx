@@ -20,6 +20,7 @@ import type {
   RoomState,
   TableEdge,
   TabletopClientState,
+  ThrowAimUpdatedEvent,
   TvDisplayUpdatePayload,
   YahtzeeCategory,
 } from '@zark/shared';
@@ -68,6 +69,7 @@ export interface CenterTabletopShellProps {
   tricksByPlayer?: Record<string, number>;
   scoresByPlayer?: Record<string, number>;
   bidsByPlayer?: Record<string, number | null>;
+  remoteAims?: readonly ThrowAimUpdatedEvent[];
   markLocalTableAction: () => void;
   handleBackToLobbyTap: () => void;
   onOpenOptions: () => void;
@@ -142,6 +144,7 @@ export function CenterTabletopShell({
   tricksByPlayer,
   scoresByPlayer,
   bidsByPlayer,
+  remoteAims,
   markLocalTableAction,
   handleBackToLobbyTap,
   onOpenOptions,
@@ -630,6 +633,7 @@ export function CenterTabletopShell({
             seatedPlayerCount={seatedPlayers.length}
             onOpenQr={onOpenQr}
             onNotify={onNotifyInfo}
+            remoteAims={remoteAims}
           />
         </AdaptiveTableCanvas>
       )}

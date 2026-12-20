@@ -638,5 +638,13 @@ export const es: TranslationDict = {
     historyLoggedSuccess: '¡Puntos registrados en el historial!',
     winnerLabel: 'Ganador',
     savedPlayersLabel: 'Jugadores',
+
+    // Group H: Guided Card-Throw Aiming & Table-Edge Hand Counts
+    aimDropOn: 'Soltar en',
+    aimDropTable: 'Soltar en la mesa',
+    aimDragToAim: 'Desliza para apuntar',
+    aimPullDownCancel: 'Baja para cancelar',
+    aimingBadge: 'Apuntando',
+    handCardsAria: 'cartas en mano',
   },
 };

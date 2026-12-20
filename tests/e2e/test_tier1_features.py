@@ -1324,3 +1324,124 @@ class TestTier1AreaFThemesTouchA11y(ZarkE2ETestCase):
             [],
             f"DieFace still renders hardcoded English 'Die N' aria-label in German locale (F07/F12): {die_audit}",
         )
+
+    def test_f07_guided_card_throw_aim_and_table_edge_hand_counts(self) -> None:
+        tv = self.open_device("tv_hd", label="tv-aim-counts")
+        code = create_center_screen_room(tv.page)
+        p1 = self.open_device("phone_portrait", label="p1-aim-hand")
+        p2 = self.open_device("phone_portrait", label="p2-aim-split")
+        join_room_via_url(p1.page, self.base_url, code, "Alice")
+        join_room_via_url(p2.page, self.base_url, code, "Bob")
+
+        launch_game(tv.page, "rummy")
+        p1.page.wait_for_selector('[data-private-hand-tray="true"]', timeout=6000)
+        p2.page.wait_for_selector('[data-private-hand-tray="true"]', timeout=6000)
+        time.sleep(0.4)
+
+        # Verify unmistakable table-edge hand count badges (13 each) on TV
+        tv_counts = tv.page.locator("[data-seat-hand-count]")
+        self.assertEqual(tv_counts.count(), 2, "Expected 2 table-edge hand count badges on TV")
+        self.assertEqual(
+            [tv_counts.nth(i).get_attribute("data-seat-hand-count") for i in range(2)],
+            ["13", "13"],
+            "Expected both Rummy players to start with 13 cards on TV edge badges",
+        )
+
+        # Phone 1 is paired with TV -> starts in Hand-Only mode and sees opponent strip
+        p1_opp_strip = p1.page.locator('[data-hand-opponents-strip="true"]')
+        self.assertTrue(p1_opp_strip.is_visible(), "Expected opponent hand-count strip in Hand-Only mode")
+        self.assertIn("13", p1_opp_strip.inner_text())
+
+        # Start steep upward drag on a card in Phone 1 Hand-Only mode -> reveals ThrowAimPad
+        card1 = p1.page.locator('[data-hand-card-id]').first
+        c1_box = card1.bounding_box()
+        self.assertIsNotNone(c1_box)
+        start_x = c1_box["x"] + min(22.0, c1_box["width"] * 0.45)
+        start_y = c1_box["y"] + c1_box["height"] * 0.5
+
+        p1.page.mouse.move(start_x, start_y)
+        p1.page.mouse.down()
+        p1.page.mouse.move(start_x, start_y - 90, steps=6)
+        p1.page.wait_for_selector('[data-throw-aim-felt="true"]', timeout=3000)
+
+        pad_felt = p1.page.locator('[data-throw-aim-felt="true"]')
+        pad_box = pad_felt.bounding_box()
+        self.assertIsNotNone(pad_box)
+
+        # Move pointer onto the bottom Melds zone on the mini-table pad
+        aim_x = pad_box["x"] + pad_box["width"] * 0.72
+        aim_y = pad_box["y"] + pad_box["height"] * 0.74
+        p1.page.mouse.move(aim_x, aim_y, steps=8)
+        time.sleep(0.15)
+
+        self.assertTrue(
+            p1.page.locator('[data-throw-aim-reticle="true"]').is_visible(),
+            "Expected live landing reticle on Phone ThrowAimPad",
+        )
+        tv.page.wait_for_selector('[data-table-aim-reticle]', timeout=3000)
+        self.assertTrue(
+            tv.page.locator('[data-table-aim-reticle]').first.is_visible(),
+            "Expected live remote landing reticle on TV while Phone 1 aims",
+        )
+
+        # Release card -> TV reticle clears, Alice drops from 13 to 12 on TV and Bob's opponent strip
+        p1.page.mouse.up()
+        tv.page.wait_for_function(
+            """() => document.querySelectorAll('[data-table-aim-reticle]').length === 0""",
+            timeout=3000,
+        )
+        tv.page.wait_for_function(
+            """() => {
+                const counts = Array.from(document.querySelectorAll('[data-seat-hand-count]'))
+                    .map((el) => el.getAttribute('data-seat-hand-count'));
+                return counts.includes('12') && counts.includes('13');
+            }""",
+            timeout=4000,
+        )
+        p2.page.wait_for_function(
+            """() => {
+                const strip = document.querySelector('[data-hand-opponents-strip]');
+                return Boolean(strip && strip.innerText.includes('12'));
+            }""",
+            timeout=4000,
+        )
+
+        # Switch Phone 2 to Split mode and drag directly onto visible Split felt
+        p2.page.locator('[data-view-mode="split"]').click()
+        p2.page.wait_for_selector('[data-community-felt="true"]', timeout=3000)
+        time.sleep(0.25)
+
+        card2 = p2.page.locator('[data-hand-card-id]').first
+        c2_box = card2.bounding_box()
+        self.assertIsNotNone(c2_box)
+        felt_box = p2.page.locator('[data-community-felt="true"]').bounding_box()
+        self.assertIsNotNone(felt_box)
+
+        s2_x = c2_box["x"] + min(22.0, c2_box["width"] * 0.45)
+        s2_y = c2_box["y"] + c2_box["height"] * 0.5
+        p2.page.mouse.move(s2_x, s2_y)
+        p2.page.mouse.down()
+        p2.page.mouse.move(s2_x, s2_y - 90, steps=6)
+        p2.page.mouse.move(
+            felt_box["x"] + felt_box["width"] * 0.3,
+            felt_box["y"] + felt_box["height"] * 0.72,
+            steps=8,
+        )
+        p2.page.wait_for_selector('[data-table-aim-reticle]', timeout=3000)
+        p2.page.mouse.up()
+
+        tv.page.wait_for_function(
+            """() => {
+                const counts = Array.from(document.querySelectorAll('[data-seat-hand-count]'))
+                    .map((el) => el.getAttribute('data-seat-hand-count'));
+                return counts.length === 2 && counts.every((c) => c === '12');
+            }""",
+            timeout=4000,
+        )
+
+        assert_no_horizontal_overflow(tv.page, label="TV edge hand counts overflow")
+        assert_no_horizontal_overflow(p1.page, label="Phone 1 Hand-Only overflow")
+        assert_no_horizontal_overflow(p2.page, label="Phone 2 Split overflow")
+        assert_touch_targets(tv.page, min_size=48.0, label="TV touch targets")
+        assert_touch_targets(p1.page, min_size=48.0, label="Phone 1 touch targets")
+

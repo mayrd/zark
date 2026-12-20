@@ -13,6 +13,7 @@ import {
   type RoomLookupResponse,
   type ServerPublicConfig,
   type ServerToClientEvents,
+  type ThrowAimUpdatedEvent,
 } from '@zark/shared';
 import type { ServerConfig } from './config.js';
 import { loadCustomGamePacks } from './customPacks.js';
@@ -86,6 +87,24 @@ export async function createZarkApp(config: ServerConfig): Promise<ZarkApp> {
     const projected = roomManager.getTabletopStateForSocket(socketId);
     if (projected) {
       targetSocket.emit('tabletop:state', projected);
+    }
+  };
+
+  const activeAimBySocket = new Map<string, { code: string; event: ThrowAimUpdatedEvent }>();
+
+  const clearSocketAim = (socketId: string): void => {
+    const entry = activeAimBySocket.get(socketId);
+    if (!entry) return;
+    activeAimBySocket.delete(socketId);
+    io.to(entry.code).emit('tabletop:aim_updated', { ...entry.event, active: false });
+  };
+
+  const clearRoomAims = (roomCode: string): void => {
+    for (const [sockId, entry] of activeAimBySocket.entries()) {
+      if (entry.code === roomCode) {
+        activeAimBySocket.delete(sockId);
+        io.to(entry.code).emit('tabletop:aim_updated', { ...entry.event, active: false });
+      }
     }
   };
 
@@ -329,6 +348,7 @@ export async function createZarkApp(config: ServerConfig): Promise<ZarkApp> {
     });
 
     socket.on('room:leave', (ack) => {
+      clearSocketAim(socket.id);
       const left = roomManager.leaveRoom(socket.id);
       if (left) {
         void socket.leave(left.code);
@@ -350,7 +370,10 @@ export async function createZarkApp(config: ServerConfig): Promise<ZarkApp> {
 
     socket.on('tabletop:new_round', (ack) => {
       const { code, result } = roomManager.newRound(socket.id);
-      if (result.ok && code) broadcastTabletop(code);
+      if (result.ok && code) {
+        clearRoomAims(code);
+        broadcastTabletop(code);
+      }
       ack?.(result);
     });
 
@@ -406,15 +429,33 @@ export async function createZarkApp(config: ServerConfig): Promise<ZarkApp> {
     });
 
     socket.on('tabletop:send_to_community', (payload, ack) => {
+      clearSocketAim(socket.id);
       const { code, result } = roomManager.sendToCommunity(
         socket.id,
         payload.cardIds,
         payload.xHint,
         payload.yHint,
         payload.rotateToSeat,
+        {
+          x: payload.targetX,
+          y: payload.targetY,
+          zoneId: payload.targetZoneId,
+        },
       );
       if (result.ok && code) broadcastTabletop(code);
       ack?.(result);
+    });
+
+    socket.on('tabletop:aim_preview', (payload) => {
+      const built = roomManager.buildThrowAimEvent(socket.id, payload);
+      if (!built) return;
+      if (built.event.active) {
+        activeAimBySocket.set(socket.id, built);
+        socket.to(built.code).volatile.emit('tabletop:aim_updated', built.event);
+      } else {
+        activeAimBySocket.delete(socket.id);
+        socket.to(built.code).emit('tabletop:aim_updated', built.event);
+      }
     });
 
     socket.on('tabletop:pull_to_hand', (payload, ack) => {
@@ -678,6 +719,7 @@ export async function createZarkApp(config: ServerConfig): Promise<ZarkApp> {
     });
 
     socket.on('disconnect', () => {
+      clearSocketAim(socket.id);
       const detached = roomManager.detachSocket(socket.id);
       if (detached) {
         io.to(detached.code).emit('room:state', detached.room);

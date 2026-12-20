@@ -8,6 +8,8 @@ import {
   type RoomState,
   type TableEdge,
   type TabletopClientState,
+  type ThrowAimPreviewPayload,
+  type ThrowAimUpdatedEvent,
   type WordAgentsPlayerRole,
   type WordAgentsTeam,
   type YahtzeeCategory,
@@ -50,8 +52,17 @@ export interface ActiveTabletopViewProps {
   onFlipCard: (cardId: string) => void;
   onSendToCommunity: (
     cardIds: string[],
-    opts?: { xHint?: number; yHint?: number; rotateToSeat?: boolean },
+    opts?: {
+      xHint?: number;
+      yHint?: number;
+      rotateToSeat?: boolean;
+      targetX?: number;
+      targetY?: number;
+      targetZoneId?: string;
+    },
   ) => void;
+  remoteAims?: readonly ThrowAimUpdatedEvent[];
+  onEmitThrowAim?: (payload: ThrowAimPreviewPayload) => void;
   onPullToHand: (opts?: { cardId?: string; cardIds?: string[]; targetPlayerId?: string }) => void;
   onReorderHand: (orderedCardIds: string[]) => void;
   onSortHand: () => void;
@@ -151,6 +162,8 @@ export function ActiveTabletopView({
   onEndCardDrag,
   onFlipCard,
   onSendToCommunity,
+  remoteAims,
+  onEmitThrowAim,
   onPullToHand,
   onReorderHand,
   onSortHand,
@@ -550,7 +563,17 @@ export function ActiveTabletopView({
   const undoCount = recallableUndoCardIds.length;
 
   const handlePlayerSendToCommunity = useCallback(
-    (cardIds: string[], opts?: { xHint?: number; yHint?: number; rotateToSeat?: boolean }) => {
+    (
+      cardIds: string[],
+      opts?: {
+        xHint?: number;
+        yHint?: number;
+        rotateToSeat?: boolean;
+        targetX?: number;
+        targetY?: number;
+        targetZoneId?: string;
+      },
+    ) => {
       onSendToCommunity(cardIds, opts);
       if (!tabletop || cardIds.length === 0) return;
       if (undoTimerRef.current !== null) {
@@ -642,6 +665,7 @@ export function ActiveTabletopView({
         tricksByPlayer={tricksByPlayer}
         scoresByPlayer={scoresByPlayer}
         bidsByPlayer={bidsByPlayer}
+        remoteAims={remoteAims}
         markLocalTableAction={markLocalTableAction}
         handleBackToLobbyTap={handleBackToLobbyTap}
         onOpenOptions={appActions.openOptions}
@@ -723,6 +747,8 @@ export function ActiveTabletopView({
       undoCount={undoCount}
       handleUndoLastSend={handleUndoLastSend}
       handlePlayerSendToCommunity={handlePlayerSendToCommunity}
+      remoteAims={remoteAims}
+      onEmitThrowAim={onEmitThrowAim}
       chipsByPlayer={chipsByPlayer}
       betsByPlayer={betsByPlayer}
       tricksByPlayer={tricksByPlayer}

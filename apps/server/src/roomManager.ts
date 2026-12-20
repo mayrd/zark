@@ -31,6 +31,8 @@ import {
   type TableEdge,
   type TabletopActionResponse,
   type TabletopClientState,
+  type ThrowAimPreviewPayload,
+  type ThrowAimUpdatedEvent,
   type TvDisplayUpdatePayload,
   type WordAgentsPlayerRole,
   type WordAgentsTeam,
@@ -1265,6 +1267,7 @@ export class RoomManager {
     xHint?: number,
     yHint?: number,
     rotateToSeat?: boolean,
+    target?: { x?: number; y?: number; zoneId?: string },
   ): { code?: string; result: TabletopActionResponse } {
     const ctx = this.resolveRoom(socketId);
     if (!ctx || ctx.binding.role !== 'player' || !ctx.binding.playerId) {
@@ -1281,12 +1284,53 @@ export class RoomManager {
       xHint,
       yHint,
       rotateToSeat,
+      target,
     );
     if (result.ok) {
       ctx.room.updatedAt = Date.now();
       this.persistRoom(ctx.room);
     }
     return { code: ctx.room.code, result };
+  }
+
+  buildThrowAimEvent(
+    socketId: string,
+    payload: ThrowAimPreviewPayload,
+  ): { code: string; event: ThrowAimUpdatedEvent } | null {
+    const ctx = this.resolveRoom(socketId);
+    if (!ctx || ctx.binding.role !== 'player' || !ctx.binding.playerId) {
+      return null;
+    }
+
+    const player = ctx.room.players.get(ctx.binding.playerId);
+    if (!player) return null;
+
+    const rawX = typeof payload.x === 'number' && Number.isFinite(payload.x) ? payload.x : 0.56;
+    const rawY = typeof payload.y === 'number' && Number.isFinite(payload.y) ? payload.y : 0.5;
+    const x = Math.max(0.12, Math.min(0.88, rawX));
+    const y = Math.max(0.14, Math.min(0.86, rawY));
+    const rawCount =
+      typeof payload.cardCount === 'number' && Number.isFinite(payload.cardCount)
+        ? Math.round(payload.cardCount)
+        : 1;
+    const cardCount = Math.max(1, Math.min(20, rawCount));
+    const zoneId =
+      typeof payload.zoneId === 'string' && payload.zoneId.length <= 32 ? payload.zoneId : null;
+
+    return {
+      code: ctx.room.code,
+      event: {
+        playerId: player.id,
+        playerName: player.name,
+        accentId: player.accentId,
+        avatarId: player.avatarId ?? 'fox',
+        active: Boolean(payload.active),
+        x,
+        y,
+        zoneId,
+        cardCount,
+      },
+    };
   }
 
   pullToHand(

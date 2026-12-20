@@ -638,5 +638,13 @@ export const de: TranslationDict = {
     historyLoggedSuccess: 'Punkte im Verlauf gespeichert!',
     winnerLabel: 'Sieger',
     savedPlayersLabel: 'Spieler',
+
+    // Group H: Guided Card-Throw Aiming & Table-Edge Hand Counts
+    aimDropOn: 'Ablegen auf',
+    aimDropTable: 'Auf Tisch ablegen',
+    aimDragToAim: 'Zum Zielen ziehen',
+    aimPullDownCancel: 'Runterziehen zum Abbrechen',
+    aimingBadge: 'Zielt',
+    handCardsAria: 'Karten auf der Hand',
   },
 };

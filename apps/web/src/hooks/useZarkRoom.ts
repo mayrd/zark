@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { io, type Socket } from 'socket.io-client';
 import {
   SEAT_ACCENTS,
@@ -24,6 +24,8 @@ import {
   type TabletopActionResponse,
   type TabletopClientState,
   type TabletopErrorCode,
+  type ThrowAimPreviewPayload,
+  type ThrowAimUpdatedEvent,
   type TvDisplayUpdatePayload,
   type WordAgentsPlayerRole,
   type WordAgentsTeam,
@@ -180,6 +182,9 @@ export function useZarkRoom() {
   const seqRef = useRef(0);
   const activeSessionRef = useRef<StoredSession | null>(null);
   const lastDragEmitRef = useRef<Map<string, number>>(new Map());
+  const lastAimEmitRef = useRef<number>(0);
+  const aimExpiryTimersRef = useRef<Map<string, number>>(new Map());
+  const lastTabletopMetaRef = useRef<{ gameId: string; roundNumber: number } | null>(null);
 
   const [initialRoute] = useState<ParsedRoute>(() => parseInitialRoute());
   const [connState, setConnState] = useState<ConnectionState>('connecting');
@@ -194,6 +199,7 @@ export function useZarkRoom() {
 
   const [room, setRoom] = useState<RoomState | null>(null);
   const [tabletop, setTabletop] = useState<TabletopClientState | null>(null);
+  const [remoteAimsMap, setRemoteAimsMap] = useState<Record<string, ThrowAimUpdatedEvent>>({});
   const [role, setRole] = useState<DeviceRole>('player');
   const [isPassiveTv, setIsPassiveTv] = useState<boolean>(() => {
     if (initialRoute.mode === 'tv') return true;
@@ -219,6 +225,14 @@ export function useZarkRoom() {
     }
     return false;
   });
+
+  const clearAllRemoteAims = useCallback(() => {
+    for (const timerId of aimExpiryTimersRef.current.values()) {
+      window.clearTimeout(timerId);
+    }
+    aimExpiryTimersRef.current.clear();
+    setRemoteAimsMap((prev) => (Object.keys(prev).length === 0 ? prev : {}));
+  }, []);
 
   const clearError = useCallback(() => {
     setErrorCode(null);
@@ -459,7 +473,50 @@ export function useZarkRoom() {
     });
 
     socket.on('tabletop:state', (nextTabletop) => {
+      const prevMeta = lastTabletopMetaRef.current;
+      if (
+        prevMeta &&
+        (prevMeta.gameId !== nextTabletop.activeGameId ||
+          prevMeta.roundNumber !== nextTabletop.roundNumber)
+      ) {
+        clearAllRemoteAims();
+      }
+      lastTabletopMetaRef.current = {
+        gameId: nextTabletop.activeGameId,
+        roundNumber: nextTabletop.roundNumber,
+      };
       setTabletop(nextTabletop);
+    });
+
+    socket.on('tabletop:aim_updated', (event) => {
+      const existingTimer = aimExpiryTimersRef.current.get(event.playerId);
+      if (existingTimer !== undefined) {
+        window.clearTimeout(existingTimer);
+        aimExpiryTimersRef.current.delete(event.playerId);
+      }
+      if (!event.active) {
+        setRemoteAimsMap((prev) => {
+          if (!(event.playerId in prev)) return prev;
+          const next = { ...prev };
+          delete next[event.playerId];
+          return next;
+        });
+        return;
+      }
+      setRemoteAimsMap((prev) => ({
+        ...prev,
+        [event.playerId]: event,
+      }));
+      const timerId = window.setTimeout(() => {
+        aimExpiryTimersRef.current.delete(event.playerId);
+        setRemoteAimsMap((prev) => {
+          if (!(event.playerId in prev)) return prev;
+          const next = { ...prev };
+          delete next[event.playerId];
+          return next;
+        });
+      }, 4000);
+      aimExpiryTimersRef.current.set(event.playerId, timerId);
     });
 
     socket.on('tabletop:card_moved', (event) => {
@@ -487,6 +544,7 @@ export function useZarkRoom() {
       if (activeSessionRef.current?.code === code) {
         clearRoomSession(code);
         activeSessionRef.current = null;
+        clearAllRemoteAims();
         if (isPassiveTvRef.current && socket.connected) {
           socket.emit('room:create', { role: 'table', passiveTv: true }, (created) => {
             if (created.ok) {
@@ -508,6 +566,7 @@ export function useZarkRoom() {
       if (code) clearRoomSession(code);
       if (activeCode && activeCode !== code) clearRoomSession(activeCode);
       activeSessionRef.current = null;
+      clearAllRemoteAims();
       setRoom(null);
       setTabletop(null);
       setPlayerId(null);
@@ -520,12 +579,14 @@ export function useZarkRoom() {
     });
 
     return () => {
+      clearAllRemoteAims();
       socket.disconnect();
       socketRef.current = null;
     };
   }, [
     applySessionSuccess,
     attemptSessionResume,
+    clearAllRemoteAims,
     fetchHealth,
     fetchPublicConfig,
     initialRoute.code,
@@ -742,6 +803,8 @@ export function useZarkRoom() {
       clearRoomSession(currentCode);
     }
     activeSessionRef.current = null;
+    lastTabletopMetaRef.current = null;
+    clearAllRemoteAims();
     setRoom(null);
     setTabletop(null);
     setPlayerId(null);
@@ -753,7 +816,7 @@ export function useZarkRoom() {
     if (socket && socket.connected) {
       socket.emit('room:leave');
     }
-  }, [room?.code]);
+  }, [clearAllRemoteAims, room?.code]);
 
   // --- Milestone 2 Tabletop Actions ---
 
@@ -822,7 +885,17 @@ export function useZarkRoom() {
   );
 
   const sendToCommunity = useCallback(
-    (cardIds: string[], opts?: { xHint?: number; yHint?: number; rotateToSeat?: boolean }) => {
+    (
+      cardIds: string[],
+      opts?: {
+        xHint?: number;
+        yHint?: number;
+        rotateToSeat?: boolean;
+        targetX?: number;
+        targetY?: number;
+        targetZoneId?: string;
+      },
+    ) => {
       if (cardIds.length === 0) return;
       socketRef.current?.emit(
         'tabletop:send_to_community',
@@ -831,12 +904,28 @@ export function useZarkRoom() {
           xHint: opts?.xHint,
           yHint: opts?.yHint,
           rotateToSeat: opts?.rotateToSeat,
+          targetX: opts?.targetX,
+          targetY: opts?.targetY,
+          targetZoneId: opts?.targetZoneId,
         },
         handleTabletopAck,
       );
     },
     [handleTabletopAck],
   );
+
+  const emitThrowAim = useCallback((payload: ThrowAimPreviewPayload) => {
+    const socket = socketRef.current;
+    if (!socket || !socket.connected) return;
+    if (payload.active) {
+      const now = performance.now();
+      if (now - lastAimEmitRef.current < 50) return;
+      lastAimEmitRef.current = now;
+    } else {
+      lastAimEmitRef.current = 0;
+    }
+    socket.emit('tabletop:aim_preview', payload);
+  }, []);
 
   const pullToHand = useCallback(
     (opts?: { cardId?: string; cardIds?: string[]; targetPlayerId?: string }) => {
@@ -1198,6 +1287,8 @@ export function useZarkRoom() {
         tabletop.pot > 0),
   );
 
+  const remoteAims = useMemo(() => Object.values(remoteAimsMap), [remoteAimsMap]);
+
   return {
     initialRoute,
     connState,
@@ -1211,6 +1302,7 @@ export function useZarkRoom() {
     isBursting,
     room,
     tabletop,
+    remoteAims,
     role,
     isPassiveTv,
     playerId,
@@ -1249,6 +1341,7 @@ export function useZarkRoom() {
     endCardDrag,
     flipCard,
     sendToCommunity,
+    emitThrowAim,
     pullToHand,
     reorderHand,
     sortHand,

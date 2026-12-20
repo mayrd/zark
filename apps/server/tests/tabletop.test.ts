@@ -6,6 +6,7 @@ import type {
   ServerToClientEvents,
   TabletopActionResponse,
   TabletopClientState,
+  ThrowAimUpdatedEvent,
 } from '@zark/shared';
 import { createZarkApp, type ZarkApp } from '../src/app.js';
 import { initDatabase } from '../src/db.js';
@@ -508,6 +509,181 @@ describe('Zark Milestone 2 — Tabletop Engine, Zero-Trust Projection & Gestures
     } finally {
       p1Socket.disconnect();
       p2Socket.disconnect();
+    }
+  });
+
+  it('places cards at explicit targetX/targetY regardless of seat edge and supports targetZoneId', async () => {
+    const tableSocket = await connectSocket(baseUrl);
+    const p1Socket = await connectSocket(baseUrl);
+    const p2Socket = await connectSocket(baseUrl);
+
+    try {
+      const created = await emitWithAck<RoomSessionResponse>((cb) =>
+        tableSocket.emit('room:create', { role: 'table' }, cb),
+      );
+      if (!created.ok) throw new Error('table create failed');
+      const code = created.room.code;
+
+      const p1Join = await emitWithAck<RoomSessionResponse>((cb) =>
+        p1Socket.emit('room:join', { code, role: 'player', playerName: 'SouthAlice' }, cb),
+      );
+      const p2Join = await emitWithAck<RoomSessionResponse>((cb) =>
+        p2Socket.emit('room:join', { code, role: 'player', playerName: 'NorthBob' }, cb),
+      );
+      if (!p1Join.ok || !p2Join.ok) throw new Error('join failed');
+
+      // Ensure SouthAlice is south and NorthBob is north
+      await emitWithAck((cb) => p1Socket.emit('room:claim_seat', { edge: 'south' }, cb));
+      await emitWithAck((cb) => p2Socket.emit('room:claim_seat', { edge: 'north' }, cb));
+
+      const rummyStartP1 = nextTabletopState(p1Socket);
+      const rummyStartP2 = nextTabletopState(p2Socket);
+      await emitWithAck((cb) => tableSocket.emit('room:launch_game', { gameId: 'rummy' }, cb));
+      const p1Rummy = await rummyStartP1;
+      const p2Rummy = await rummyStartP2;
+
+      const p1CardId = p1Rummy.myHand[0]!.id;
+      const p2CardId = p2Rummy.myHand[0]!.id;
+
+      // Explicit targetX/targetY land directly on left and right of Rummy melds regardless of seat edge
+      const afterP1Send = waitForTabletopState(tableSocket, (s) =>
+        s.communityCards.some((c) => c.id === p1CardId),
+      );
+      await emitWithAck((cb) =>
+        p1Socket.emit(
+          'tabletop:send_to_community',
+          { cardIds: [p1CardId], targetX: 0.24, targetY: 0.74 },
+          cb,
+        ),
+      );
+      const stateAfterP1 = await afterP1Send;
+      const card1 = stateAfterP1.communityCards.find((c) => c.id === p1CardId)!;
+      expect(card1.x).toBeCloseTo(0.24, 3);
+      expect(card1.y).toBeCloseTo(0.74, 3);
+
+      const afterP2Send = waitForTabletopState(tableSocket, (s) =>
+        s.communityCards.some((c) => c.id === p2CardId),
+      );
+      await emitWithAck((cb) =>
+        p2Socket.emit(
+          'tabletop:send_to_community',
+          { cardIds: [p2CardId], targetX: 0.76, targetY: 0.74 },
+          cb,
+        ),
+      );
+      const stateAfterP2 = await afterP2Send;
+      const card2 = stateAfterP2.communityCards.find((c) => c.id === p2CardId)!;
+      expect(card2.x).toBeCloseTo(0.76, 3);
+      expect(card2.y).toBeCloseTo(0.74, 3);
+
+      // Explicit targetZoneId in Skat places card at the 'blind' zone center (0.82, 0.34)
+      const skatStartP1 = waitForTabletopState(
+        p1Socket,
+        (s) => s.activeGameId === 'skat' && s.myHand.length > 0,
+      );
+      await emitWithAck((cb) => tableSocket.emit('room:launch_game', { gameId: 'skat' }, cb));
+      const p1Skat = await skatStartP1;
+      const skatCardId = p1Skat.myHand[0]!.id;
+
+      const afterBlindSend = waitForTabletopState(tableSocket, (s) =>
+        s.communityCards.some((c) => c.id === skatCardId),
+      );
+      await emitWithAck((cb) =>
+        p1Socket.emit(
+          'tabletop:send_to_community',
+          { cardIds: [skatCardId], targetZoneId: 'blind' },
+          cb,
+        ),
+      );
+      const stateAfterBlind = await afterBlindSend;
+      const blindCard = stateAfterBlind.communityCards.find((c) => c.id === skatCardId)!;
+      expect(blindCard.x).toBeCloseTo(0.82, 3);
+      expect(blindCard.y).toBeCloseTo(0.34, 3);
+    } finally {
+      tableSocket.disconnect();
+      p1Socket.disconnect();
+      p2Socket.disconnect();
+    }
+  });
+
+  it('broadcasts clamped tabletop:aim_updated events and clears them on send and disconnect', async () => {
+    const tableSocket = await connectSocket(baseUrl);
+    const p1Socket = await connectSocket(baseUrl);
+
+    const waitForAim = (predicate: (evt: ThrowAimUpdatedEvent) => boolean) =>
+      new Promise<ThrowAimUpdatedEvent>((resolve, reject) => {
+        const timer = setTimeout(() => {
+          tableSocket.off('tabletop:aim_updated', onAim);
+          reject(new Error('Timed out waiting for tabletop:aim_updated'));
+        }, 3000);
+        const onAim = (evt: ThrowAimUpdatedEvent) => {
+          if (predicate(evt)) {
+            clearTimeout(timer);
+            tableSocket.off('tabletop:aim_updated', onAim);
+            resolve(evt);
+          }
+        };
+        tableSocket.on('tabletop:aim_updated', onAim);
+      });
+
+    try {
+      const created = await emitWithAck<RoomSessionResponse>((cb) =>
+        tableSocket.emit('room:create', { role: 'table' }, cb),
+      );
+      if (!created.ok) throw new Error('table create failed');
+      const code = created.room.code;
+
+      const p1Join = await emitWithAck<RoomSessionResponse>((cb) =>
+        p1Socket.emit('room:join', { code, role: 'player', playerName: 'AimAlice' }, cb),
+      );
+      if (!p1Join.ok) throw new Error('join failed');
+
+      const startedP1 = nextTabletopState(p1Socket);
+      await emitWithAck((cb) => tableSocket.emit('room:launch_game', { gameId: 'rummy' }, cb));
+      const p1State = await startedP1;
+
+      // Out-of-bounds aim coords get clamped into [0.12..0.88] x [0.14..0.86]
+      const clampedAimP = waitForAim((e) => e.active === true);
+      p1Socket.emit('tabletop:aim_preview', {
+        active: true,
+        x: 1.5,
+        y: -0.4,
+        zoneId: 'melds',
+        cardCount: 2,
+      });
+      const clampedAim = await clampedAimP;
+      expect(clampedAim.playerName).toBe('AimAlice');
+      expect(clampedAim.x).toBe(0.88);
+      expect(clampedAim.y).toBe(0.14);
+      expect(clampedAim.zoneId).toBe('melds');
+      expect(clampedAim.cardCount).toBe(2);
+
+      // Sending a card automatically clears active aim on the table
+      const clearedOnSendP = waitForAim((e) => e.active === false);
+      await emitWithAck((cb) =>
+        p1Socket.emit(
+          'tabletop:send_to_community',
+          { cardIds: [p1State.myHand[0]!.id], targetX: 0.5, targetY: 0.72 },
+          cb,
+        ),
+      );
+      const clearedOnSend = await clearedOnSendP;
+      expect(clearedOnSend.playerId).toBe(clampedAim.playerId);
+      expect(clearedOnSend.active).toBe(false);
+
+      // Disconnecting while aiming automatically clears active aim on the table
+      const activeAgainP = waitForAim((e) => e.active === true);
+      p1Socket.emit('tabletop:aim_preview', { active: true, x: 0.4, y: 0.5, cardCount: 1 });
+      await activeAgainP;
+
+      const clearedOnDisconnectP = waitForAim((e) => e.active === false);
+      p1Socket.disconnect();
+      const clearedOnDisconnect = await clearedOnDisconnectP;
+      expect(clearedOnDisconnect.playerId).toBe(clampedAim.playerId);
+      expect(clearedOnDisconnect.active).toBe(false);
+    } finally {
+      tableSocket.disconnect();
+      p1Socket.disconnect();
     }
   });
 });
