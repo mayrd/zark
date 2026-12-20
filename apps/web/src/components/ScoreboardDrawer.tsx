@@ -1,11 +1,18 @@
 import { useId, useRef } from 'react';
 import { Award, CheckCircle2, History, Minus, Plus, Trophy, Users, X } from 'lucide-react';
-import { getSeatAccent, type RoomPlayer, type TabletopClientState } from '@zark/shared';
+import {
+  TEAM_IDS,
+  getSeatAccent,
+  type RoomPlayer,
+  type TabletopClientState,
+  type TeamId,
+} from '@zark/shared';
 import { useOptionalAppActions } from '../hooks/useAppActions';
 import { useModalFocusAndEscape } from '../hooks/useModalFocusAndEscape';
 import { useSound } from '../hooks/useSound';
 import { useI18n } from '../i18n';
 import { PlayerAvatarIcon } from './art/PlayerAvatarIcon';
+import { TEAM_BADGE_STYLES, nextTeamId } from './tabletop/teamStyles';
 
 interface ScoreboardDrawerProps {
   open: boolean;
@@ -15,6 +22,8 @@ interface ScoreboardDrawerProps {
   onClose: () => void;
   onSetBid: (playerId: string, bid: number | null) => void;
   onAdjustScore: (playerId: string, delta: number) => void;
+  onSetTeam?: (playerId: string, team: TeamId | null) => void;
+  showTeamPicker?: boolean;
   onCommitWizardRound: () => void;
   readOnlyTv?: boolean;
 }
@@ -27,6 +36,8 @@ export function ScoreboardDrawer({
   onClose,
   onSetBid,
   onAdjustScore,
+  onSetTeam,
+  showTeamPicker = false,
   onCommitWizardRound,
   readOnlyTv = false,
 }: ScoreboardDrawerProps) {
@@ -42,6 +53,17 @@ export function ScoreboardDrawer({
 
   const seated = players.filter((p) => p.seat !== null);
   const displayPlayers = seated.length > 0 ? seated : players;
+
+  const teamGroups = TEAM_IDS.map((teamId) => {
+    const members = displayPlayers.filter((p) => tabletop.teams?.[p.id] === teamId);
+    const total = members.reduce((sum, p) => sum + (tabletop.scores[p.id] ?? 0), 0);
+    return { teamId, members, total };
+  }).filter((g) => g.members.length > 0);
+
+  const scoreDeltas =
+    tabletop.activeGameId === 'canasta'
+      ? [-100, -10, 10, 50, 100, 500]
+      : [-50, -10, -1, 1, 10, 50];
 
   const calcWizardPreview = (playerId: string): number => {
     const bid = tabletop.bids[playerId] ?? 0;
@@ -115,6 +137,50 @@ export function ScoreboardDrawer({
           )}
         </div>
 
+        {/* Team Standings Summary (shown whenever >= 1 player is assigned to a team) */}
+        {teamGroups.length > 0 && (
+          <div
+            data-scoreboard-team-totals="true"
+            className="mt-4 rounded-2xl border-2 border-[var(--zark-border)] bg-[var(--zark-panel-alt)]/80 p-3"
+          >
+            <div className="mb-2 flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-[var(--zark-text-muted)]">
+              <Users className="h-4 w-4 text-[var(--zark-accent)]" aria-hidden="true" />
+              <span>{t.assisted.teamTotalsHeading}</span>
+            </div>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              {teamGroups.map(({ teamId, members, total }) => {
+                const style = TEAM_BADGE_STYLES[teamId];
+                return (
+                  <div
+                    key={teamId}
+                    data-team-total-row={teamId}
+                    className="flex items-center justify-between gap-2 rounded-2xl border-2 px-3 py-2"
+                    style={{
+                      borderColor: style.border,
+                      backgroundColor: style.softBg,
+                    }}
+                  >
+                    <div className="flex min-w-0 items-center gap-2">
+                      <span
+                        className="inline-flex h-7 shrink-0 items-center justify-center rounded-lg px-2 text-xs font-black"
+                        style={{ backgroundColor: style.bg, color: style.text }}
+                      >
+                        {t.assisted.teamLabel} {teamId}
+                      </span>
+                      <span className="truncate text-xs font-bold text-[var(--zark-text)]">
+                        {members.map((m) => m.name).join(', ')}
+                      </span>
+                    </div>
+                    <span className="shrink-0 font-mono text-lg font-black tabular-nums text-[var(--zark-text)]">
+                      {total}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
         {/* Player Rows or 0-Player Empty State */}
         <div className="mt-4 space-y-3">
           {displayPlayers.length === 0 ? (
@@ -132,6 +198,8 @@ export function ScoreboardDrawer({
               const score = tabletop.scores[player.id] ?? 0;
               const tricks = tabletop.tricks[player.id] ?? 0;
               const bid = tabletop.bids[player.id] ?? 0;
+              const team = tabletop.teams?.[player.id] ?? null;
+              const teamStyle = team ? TEAM_BADGE_STYLES[team] : null;
               const previewDelta = calcWizardPreview(player.id);
 
               return (
@@ -139,20 +207,30 @@ export function ScoreboardDrawer({
                   key={player.id}
                   className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border-2 border-[var(--zark-border)] bg-[var(--zark-panel-alt)] px-4 py-3.5"
                 >
-                  <div className="flex items-center gap-3">
+                  <div className="flex min-w-0 items-center gap-3">
                     <div
                       className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border-2 border-white/80 shadow"
                       style={{ backgroundColor: accent.hex }}
                     >
                       <PlayerAvatarIcon avatarId={player.avatarId} className="h-8 w-8" />
                     </div>
-                    <div>
-                      <div
-                        className={`font-display font-bold text-[var(--zark-text)] ${
-                          readOnlyTv ? 'text-xl' : 'text-base'
-                        }`}
-                      >
-                        {player.name}
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span
+                          className={`font-display truncate font-bold text-[var(--zark-text)] ${
+                            readOnlyTv ? 'text-xl' : 'text-base'
+                          }`}
+                        >
+                          {player.name}
+                        </span>
+                        {team && teamStyle && (
+                          <span
+                            className="inline-flex items-center rounded-md px-1.5 py-0.5 text-[11px] font-black leading-none"
+                            style={{ backgroundColor: teamStyle.bg, color: teamStyle.text }}
+                          >
+                            {t.assisted.teamLabel} {team}
+                          </span>
+                        )}
                       </div>
                       <div
                         className={`font-mono font-bold text-[var(--zark-accent)] ${
@@ -163,6 +241,33 @@ export function ScoreboardDrawer({
                       </div>
                     </div>
                   </div>
+
+                  {!readOnlyTv && showTeamPicker && onSetTeam && (
+                    <button
+                      type="button"
+                      data-team-cycle-player={player.id}
+                      onClick={() => {
+                        play('tap');
+                        onSetTeam(player.id, nextTeamId(team));
+                      }}
+                      className="btn-tactile inline-flex min-h-[48px] shrink-0 items-center justify-center rounded-xl border-2 px-3 text-xs font-extrabold"
+                      style={
+                        team && teamStyle
+                          ? {
+                              backgroundColor: teamStyle.bg,
+                              color: teamStyle.text,
+                              borderColor: teamStyle.border,
+                            }
+                          : {
+                              backgroundColor: 'var(--zark-panel-solid)',
+                              color: 'var(--zark-text)',
+                              borderColor: 'var(--zark-border-strong)',
+                            }
+                      }
+                    >
+                      {team ? `${t.assisted.teamLabel} ${team}` : t.assisted.teamSolo}
+                    </button>
+                  )}
 
                   {readOnlyTv ? (
                     <div className="flex flex-wrap items-center gap-3">
@@ -214,7 +319,7 @@ export function ScoreboardDrawer({
                           type="button"
                           onClick={() => {
                             play('tap');
-                            onSetBid(player.id, Math.min(tabletop.roundNumber, bid + 1));
+                            onSetBid(player.id, Math.min(20, bid + 1));
                           }}
                           aria-label={`${player.name}: ${t.assisted.bid} +1`}
                           className="btn-tactile btn-tactile-surface flex min-h-[48px] min-w-[48px] items-center justify-center rounded-xl"
@@ -239,7 +344,7 @@ export function ScoreboardDrawer({
                     </div>
                   ) : (
                     <div className="grid w-full grid-cols-3 gap-1.5 sm:flex sm:w-auto sm:flex-wrap sm:items-center">
-                      {[-50, -10, -1, 1, 10, 50].map((delta) => (
+                      {scoreDeltas.map((delta) => (
                         <button
                           key={delta}
                           type="button"

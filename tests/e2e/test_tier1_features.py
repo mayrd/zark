@@ -5,6 +5,8 @@ from __future__ import annotations
 import re
 import time
 
+from playwright.sync_api import expect
+
 from tests.e2e.harness.base import ZarkE2ETestCase
 from tests.e2e.harness.geometry import (
     assert_clickable_via_element_from_point,
@@ -1340,7 +1342,7 @@ class TestTier1AreaFThemesTouchA11y(ZarkE2ETestCase):
 
         # Verify unmistakable table-edge hand count badges (13 each) on TV
         tv_counts = tv.page.locator("[data-seat-hand-count]")
-        self.assertEqual(tv_counts.count(), 2, "Expected 2 table-edge hand count badges on TV")
+        expect(tv_counts).to_have_count(2, timeout=5_000)
         self.assertEqual(
             [tv_counts.nth(i).get_attribute("data-seat-hand-count") for i in range(2)],
             ["13", "13"],

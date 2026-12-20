@@ -98,20 +98,20 @@ export function TileRummyPhoneController({
   };
 
   const handlePlayMeld = () => {
-    if (!isMyTurn || activeSelectedIds.length === 0) return;
+    if (activeSelectedIds.length === 0) return;
     play('card');
     onPlayMeld(activeSelectedIds);
     setSelectedIds([]);
   };
 
   const handleAddToMeld = (meldId: string) => {
-    if (!isMyTurn || activeSelectedIds.length !== 1) return;
+    if (activeSelectedIds.length !== 1) return;
     play('card');
     onAddToMeld(activeSelectedIds[0]!, meldId, 'end');
     setSelectedIds([]);
   };
 
-  const canFinish = isMyTurn && tileRummy.myRack.length === 0;
+  const canFinish = tileRummy.myRack.length === 0;
   const previewLabel = meldPreview
     ? meldPreview.valid
       ? meldPreview.kind === 'run'
@@ -245,7 +245,6 @@ export function TileRummyPhoneController({
                 tile={tile}
                 size="md"
                 selected={activeSelectedIds.includes(tile.id)}
-                disabled={Boolean(tileRummy.winnerPlayerId)}
                 onClick={() => toggleSelect(tile.id)}
               />
             ))}
@@ -281,9 +280,8 @@ export function TileRummyPhoneController({
               <button
                 type="button"
                 data-tile-play-meld="true"
-                disabled={!isMyTurn}
                 onClick={handlePlayMeld}
-                className={`btn-tactile inline-flex min-h-[48px] items-center gap-1.5 rounded-xl px-3.5 text-xs font-extrabold disabled:opacity-45 ${
+                className={`btn-tactile inline-flex min-h-[48px] items-center gap-1.5 rounded-xl px-3.5 text-xs font-extrabold ${
                   meldPreview?.valid ? 'btn-tactile-emerald' : 'btn-tactile-gold'
                 }`}
               >
@@ -293,7 +291,7 @@ export function TileRummyPhoneController({
             </div>
           </div>
 
-          {isMyTurn && activeSelectedIds.length === 1 && tileRummy.melds.length > 0 && (
+          {activeSelectedIds.length === 1 && tileRummy.melds.length > 0 && (
             <div className="flex flex-wrap items-center gap-1.5 border-t border-[var(--zark-border)] pt-2">
               <span className="text-xs font-bold text-[var(--zark-text-muted)]">
                 {t.tileRummy.addToMeld}:
@@ -339,25 +337,18 @@ export function TileRummyPhoneController({
                     : t.tileRummy.customMeld}
                 </span>
                 <div className="flex flex-nowrap gap-1">
-                  {meld.tiles.map((tile) => {
-                    const canReturn = isMyTurn && returnableIds.has(tile.id);
-                    return (
-                      <TileChip
-                        key={tile.id}
-                        tile={tile}
-                        size="sm"
-                        returnable={canReturn}
-                        onClick={
-                          canReturn
-                            ? () => {
-                                play('tap');
-                                onReturnTile(tile.id, meld.id);
-                              }
-                            : undefined
-                        }
-                      />
-                    );
-                  })}
+                  {meld.tiles.map((tile) => (
+                    <TileChip
+                      key={tile.id}
+                      tile={tile}
+                      size="sm"
+                      returnable={returnableIds.has(tile.id)}
+                      onClick={() => {
+                        play('tap');
+                        onReturnTile(tile.id, meld.id);
+                      }}
+                    />
+                  ))}
                 </div>
               </div>
             ))}
@@ -365,12 +356,12 @@ export function TileRummyPhoneController({
         </div>
       )}
 
-      {/* Primary Turn Action Row */}
+      {/* Primary Turn Action Row (always unlocked for free-table play) */}
       <div className="mt-auto grid grid-cols-3 gap-1.5 pt-1">
         <button
           type="button"
           data-tile-draw="true"
-          disabled={!isMyTurn || tileRummy.bagCount === 0}
+          disabled={tileRummy.bagCount === 0}
           onClick={() => {
             play('card');
             setSelectedIds([]);
@@ -385,7 +376,7 @@ export function TileRummyPhoneController({
         <button
           type="button"
           data-tile-undo="true"
-          disabled={!isMyTurn || !tileRummy.canUndoTurn}
+          disabled={!tileRummy.canUndoTurn}
           onClick={() => {
             play('undo');
             setSelectedIds([]);
@@ -400,13 +391,12 @@ export function TileRummyPhoneController({
         <button
           type="button"
           data-tile-end-turn="true"
-          disabled={!isMyTurn}
           onClick={() => {
             play(canFinish ? 'win' : 'turn');
             setSelectedIds([]);
             onEndTurn();
           }}
-          className={`btn-tactile inline-flex min-h-[48px] items-center justify-center gap-1 rounded-2xl px-2 text-xs font-extrabold disabled:opacity-40 ${
+          className={`btn-tactile inline-flex min-h-[48px] items-center justify-center gap-1 rounded-2xl px-2 text-xs font-extrabold ${
             canFinish ? 'btn-tactile-gold' : 'btn-tactile-emerald'
           }`}
         >

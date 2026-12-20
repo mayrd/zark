@@ -94,6 +94,17 @@ export const rulesDe: Record<BuiltInGamePackId, GameRulesCopy> = {
     controlsTable: 'Große Tischfläche zum freien Ordnen aller Auslagen.',
     controlsTv: 'Große 10-Fuß-Ansicht aller Auslagen – deine Hand bleibt geheim.',
   },
+  canasta: {
+    summary: 'Freies Tisch-Canasta (108 Karten: 2×52 + 4 Joker) mit verdeckter Hand, offenen Tisch-Auslagen, freier Teamwahl und unverbindlichen Punkthinweisen.',
+    steps: [
+      'Automatisch verteilt: 15 Karten zu zweit, 13 zu dritt, 11 ab 4 Spielern, plus 1 offene Startkarte.',
+      'Wählt jederzeit im Punkteblock frei Teams (Solo oder Team A–D) mit automatischer Teamsumme.',
+      'Legt Karten frei in die offene Auslage-Zone oder nehmt den gesamten Ablagestoß mit 1 Tipp – Hinweise blockieren euch nie.',
+    ],
+    controlsPhone: 'Ausgewählte Karten zeigen live Canasta-Punkte & Erstauslage-Hinweis (50/90/120). Mit „Stoß“ nimmst du den ganzen Ablagestapel.',
+    controlsTable: 'Große offene Auslage neben Zieh- und Ablagestapel zum freien Sortieren wie am echten Tisch.',
+    controlsTv: 'Zeigt Team-Abzeichen, Handkarten-Anzahl, Ablagestoß und alle offenen Auslagen groß auf dem Fernseher.',
+  },
   skat: {
     summary: 'Klassisches 32er Stichspiel mit 10 Handkarten und 2 verdeckten Karten im Skat.',
     steps: [

@@ -77,8 +77,13 @@ export type DeckPreset =
   | 'skat-32'
   | 'doppelkopf-40'
   | 'rummy-110'
+  | 'canasta-108'
   | 'color-match-108'
   | 'wizard-60';
+
+export type TeamId = 'A' | 'B' | 'C' | 'D';
+
+export const TEAM_IDS: readonly TeamId[] = ['A', 'B', 'C', 'D'] as const;
 
 export type CardBackStyle = 'obsidian' | 'crimson' | 'cobalt';
 
@@ -174,6 +179,8 @@ export interface TabletopClientState {
   bids: Record<string, number | null>;
   scores: Record<string, number>;
   scoreHistory: ScoreRoundEntry[];
+  /** Optional free-choice team assignments (Team A–D or null for Solo) */
+  teams: Record<string, TeamId | null>;
   /** Reusable synced Dice primitive (Ludo + Yahtzee + Freeplay Sandbox) */
   dice: DiceState;
   /** Active Ludo / Mensch ärgere dich nicht board state (when activeGameId === 'ludo') */
@@ -321,6 +328,15 @@ export interface SetBidPayload {
 export interface AdjustScorePayload {
   playerId: string;
   delta: number;
+}
+
+export interface SetPlayerTeamPayload {
+  playerId: string;
+  team: TeamId | null;
+}
+
+export interface PullDiscardPilePayload {
+  targetPlayerId?: string;
 }
 
 export const SUIT_SORT_ORDER: Readonly<Record<CardSuit, number>> = {

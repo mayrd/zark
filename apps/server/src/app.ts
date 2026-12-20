@@ -469,6 +469,12 @@ export async function createZarkApp(config: ServerConfig): Promise<ZarkApp> {
       ack?.(result);
     });
 
+    socket.on('tabletop:pull_discard_pile', (payload, ack) => {
+      const { code, result } = roomManager.pullDiscardPile(socket.id, payload?.targetPlayerId);
+      if (result.ok && code) broadcastTabletop(code);
+      ack?.(result);
+    });
+
     socket.on('tabletop:reorder_hand', (payload, ack) => {
       const { result } = roomManager.reorderHand(socket.id, payload.orderedCardIds);
       if (result.ok) emitTabletopToSocket(socket.id);
@@ -534,6 +540,16 @@ export async function createZarkApp(config: ServerConfig): Promise<ZarkApp> {
         socket.id,
         payload.playerId,
         payload.delta,
+      );
+      if (result.ok && code) broadcastTabletop(code);
+      ack?.(result);
+    });
+
+    socket.on('tabletop:set_team', (payload, ack) => {
+      const { code, result } = roomManager.setPlayerTeam(
+        socket.id,
+        payload.playerId,
+        payload.team,
       );
       if (result.ok && code) broadcastTabletop(code);
       ack?.(result);

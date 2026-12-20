@@ -83,11 +83,7 @@ export function HandCardSlot({
       onPointerCancel={onPointerCancel}
       onKeyDown={(e) => onKeyDown(e, card.id)}
       className={`relative flex shrink-0 touch-pan-x select-none items-end justify-center focus-visible:z-50 ${
-        isDraggingThis
-          ? 'opacity-30'
-          : isSelected
-            ? 'z-30 cursor-pointer'
-            : 'cursor-pointer hover:z-40'
+        isDraggingThis ? 'opacity-30' : 'cursor-pointer'
       }`}
       style={{
         width: `${Math.round(scaledW)}px`,

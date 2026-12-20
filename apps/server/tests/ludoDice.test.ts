@@ -160,9 +160,18 @@ describe('Zark Milestone 4 — Reusable Dice Primitive & Ludo / Mensch ärgere d
     expect(state.ludo!.validMoves).toHaveLength(4);
     expect(state.ludo!.validMoves.every((m) => m.pawnId.startsWith('ludo_c1_'))).toBe(true);
 
-    // Attempting to move Corner 0's pawn while Corner 1 is active fails
-    const wrongCornerMove = engine.moveLudoPawn('ludo_c0_p0', []);
-    expect(wrongCornerMove).toEqual({ ok: false, error: 'INVALID_MOVE' });
+    // Free table: moving Corner 0's pawn while Corner 1 is active succeeds without stealing Corner 1's turn or roll
+    const freeMove = engine.moveLudoPawn('ludo_c0_p0', []);
+    expect(freeMove.ok).toBe(true);
+    state = engine.projectForClient('table');
+    expect(state.ludo!.activeCorner).toBe(1);
+    expect(state.dice.activeRollValue).toBe(6);
+    expect(state.ludo!.pawns.find((p) => p.id === 'ludo_c0_p0')!.pos).toEqual({
+      kind: 'track',
+      index: 0,
+    });
+    expect(state.ludo!.validMoves).toHaveLength(4);
+    expect(state.ludo!.validMoves.every((m) => m.pawnId.startsWith('ludo_c1_'))).toBe(true);
 
     // Moving Corner 1's pawn on a 6 preserves activeCorner === 1 for the bonus roll
     expect(engine.moveLudoPawn('ludo_c1_p0', []).ok).toBe(true);

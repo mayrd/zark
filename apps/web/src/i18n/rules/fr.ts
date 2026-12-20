@@ -94,6 +94,17 @@ export const rulesFr: Record<BuiltInGamePackId, GameRulesCopy> = {
     controlsTable: 'Grand espace ouvert pour organiser toutes les combinaisons.',
     controlsTv: 'Vue claire des combinaisons posées tout en gardant les mains privées.',
   },
+  canasta: {
+    summary: 'Canasta table libre (108 cartes : 2×52 + 4 Jokers) avec main privée, étalages ouverts, équipes libres et aides non bloquantes.',
+    steps: [
+      'Distribution automatique : 15 cartes à 2 joueurs, 13 à 3, 11 à 4+, plus 1 carte de départ.',
+      'Choisissez librement vos équipes (Solo ou Équipe A–D) dans le score pour voir le total combiné.',
+      'Posez librement dans la zone ouverte ou ramassez toute la défausse en 1 geste — les indices ne bloquent jamais.',
+    ],
+    controlsPhone: 'Sélectionnez des cartes pour voir les points Canasta (50/90/120) et touchez Tas pour prendre toute la défausse.',
+    controlsTable: 'Zone d’étalage spacieuse pour organiser librement les combinaisons face visible.',
+    controlsTv: 'Affiche badges d’équipe, nombre de cartes, défausse et combinaisons ouvertes depuis le canapé.',
+  },
   skat: {
     summary: 'Classique allemand de plis à 32 cartes : 10 en main et 2 cachées au Skat.',
     steps: [

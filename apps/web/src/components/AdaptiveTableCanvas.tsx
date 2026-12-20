@@ -19,12 +19,14 @@ import {
   type RoomPlayer,
   type RoomState,
   type TableEdge,
+  type TeamId,
 } from '@zark/shared';
 import { useDisplayScale } from '../hooks/useDisplayScale';
 import { useShortViewport } from '../hooks/useShortViewport';
 import { useI18n } from '../i18n';
 import { PlayerAvatarIcon } from './art/PlayerAvatarIcon';
 import { HandCardCountBadge } from './tabletop/HandCardCountBadge';
+import { TEAM_BADGE_STYLES } from './tabletop/teamStyles';
 
 export interface AdaptiveTableCanvasProps {
   room: RoomState;
@@ -39,6 +41,7 @@ export interface AdaptiveTableCanvasProps {
   scoresByPlayer?: Record<string, number>;
   bidsByPlayer?: Record<string, number | null>;
   betsByPlayer?: Record<string, number>;
+  teamsByPlayer?: Record<string, TeamId | null>;
   collapseEmptyRails?: boolean;
   mobileStripMode?: boolean;
   highlightedPlayerId?: string | null;
@@ -98,6 +101,7 @@ export function AdaptiveTableCanvas({
   scoresByPlayer,
   bidsByPlayer,
   betsByPlayer,
+  teamsByPlayer,
   collapseEmptyRails,
   mobileStripMode,
   highlightedPlayerId = null,
@@ -150,6 +154,8 @@ export function AdaptiveTableCanvas({
     const playerBid = bidsByPlayer?.[player.id];
     const hasScores = scoresByPlayer !== undefined;
     const playerScore = scoresByPlayer?.[player.id] ?? 0;
+    const playerTeam = teamsByPlayer?.[player.id] ?? null;
+    const teamStyle = playerTeam ? TEAM_BADGE_STYLES[playerTeam] : null;
     const isStrip = variant === 'strip';
     const isCompactHorizontalCenter = compactCenterRails && variant === 'horizontal';
     const isCompactVerticalCenter = compactCenterRails && variant === 'vertical';
@@ -272,6 +278,19 @@ export function AdaptiveTableCanvas({
               <span className={`font-extrabold text-[var(--zark-text)] ${nameClasses}`}>
                 {player.name}
               </span>
+              {playerTeam && teamStyle && (
+                <span
+                  data-player-team-badge={playerTeam}
+                  aria-label={`${t.assisted.teamLabel} ${playerTeam}`}
+                  className="shrink-0 rounded-md px-1 py-0.5 text-[10px] font-black leading-none"
+                  style={{
+                    backgroundColor: teamStyle.bg,
+                    color: teamStyle.text,
+                  }}
+                >
+                  {playerTeam}
+                </span>
+              )}
               {isTurn && (
                 <Sparkles
                   aria-label={t.ux.playerTurn}

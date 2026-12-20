@@ -24,6 +24,7 @@ import {
   type TabletopActionResponse,
   type TabletopClientState,
   type TabletopErrorCode,
+  type TeamId,
   type ThrowAimPreviewPayload,
   type ThrowAimUpdatedEvent,
   type TvDisplayUpdatePayload,
@@ -942,6 +943,13 @@ export function useZarkRoom() {
     [handleTabletopAck],
   );
 
+  const pullDiscardPile = useCallback(
+    (targetPlayerId?: string) => {
+      socketRef.current?.emit('tabletop:pull_discard_pile', { targetPlayerId }, handleTabletopAck);
+    },
+    [handleTabletopAck],
+  );
+
   const reorderHand = useCallback(
     (orderedCardIds: string[]) => {
       socketRef.current?.emit('tabletop:reorder_hand', { orderedCardIds }, handleTabletopAck);
@@ -1027,6 +1035,17 @@ export function useZarkRoom() {
       socketRef.current?.emit(
         'tabletop:adjust_score',
         { playerId: targetPlayerId, delta },
+        handleTabletopAck,
+      );
+    },
+    [handleTabletopAck],
+  );
+
+  const setPlayerTeam = useCallback(
+    (targetPlayerId: string, team: TeamId | null) => {
+      socketRef.current?.emit(
+        'tabletop:set_team',
+        { playerId: targetPlayerId, team },
         handleTabletopAck,
       );
     },
@@ -1343,6 +1362,7 @@ export function useZarkRoom() {
     sendToCommunity,
     emitThrowAim,
     pullToHand,
+    pullDiscardPile,
     reorderHand,
     sortHand,
     advanceTurn,
@@ -1354,6 +1374,7 @@ export function useZarkRoom() {
     claimTrick,
     setBid,
     adjustScore,
+    setPlayerTeam,
     commitWizardRound,
     rollDice,
     toggleDieLock,

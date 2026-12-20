@@ -80,6 +80,8 @@ export interface CommunityTableSurfaceProps {
   onEndCardDrag: (cardId: string, x: number, y: number) => void;
   onFlipCard: (cardId: string) => void;
   onPullToHand: (opts: { cardId?: string; cardIds?: string[]; targetPlayerId?: string }) => void;
+  discardPileCount?: number;
+  onPullDiscardPile?: (targetPlayerId?: string) => void;
   onAdvanceTurn: () => void;
   onReverseDirection: () => void;
   onDealHoldemStage: () => void;
@@ -142,6 +144,8 @@ export function CommunityTableSurface({
   onEndCardDrag,
   onFlipCard,
   onPullToHand,
+  discardPileCount = 0,
+  onPullDiscardPile,
   onAdvanceTurn,
   onReverseDirection,
   onDealHoldemStage,
@@ -193,7 +197,7 @@ export function CommunityTableSurface({
   const [localOverrides, setLocalOverrides] = useState<
     Record<string, { x: number; y: number; pullBelow: boolean }>
   >({});
-  const [pickerMode, setPickerMode] = useState<'none' | 'award_pot' | 'claim_trick'>('none');
+  const [pickerMode, setPickerMode] = useState<'none' | 'award_pot' | 'claim_trick' | 'take_discard'>('none');
   const [diceTrayOpen, setDiceTrayOpen] = useState(false);
   const [controlsOpen, setControlsOpen] = useState(false);
   const [pendingConfirm, setPendingConfirm] = useState<DestructiveActionId | null>(null);
@@ -528,7 +532,8 @@ export function CommunityTableSurface({
     if (
       snap.gameId === 'color-match' ||
       snap.gameId === 'mau-mau' ||
-      snap.gameId === 'rummy'
+      snap.gameId === 'rummy' ||
+      snap.gameId === 'canasta'
     ) {
       const prevPlayerIds = Object.keys(prev.handCounts);
       const emptiedIds = prevPlayerIds.filter(
@@ -1033,6 +1038,30 @@ export function CommunityTableSurface({
               </button>
             )}
 
+            {activePack.modules.takeDiscardPile && onPullDiscardPile && (
+              <button
+                type="button"
+                data-take-discard-btn="true"
+                disabled={discardPileCount <= 0 || (!currentPlayerId && !hasSeatedPlayers)}
+                onClick={() => {
+                  play('card');
+                  if (currentPlayerId) {
+                    onPullDiscardPile(currentPlayerId);
+                  } else {
+                    setPickerMode((m) => (m === 'take_discard' ? 'none' : 'take_discard'));
+                  }
+                }}
+                className={`${tbSecondaryBtnCls} disabled:opacity-40 ${
+                  pickerMode === 'take_discard' ? 'btn-tactile-gold' : 'btn-tactile-emerald'
+                }`}
+              >
+                <ArrowDown className={tbIconCls} aria-hidden="true" />
+                <span>
+                  {t.tabletop.takeDiscardPile} ({discardPileCount})
+                </span>
+              </button>
+            )}
+
             {activePack.modules.turnTracker && hasSeatedPlayers && (
               <button
                 type="button"
@@ -1119,7 +1148,7 @@ export function CommunityTableSurface({
         </div>
       )}
 
-      {/* 2. Inline Award Pot / Claim Trick Player Picker (z-30, hidden in Zen Mode) */}
+      {/* 2. Inline Award Pot / Claim Trick / Take Discard Player Picker (z-30, hidden in Zen Mode) */}
       {!zenMode && pickerMode !== 'none' && (
         <div
           className={`zark-panel relative z-30 flex shrink-0 flex-wrap items-center justify-between border-b-2 text-sm ${
@@ -1127,7 +1156,12 @@ export function CommunityTableSurface({
           }`}
         >
           <span className="font-display text-base font-bold text-[var(--zark-text)]">
-            {pickerMode === 'award_pot' ? t.assisted.awardPotTo : t.assisted.claimTrickFor}:
+            {pickerMode === 'award_pot'
+              ? t.assisted.awardPotTo
+              : pickerMode === 'take_discard'
+                ? t.tabletop.takeDiscardFor
+                : t.assisted.claimTrickFor}
+            :
           </span>
           <div className="flex flex-wrap items-center gap-2">
             {seatedPlayers.map((p) => {
@@ -1137,15 +1171,18 @@ export function CommunityTableSurface({
                   key={p.id}
                   type="button"
                   onClick={() => {
-                    play('win');
                     if (pickerMode === 'award_pot') {
+                      play('win');
                       suppressResetChipsUntilRef.current = 0;
                       if ((tabletop?.pot ?? 0) > 0) {
                         triggerCelebration();
                       }
                       onAwardPot(p.id);
-                    }
-                    if (pickerMode === 'claim_trick') {
+                    } else if (pickerMode === 'take_discard') {
+                      play('card');
+                      onPullDiscardPile?.(p.id);
+                    } else if (pickerMode === 'claim_trick') {
+                      play('win');
                       onClaimTrick(p.id);
                     }
                     setPickerMode('none');

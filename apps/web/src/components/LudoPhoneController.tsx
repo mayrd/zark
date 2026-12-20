@@ -649,10 +649,8 @@ export function LudoPhoneController({
                   <button
                     key={pawn.id}
                     type="button"
-                    disabled={!move}
                     onClick={() => {
-                      if (!move) return;
-                      play(move.willCapture ? 'capture' : 'pawn');
+                      play(move?.willCapture ? 'capture' : 'pawn');
                       if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
                         navigator.vibrate?.(16);
                       }
@@ -661,7 +659,7 @@ export function LudoPhoneController({
                     className={`btn-tactile flex min-h-[48px] min-w-0 items-center justify-between gap-1.5 rounded-xl border-2 px-2 py-1.5 text-left transition ${
                       move
                         ? 'cursor-pointer bg-[var(--zark-panel-solid)] hover:brightness-105'
-                        : 'cursor-default border-[var(--zark-border)] bg-[var(--zark-panel-alt)]/55 opacity-60'
+                        : 'cursor-pointer border-[var(--zark-border)] bg-[var(--zark-panel-alt)]/75 hover:brightness-105'
                     }`}
                     style={
                       move
@@ -687,7 +685,7 @@ export function LudoPhoneController({
                       </span>
                     </div>
 
-                    {move && actionLabel && (
+                    {move && actionLabel ? (
                       <span
                         className="inline-flex max-w-[55%] shrink-0 items-center gap-1 truncate rounded-lg px-2 py-0.5 text-[11px] font-extrabold shadow-sm"
                         style={{
@@ -701,6 +699,10 @@ export function LudoPhoneController({
                           <Trophy className="h-3 w-3 shrink-0" aria-hidden="true" />
                         ) : null}
                         <span className="truncate">{actionLabel}</span>
+                      </span>
+                    ) : (
+                      <span className="shrink-0 rounded-lg border border-[var(--zark-border)] bg-[var(--zark-panel-solid)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--zark-text-muted)]">
+                        {t.board.freeStepBadge}
                       </span>
                     )}
                   </button>
@@ -951,10 +953,8 @@ export function LudoPhoneController({
                 <button
                   key={pawn.id}
                   type="button"
-                  disabled={!move}
                   onClick={() => {
-                    if (!move) return;
-                    play(move.willCapture ? 'capture' : 'pawn');
+                    play(move?.willCapture ? 'capture' : 'pawn');
                     if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
                       navigator.vibrate?.(16);
                     }
@@ -963,7 +963,7 @@ export function LudoPhoneController({
                   className={`btn-tactile flex min-h-[64px] min-w-0 items-center justify-between gap-2.5 rounded-2xl border-2 border-b-4 px-4 py-3 text-left transition ${
                     move
                       ? 'cursor-pointer bg-[var(--zark-panel-solid)] hover:brightness-105'
-                      : 'cursor-default border-[var(--zark-border)] bg-[var(--zark-panel-alt)]/55 opacity-60'
+                      : 'cursor-pointer border-[var(--zark-border)] bg-[var(--zark-panel-alt)]/75 hover:brightness-105'
                   }`}
                   style={
                     move
@@ -994,7 +994,7 @@ export function LudoPhoneController({
                     </div>
                   </div>
 
-                  {move && actionLabel && (
+                  {move && actionLabel ? (
                     <span
                       className="inline-flex max-w-[55%] shrink-0 items-center gap-1.5 truncate rounded-xl px-3 py-1.5 text-sm font-extrabold shadow"
                       style={{
@@ -1010,6 +1010,10 @@ export function LudoPhoneController({
                         <Dices className="h-4 w-4 shrink-0" aria-hidden="true" />
                       )}
                       <span className="truncate">{actionLabel}</span>
+                    </span>
+                  ) : (
+                    <span className="shrink-0 rounded-xl border border-[var(--zark-border)] bg-[var(--zark-panel-solid)] px-2.5 py-1 text-xs font-bold text-[var(--zark-text-muted)]">
+                      {t.board.freeStepBadge}
                     </span>
                   )}
                 </button>

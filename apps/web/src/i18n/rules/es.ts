@@ -94,6 +94,17 @@ export const rulesEs: Record<BuiltInGamePackId, GameRulesCopy> = {
     controlsTable: 'Zona amplia para organizar todas las combinaciones.',
     controlsTv: 'Vista panorámica de las combinaciones mientras las manos siguen secretas.',
   },
+  canasta: {
+    summary: 'Canasta de mesa libre (108 cartas: 2×52 + 4 comodines) con mano secreta, combinaciones abiertas, equipos libres y ayudas opcionales.',
+    steps: [
+      'Reparto automático: 15 cartas para 2 jugadores, 13 para 3, 11 para 4+, más 1 carta inicial en descarte.',
+      'Elige equipos libremente (Solo o Equipo A–D) en el marcador para ver la suma en vivo.',
+      'Baja combinaciones abiertas y recoge todo el mazo de descarte con 1 toque; las pistas nunca bloquean.',
+    ],
+    controlsPhone: 'Selecciona cartas para ver su puntuación de Canasta (50/90/120) y usa Pila para recoger todo el descarte.',
+    controlsTable: 'Zona abierta para colocar y reorganizar combinaciones libremente junto al mazo y descarte.',
+    controlsTv: 'Muestra insignias de equipo, cartas en mano, pila de descarte y todas las combinaciones abiertas.',
+  },
   skat: {
     summary: 'Clásico juego alemán de bazas de 32 cartas con 10 en mano y 2 en el Skat.',
     steps: [

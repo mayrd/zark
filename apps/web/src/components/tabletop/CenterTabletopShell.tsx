@@ -20,6 +20,7 @@ import type {
   RoomState,
   TableEdge,
   TabletopClientState,
+  TeamId,
   ThrowAimUpdatedEvent,
   TvDisplayUpdatePayload,
   YahtzeeCategory,
@@ -69,6 +70,8 @@ export interface CenterTabletopShellProps {
   tricksByPlayer?: Record<string, number>;
   scoresByPlayer?: Record<string, number>;
   bidsByPlayer?: Record<string, number | null>;
+  teamsByPlayer?: Record<string, TeamId | null>;
+  discardPileCount?: number;
   remoteAims?: readonly ThrowAimUpdatedEvent[];
   markLocalTableAction: () => void;
   handleBackToLobbyTap: () => void;
@@ -88,6 +91,7 @@ export interface CenterTabletopShellProps {
   onEndCardDrag: (cardId: string, x: number, y: number) => void;
   onFlipCard: (cardId: string) => void;
   onPullToHand: (opts?: { cardId?: string; cardIds?: string[]; targetPlayerId?: string }) => void;
+  onPullDiscardPile: (targetPlayerId?: string) => void;
   onAdvanceTurn: () => void;
   onReverseDirection: () => void;
   onDealHoldemStage: () => void;
@@ -96,6 +100,7 @@ export interface CenterTabletopShellProps {
   onClaimTrick: (winnerPlayerId: string) => void;
   onSetBid: (playerId: string, bid: number | null) => void;
   onAdjustScore: (playerId: string, delta: number) => void;
+  onSetPlayerTeam: (playerId: string, team: TeamId | null) => void;
   onCommitWizardRound: () => void;
   onRollDice: () => void;
   onToggleDieLock: (dieId: string) => void;
@@ -144,6 +149,8 @@ export function CenterTabletopShell({
   tricksByPlayer,
   scoresByPlayer,
   bidsByPlayer,
+  teamsByPlayer,
+  discardPileCount = 0,
   remoteAims,
   markLocalTableAction,
   handleBackToLobbyTap,
@@ -163,6 +170,7 @@ export function CenterTabletopShell({
   onEndCardDrag,
   onFlipCard,
   onPullToHand,
+  onPullDiscardPile,
   onAdvanceTurn,
   onReverseDirection,
   onDealHoldemStage,
@@ -171,6 +179,7 @@ export function CenterTabletopShell({
   onClaimTrick,
   onSetBid,
   onAdjustScore,
+  onSetPlayerTeam,
   onCommitWizardRound,
   onRollDice,
   onToggleDieLock,
@@ -550,6 +559,7 @@ export function CenterTabletopShell({
           tricksByPlayer={tricksByPlayer}
           scoresByPlayer={scoresByPlayer}
           bidsByPlayer={bidsByPlayer}
+          teamsByPlayer={teamsByPlayer}
           highlightedPlayerId={highlightedSeatPlayerId}
           onClaimSeat={onClaimSeat}
           onRemovePlayer={onRemovePlayer}
@@ -595,6 +605,11 @@ export function CenterTabletopShell({
             onPullToHand={(opts) => {
               markLocalTableAction();
               onPullToHand(opts);
+            }}
+            discardPileCount={discardPileCount}
+            onPullDiscardPile={(targetPlayerId) => {
+              markLocalTableAction();
+              onPullDiscardPile(targetPlayerId);
             }}
             onAdvanceTurn={() => {
               markLocalTableAction();
@@ -643,6 +658,7 @@ export function CenterTabletopShell({
           open={scoreboardOpen || room.tvDisplay.activeOverlay === 'scoreboard'}
           readOnlyTv={room.tvDisplay.activeOverlay === 'scoreboard' && isPassiveTv}
           mode={activePack.modules.scoreSheet}
+          showTeamPicker={activePack.modules.scoreSheet === 'standard'}
           players={room.players}
           tabletop={tabletop}
           onClose={() => {
@@ -653,6 +669,7 @@ export function CenterTabletopShell({
           }}
           onSetBid={onSetBid}
           onAdjustScore={onAdjustScore}
+          onSetTeam={onSetPlayerTeam}
           onCommitWizardRound={onCommitWizardRound}
         />
       )}

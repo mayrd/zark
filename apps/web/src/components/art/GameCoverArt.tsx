@@ -318,6 +318,43 @@ export function GameCoverArt({ gameId, className = 'h-32 w-full' }: GameCoverArt
         </svg>
       );
 
+    case 'canasta':
+      return (
+        <svg viewBox="0 0 320 140" className={className} aria-hidden="true" preserveAspectRatio="xMidYMid slice">
+          <defs>
+            <linearGradient id="canastaBg" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stopColor="#92400e" />
+              <stop offset="55%" stopColor="#b45309" />
+              <stop offset="100%" stopColor="#7c2d12" />
+            </linearGradient>
+          </defs>
+          <rect width="320" height="140" fill="url(#canastaBg)" />
+          <ellipse cx="160" cy="112" rx="126" ry="18" fill="rgba(0,0,0,0.24)" />
+          {/* Fanned Canasta stack of 7s + Red 3 + Golden Joker */}
+          {[
+            { x: 40, rot: -10, rank: '3', suit: '♥', color: '#dc2626', fill: '#fff1f2', stroke: '#fda4af' },
+            { x: 84, rot: -5, rank: '7', suit: '♣', color: '#0f172a', fill: '#fffdf7', stroke: '#fde68a' },
+            { x: 128, rot: 0, rank: '7', suit: '♠', color: '#0f172a', fill: '#fffdf7', stroke: '#fde68a' },
+            { x: 172, rot: 5, rank: '7', suit: '♦', color: '#dc2626', fill: '#fffdf7', stroke: '#fde68a' },
+          ].map((c, idx) => (
+            <g key={idx} transform={`translate(${c.x}, 26) rotate(${c.rot})`}>
+              <rect width="56" height="84" rx="9" fill={c.fill} stroke={c.stroke} strokeWidth="2.5" />
+              <text x="10" y="21" fill={c.color} fontSize="15" fontWeight="900">{c.rank}</text>
+              <text x="28" y="57" textAnchor="middle" fill={c.color} fontSize="29">{c.suit}</text>
+            </g>
+          ))}
+          <g transform="translate(220, 18) rotate(11)">
+            <rect width="58" height="86" rx="9" fill="#fbbf24" stroke="#fffbeb" strokeWidth="3" />
+            <text x="29" y="34" textAnchor="middle" fill="#78350f" fontSize="12" fontWeight="900">JOKER</text>
+            <text x="29" y="62" textAnchor="middle" fill="#991b1b" fontSize="26" fontWeight="900">★</text>
+          </g>
+          <rect x="92" y="106" width="136" height="22" rx="11" fill="#1c140f" opacity="0.72" />
+          <text x="160" y="121" textAnchor="middle" fill="#fde68a" fontSize="12" fontWeight="900" fontFamily="Fredoka, sans-serif">
+            7+ · TEAM · 500 PTS
+          </text>
+        </svg>
+      );
+
     case 'skat':
       return (
         <svg viewBox="0 0 320 140" className={className} aria-hidden="true" preserveAspectRatio="xMidYMid slice">

@@ -67,6 +67,7 @@ GAME_TITLE_REGEXES: dict[str, re.Pattern[str]] = {
     "texas-holdem": re.compile(r"texas hold'em|hold'em", re.I),
     "mau-mau": re.compile(r"mau-mau|crazy eights|ocho loco|8 américain", re.I),
     "rummy": re.compile(r"^(?!.*(tile|zahlen|fichas|tuiles)).*(rummy|rommé|rami)", re.I),
+    "canasta": re.compile(r"canasta", re.I),
     "skat": re.compile(r"\bskat\b", re.I),
     "doppelkopf": re.compile(r"doppelkopf", re.I),
     "wizard": re.compile(r"wizard", re.I),

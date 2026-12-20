@@ -8,6 +8,7 @@ import {
   type RoomState,
   type TableEdge,
   type TabletopClientState,
+  type TeamId,
   type ThrowAimPreviewPayload,
   type ThrowAimUpdatedEvent,
   type WordAgentsPlayerRole,
@@ -75,6 +76,8 @@ export interface ActiveTabletopViewProps {
   onClaimTrick: (winnerPlayerId: string) => void;
   onSetBid: (playerId: string, bid: number | null) => void;
   onAdjustScore: (playerId: string, delta: number) => void;
+  onSetPlayerTeam: (playerId: string, team: TeamId | null) => void;
+  onPullDiscardPile: (targetPlayerId?: string) => void;
   onCommitWizardRound: () => void;
   onRollDice: () => void;
   onToggleDieLock: (dieId: string) => void;
@@ -176,6 +179,8 @@ export function ActiveTabletopView({
   onClaimTrick,
   onSetBid,
   onAdjustScore,
+  onSetPlayerTeam,
+  onPullDiscardPile,
   onCommitWizardRound,
   onRollDice,
   onToggleDieLock,
@@ -615,6 +620,25 @@ export function ActiveTabletopView({
   const scoresByPlayer = activePack.modules.scoreSheet ? tabletop?.scores : undefined;
   const bidsByPlayer =
     activePack.modules.scoreSheet === 'wizard-bids' ? tabletop?.bids : undefined;
+  const teamsByPlayer = tabletop?.teams;
+
+  const discardPileCount = useMemo(() => {
+    if (!activePack.modules.takeDiscardPile || !tabletop) return 0;
+    const discardZone = activePack.zones.find((z) => z.kind === 'discard') ?? {
+      id: 'discard',
+      kind: 'discard' as const,
+      x: 0.66,
+      y: 0.36,
+      w: 0.16,
+      h: 0.3,
+    };
+    return tabletop.communityCards.filter(
+      (c) =>
+        !c.lockedBy &&
+        Math.abs(c.x - discardZone.x) <= discardZone.w / 2 + 0.03 &&
+        Math.abs(c.y - discardZone.y) <= discardZone.h / 2 + 0.015,
+    ).length;
+  }, [activePack.modules.takeDiscardPile, activePack.zones, tabletop]);
 
   const activeTurnPlayer = useMemo(() => {
     if (!activePack.modules.turnTracker || !tabletop?.turnPlayerId) return null;
@@ -665,6 +689,8 @@ export function ActiveTabletopView({
         tricksByPlayer={tricksByPlayer}
         scoresByPlayer={scoresByPlayer}
         bidsByPlayer={bidsByPlayer}
+        teamsByPlayer={teamsByPlayer}
+        discardPileCount={discardPileCount}
         remoteAims={remoteAims}
         markLocalTableAction={markLocalTableAction}
         handleBackToLobbyTap={handleBackToLobbyTap}
@@ -684,6 +710,7 @@ export function ActiveTabletopView({
         onEndCardDrag={onEndCardDrag}
         onFlipCard={onFlipCard}
         onPullToHand={onPullToHand}
+        onPullDiscardPile={onPullDiscardPile}
         onAdvanceTurn={onAdvanceTurn}
         onReverseDirection={onReverseDirection}
         onDealHoldemStage={onDealHoldemStage}
@@ -692,6 +719,7 @@ export function ActiveTabletopView({
         onClaimTrick={onClaimTrick}
         onSetBid={onSetBid}
         onAdjustScore={onAdjustScore}
+        onSetPlayerTeam={onSetPlayerTeam}
         onCommitWizardRound={onCommitWizardRound}
         onRollDice={onRollDice}
         onToggleDieLock={onToggleDieLock}
@@ -754,6 +782,8 @@ export function ActiveTabletopView({
       tricksByPlayer={tricksByPlayer}
       scoresByPlayer={scoresByPlayer}
       bidsByPlayer={bidsByPlayer}
+      teamsByPlayer={teamsByPlayer}
+      discardPileCount={discardPileCount}
       onOpenOptions={appActions.openOptions}
       onOpenQr={onOpenQr}
       onClaimSeat={onClaimSeat}
@@ -769,6 +799,7 @@ export function ActiveTabletopView({
       onEndCardDrag={onEndCardDrag}
       onFlipCard={onFlipCard}
       onPullToHand={onPullToHand}
+      onPullDiscardPile={onPullDiscardPile}
       onReorderHand={onReorderHand}
       onSortHand={onSortHand}
       onAdvanceTurn={onAdvanceTurn}
@@ -780,6 +811,7 @@ export function ActiveTabletopView({
       onClaimTrick={onClaimTrick}
       onSetBid={onSetBid}
       onAdjustScore={onAdjustScore}
+      onSetPlayerTeam={onSetPlayerTeam}
       onCommitWizardRound={onCommitWizardRound}
       onRollDice={onRollDice}
       onToggleDieLock={onToggleDieLock}

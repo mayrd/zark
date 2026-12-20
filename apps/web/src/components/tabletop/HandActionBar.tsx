@@ -21,6 +21,9 @@ export interface HandActionBarProps {
   allSelectedFaceDown: boolean;
   hasSeat: boolean;
   drawPileCount: number;
+  canTakeDiscardPile?: boolean;
+  discardPileCount?: number;
+  onPullDiscardPile?: () => void;
   effectiveLayout: 'strip' | 'rows';
   onMoveSelectedCard: (delta: -1 | 1) => void;
   onToggleSelectedFaceDown: () => void;
@@ -41,6 +44,9 @@ export function HandActionBar({
   allSelectedFaceDown,
   hasSeat,
   drawPileCount,
+  canTakeDiscardPile = false,
+  discardPileCount = 0,
+  onPullDiscardPile,
   effectiveLayout,
   onMoveSelectedCard,
   onToggleSelectedFaceDown,
@@ -142,13 +148,31 @@ export function HandActionBar({
             onClick={onDraw}
             disabled={!hasSeat || drawPileCount <= 0}
             title={!hasSeat ? t.ux.seatRequiredError : t.tabletop.drawCard}
-            className="btn-tactile btn-tactile-gold inline-flex min-h-[56px] min-w-0 flex-1 items-center justify-center gap-[4px] rounded-[14px] px-[8px] py-[6px] text-center text-[11px] min-[390px]:text-[12px] font-extrabold leading-tight disabled:opacity-40 sm:text-sm"
+            className="btn-tactile btn-tactile-gold inline-flex min-h-[56px] min-w-0 flex-1 items-center justify-center gap-[4px] rounded-[14px] px-[6px] py-[6px] text-center text-[11px] min-[390px]:text-[12px] font-extrabold leading-tight disabled:opacity-40 sm:text-sm"
           >
             <ArrowDown className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span className="line-clamp-2 break-words">
               {t.tabletop.drawCard} ({drawPileCount})
             </span>
           </button>
+
+          {canTakeDiscardPile && onPullDiscardPile && (
+            <button
+              type="button"
+              data-hand-take-discard="true"
+              onClick={() => {
+                play('card');
+                onPullDiscardPile();
+              }}
+              disabled={!hasSeat || discardPileCount <= 0}
+              aria-label={`${t.tabletop.takeDiscardPile} (${discardPileCount})`}
+              title={!hasSeat ? t.ux.seatRequiredError : t.tabletop.takeDiscardPile}
+              className="btn-tactile btn-tactile-emerald inline-flex min-h-[56px] min-w-[48px] shrink-0 flex-col items-center justify-center gap-[2px] rounded-[14px] px-[5px] py-[4px] text-[10px] font-extrabold leading-none disabled:opacity-40"
+            >
+              <span className="font-mono text-xs font-black tabular-nums">+{discardPileCount}</span>
+              <span className="whitespace-nowrap">{t.tabletop.takeDiscardShort}</span>
+            </button>
+          )}
 
           {handLength >= 7 && (
             <button

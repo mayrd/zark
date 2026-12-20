@@ -14,6 +14,7 @@ import {
   type TableEdge,
   type TabletopActionResponse,
   type TabletopClientState,
+  type TeamId,
   type WordAgentsPlayerRole,
   type WordAgentsTeam,
   type YahtzeeCategory,
@@ -57,6 +58,7 @@ export class TabletopEngine {
   private bids: Record<string, number | null> = {};
   private scores: Record<string, number> = {};
   private scoreHistory: ScoreRoundEntry[] = [];
+  private teams: Record<string, TeamId | null> = {};
   private diceEngine = new DiceEngine();
   private ludoEngine: LudoEngine | null = null;
   private yahtzeeEngine: YahtzeeEngine | null = null;
@@ -90,6 +92,7 @@ export class TabletopEngine {
         bids: entry.bids ? { ...entry.bids } : undefined,
         tricks: entry.tricks ? { ...entry.tricks } : undefined,
       }));
+      this.teams = { ...(persisted.teams ?? {}) };
       this.diceEngine = new DiceEngine(persisted.dice);
       this.ludoEngine = persisted.ludo ? new LudoEngine(persisted.ludo) : null;
       this.yahtzeeEngine = persisted.yahtzee ? new YahtzeeEngine(persisted.yahtzee) : null;
@@ -185,6 +188,7 @@ export class TabletopEngine {
       this.turnPlayerId = seatedPlayerIds[0] ?? null;
       this.scores = {};
       this.scoreHistory = [];
+      this.teams = {};
       this.chips = {};
 
       for (const pid of seatedPlayerIds) {
@@ -271,7 +275,7 @@ export class TabletopEngine {
     const backStyle: CardBackStyle =
       pack.id === 'color-match'
         ? 'crimson'
-        : pack.id === 'wizard'
+        : pack.id === 'wizard' || pack.id === 'canasta'
           ? 'cobalt'
           : 'obsidian';
 
@@ -280,12 +284,21 @@ export class TabletopEngine {
     // Pack-specific initial deal
     if (seatedPlayerIds.length > 0) {
       let dealCount = pack.initialDealCount;
+      const reserve = pack.flipStarterToDiscard ? 1 : pack.dealSkatBlind ? 2 : 0;
       if (dealCount === -1) {
         // Wizard round-based deal (1 card in round 1, 2 in round 2, capped by deck size)
         const maxPossible = Math.max(1, Math.floor(this.cards.size / seatedPlayerIds.length));
         dealCount = clamp(this.roundNumber, 1, maxPossible);
+      } else if (dealCount === -2) {
+        // Canasta variable deal: 1–2 players -> 15, 3 players -> 13, 4+ players -> 11
+        const canastaTarget =
+          seatedPlayerIds.length <= 2 ? 15 : seatedPlayerIds.length === 3 ? 13 : 11;
+        const maxSafe = Math.max(
+          1,
+          Math.floor((this.cards.size - reserve) / seatedPlayerIds.length),
+        );
+        dealCount = Math.min(canastaTarget, maxSafe);
       } else if (dealCount > 0) {
-        const reserve = pack.flipStarterToDiscard ? 1 : pack.dealSkatBlind ? 2 : 0;
         const maxSafe = Math.max(
           1,
           Math.floor((this.cards.size - reserve) / seatedPlayerIds.length),
@@ -531,6 +544,10 @@ export class TabletopEngine {
   advanceTurn(seatedPlayerIds: string[], explicitPlayerId?: string): TabletopActionResponse {
     if (this.yahtzeeEngine) {
       this.yahtzeeEngine.advanceTurn();
+      const curr = this.diceEngine.serialize();
+      for (const die of curr.dice) {
+        if (die.locked) this.diceEngine.toggleLock(die.id);
+      }
       this.turnPlayerId = this.yahtzeeEngine.getCurrentPlayerId();
       this.diceEngine.clearActiveRoll();
       this.updatedAt = Date.now();
@@ -638,6 +655,11 @@ export class TabletopEngine {
       changed = true;
     }
 
+    if (departingPlayerId in this.teams) {
+      delete this.teams[departingPlayerId];
+      changed = true;
+    }
+
     if (changed) {
       this.updatedAt = Date.now();
     }
@@ -731,6 +753,20 @@ export class TabletopEngine {
     this.ensurePlayerTracked(playerId);
     const safeDelta = Math.trunc(delta);
     this.scores[playerId] = (this.scores[playerId] ?? 0) + safeDelta;
+    this.updatedAt = Date.now();
+    return { ok: true };
+  }
+
+  setPlayerTeam(playerId: string, team: TeamId | null): TabletopActionResponse {
+    this.ensurePlayerTracked(playerId);
+    if (team !== null && team !== 'A' && team !== 'B' && team !== 'C' && team !== 'D') {
+      return { ok: false, error: 'INVALID_MOVE' };
+    }
+    if (team === null) {
+      delete this.teams[playerId];
+    } else {
+      this.teams[playerId] = team;
+    }
     this.updatedAt = Date.now();
     return { ok: true };
   }
@@ -1013,9 +1049,13 @@ export class TabletopEngine {
       baseY = clamp(matchedZone.y, 0.14, 0.86);
     } else {
       const primaryTargetZone =
-        pack.zones.find((z) => z.kind === 'discard') ??
-        pack.zones.find((z) => z.kind === 'trick') ??
-        pack.zones.find((z) => z.kind === 'melds');
+        cardsToMove.length > 1
+          ? (pack.zones.find((z) => z.kind === 'melds') ??
+            pack.zones.find((z) => z.kind === 'discard') ??
+            pack.zones.find((z) => z.kind === 'trick'))
+          : (pack.zones.find((z) => z.kind === 'discard') ??
+            pack.zones.find((z) => z.kind === 'trick') ??
+            pack.zones.find((z) => z.kind === 'melds'));
 
       const clampedXHint = clamp(xHint, -1, 1);
       const clampedYHint = clamp(yHint, -1, 1);
@@ -1133,6 +1173,45 @@ export class TabletopEngine {
     return { ok: true };
   }
 
+  pullDiscardPile(targetPlayerId: string): TabletopActionResponse {
+    const pack = getGamePack(this.activeGameId, this.extraPacks);
+    const discardZone = pack.zones.find((z) => z.kind === 'discard') ?? {
+      id: 'discard',
+      kind: 'discard' as const,
+      x: 0.66,
+      y: 0.36,
+      w: 0.16,
+      h: 0.3,
+    };
+
+    const pileCards = Array.from(this.cards.values())
+      .filter(
+        (c) =>
+          c.zone === 'community' &&
+          !c.lockedBySocketId &&
+          Math.abs(c.x - discardZone.x) <= discardZone.w / 2 + 0.03 &&
+          Math.abs(c.y - discardZone.y) <= discardZone.h / 2 + 0.015,
+      )
+      .sort((a, b) => a.zIndex - b.zIndex);
+
+    if (pileCards.length === 0) {
+      return { ok: false, error: 'NO_CARDS_AVAILABLE' };
+    }
+
+    let order = this.getNextHandOrder(targetPlayerId);
+    for (const card of pileCards) {
+      card.zone = 'hand';
+      card.ownerPlayerId = targetPlayerId;
+      card.faceUp = true;
+      card.lastOriginEdge = undefined;
+      this.clearLock(card);
+      card.handOrder = order++;
+    }
+
+    this.updatedAt = Date.now();
+    return { ok: true };
+  }
+
   reorderHand(playerId: string, orderedCardIds: string[]): TabletopActionResponse {
     const owned = Array.from(this.cards.values()).filter(
       (c) => c.zone === 'hand' && c.ownerPlayerId === playerId,
@@ -1174,16 +1253,6 @@ export class TabletopEngine {
 
   rollDice(rolledByPlayerId: string | null, forcedValues?: number[]): TabletopActionResponse {
     if (this.yahtzeeEngine) {
-      if (!this.yahtzeeEngine.canRoll()) {
-        return { ok: false, error: 'INVALID_MOVE' };
-      }
-      // On first roll of a turn, ensure all 5 dice are unlocked
-      if (this.yahtzeeEngine.getRollsUsed() === 0) {
-        const curr = this.diceEngine.serialize();
-        for (const die of curr.dice) {
-          if (die.locked) this.diceEngine.toggleLock(die.id);
-        }
-      }
       this.diceEngine.roll(rolledByPlayerId, forcedValues);
       this.yahtzeeEngine.recordRoll();
       this.updatedAt = Date.now();
@@ -1209,9 +1278,6 @@ export class TabletopEngine {
   }
 
   toggleDieLock(dieId: string): TabletopActionResponse {
-    if (this.yahtzeeEngine && !this.yahtzeeEngine.canLockDie()) {
-      return { ok: false, error: 'INVALID_MOVE' };
-    }
     if (!this.diceEngine.toggleLock(dieId)) {
       return { ok: false, error: 'INVALID_MOVE' };
     }
@@ -1220,9 +1286,6 @@ export class TabletopEngine {
   }
 
   setDiceCount(count: number): TabletopActionResponse {
-    if (this.yahtzeeEngine) {
-      return { ok: false, error: 'INVALID_MOVE' };
-    }
     this.diceEngine.setCount(count);
     this.updatedAt = Date.now();
     return { ok: true };
@@ -1383,13 +1446,15 @@ export class TabletopEngine {
     const res = this.ludoEngine.movePawnAssisted(pawnId, this.turnPlayerId, activeRoll);
     if (!res.ok) return { ok: false, error: 'INVALID_MOVE' };
 
-    this.diceEngine.markRollUsed();
+    if (res.assisted) {
+      this.diceEngine.markRollUsed();
 
-    if (!res.bonusRoll && !res.won) {
-      const ludoPlayers = this.ludoEngine.getActivePlayerIds();
-      const order = ludoPlayers.length > 0 ? ludoPlayers : seatedPlayerIds;
-      this.advanceTurn(order);
-      this.diceEngine.clearActiveRoll();
+      if (!res.bonusRoll && !res.won) {
+        const ludoPlayers = this.ludoEngine.getActivePlayerIds();
+        const order = ludoPlayers.length > 0 ? ludoPlayers : seatedPlayerIds;
+        this.advanceTurn(order);
+        this.diceEngine.clearActiveRoll();
+      }
     }
 
     this.updatedAt = Date.now();
@@ -1426,6 +1491,7 @@ export class TabletopEngine {
         bids: this.bids,
         scores: this.scores,
         scoreHistory: this.scoreHistory,
+        teams: this.teams,
         dice: this.diceEngine.serialize(),
         ludo: this.ludoEngine
           ? this.ludoEngine.project(this.turnPlayerId, this.diceEngine.getActiveRollValue())
@@ -1463,6 +1529,7 @@ export class TabletopEngine {
       bids: this.bids,
       scores: this.scores,
       scoreHistory: this.scoreHistory,
+      teams: this.teams,
       dice: this.diceEngine.serialize(),
       ludo: this.ludoEngine ? this.ludoEngine.project(this.turnPlayerId, null) : null,
       yahtzee: this.yahtzeeEngine ? this.yahtzeeEngine.serialize() : null,

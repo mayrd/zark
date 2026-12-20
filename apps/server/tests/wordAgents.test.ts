@@ -121,6 +121,34 @@ describe('Phase 4 — Word Agents Party Game Engine & Zero-Trust Privacy', () =>
       const afterReload = reloaded.getTabletopStateForClient(code, 'table')!.wordAgents!;
       expect(afterReload.winnerTeam).toBe(winTeam);
       expect(afterReload.endReason).toBe('all_found');
+
+      // Free table: out-of-turn / non-spymaster can submit a clue anytime (updates activeTeam)
+      const otherTeam = winTeam === 'red' ? 'blue' : 'red';
+      manager.setWordAgentsRole('p2', otherTeam, 'operative');
+      expect(manager.giveWordAgentsClue('p2', 'HOUSE', 1).result.ok).toBe(true);
+      const afterFreeClue = manager.getTabletopStateForClient(code, 'table')!.wordAgents!;
+      expect(afterFreeClue.currentClue).toMatchObject({ word: 'HOUSE', count: 1, team: otherTeam });
+      expect(afterFreeClue.activeTeam).toBe(otherTeam);
+
+      // Free table: toggling an already-revealed card hides it back down and recomputes counts/win
+      const revealedWinCard = winCards[0]!;
+      expect(manager.revealWordAgentsCard('p2', revealedWinCard.id).result.ok).toBe(true);
+      const afterHide = manager.getTabletopStateForClient(code, 'table')!.wordAgents!;
+      expect(afterHide.cards.find((c) => c.id === revealedWinCard.id)?.revealed).toBe(false);
+      expect(afterHide.winnerTeam).toBeNull();
+      expect(afterHide.endReason).toBeNull();
+      expect(winTeam === 'red' ? afterHide.redRemaining : afterHide.blueRemaining).toBe(1);
+
+      // Toggling accidental assassin back down clears assassin win cleanly
+      const assassin2 = spyState.cards.find((c) => c.role === 'assassin')!;
+      expect(manager.revealWordAgentsCard('p2', assassin2.id).result.ok).toBe(true);
+      expect(manager.getTabletopStateForClient(code, 'table')!.wordAgents!.endReason).toBe('assassin');
+      expect(manager.revealWordAgentsCard('p2', assassin2.id).result.ok).toBe(true);
+      const afterUndoAssassin = manager.getTabletopStateForClient(code, 'table')!.wordAgents!;
+      expect(afterUndoAssassin.winnerTeam).toBeNull();
+      expect(afterUndoAssassin.endReason).toBeNull();
+      expect(manager.revealWordAgentsCard('p2', assassin2.id).result.ok).toBe(true);
+      expect(manager.getTabletopStateForClient(code, 'table')!.wordAgents!.endReason).toBe('assassin');
     } finally {
       db.close();
     }

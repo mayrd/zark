@@ -120,8 +120,27 @@ describe('Phase 4 — Tile Rummy Engine, Validator & Zero-Trust Privacy', () => 
       expect(afterDraw.myRack).toHaveLength(15);
       expect(afterDraw.bagCount).toBe(106 - 29);
 
-      // Other player empties their entire rack -> endTurn declares winner & records history
+      // Now otherSock is active; activeSock (off-turn) draws freely WITHOUT stealing turnPlayerId
       const otherPid = otherSock === 'p1' ? p1.playerId : p2.playerId;
+      expect(afterDraw.turnPlayerId).toBe(otherPid);
+      expect(manager.drawTileRummyTile(activeSock).result.ok).toBe(true);
+      const afterOffTurnDraw = manager.getTabletopStateForClient(code, 'player', activePid)!.tileRummy!;
+      expect(afterOffTurnDraw.myRack).toHaveLength(16);
+      expect(afterOffTurnDraw.turnPlayerId).toBe(otherPid);
+
+      // Off-turn player plays a meld freely, and active player returns a tile from that meld
+      const offTurnMeldIds = afterOffTurnDraw.myRack.slice(0, 3).map((tile) => tile.id);
+      expect(manager.playTileRummyMeld(activeSock, offTurnMeldIds).result.ok).toBe(true);
+      const afterOffTurnMeld = manager.getTabletopStateForClient(code, 'table')!.tileRummy!;
+      expect(afterOffTurnMeld.melds).toHaveLength(1);
+      const crossMeldId = afterOffTurnMeld.melds[0]!.id;
+      const crossTileId = offTurnMeldIds[0]!;
+      expect(manager.returnTileRummyTile(otherSock, crossTileId, crossMeldId).result.ok).toBe(true);
+      expect(
+        manager.getTabletopStateForClient(code, 'player', otherPid)!.tileRummy!.myRack,
+      ).toHaveLength(15);
+
+      // Other player empties their entire rack -> endTurn declares winner & records history
       const otherRack = manager
         .getTabletopStateForClient(code, 'player', otherPid)!
         .tileRummy!.myRack.map((tile) => tile.id);

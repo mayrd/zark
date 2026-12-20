@@ -101,6 +101,17 @@ export const rulesEn: Record<BuiltInGamePackId, GameRulesCopy> = {
     controlsTable: 'Spacious table surface lets you organize and slide open melds freely.',
     controlsTv: 'Easy-to-read 10-foot table showing melds and piles while players sort hands privately.',
   },
+  canasta: {
+    summary: 'Free-table Canasta (108 cards: 2×52 + 4 Jokers) with secret hands, open table melds, free teams, and non-blocking point hints.',
+    steps: [
+      'Variable deal: 15 cards for 2 players, 13 for 3, 11 for 4+, plus 1 starter card in Discard.',
+      'Freely form teams (Solo or Team A–D) anytime in the Scoreboard to see live combined totals.',
+      'Drag cards to the wide open Melds area, take the entire Discard pile in 1 tap, and play by any house rules—point hints never block you.',
+    ],
+    controlsPhone: 'Select cards to preview their Canasta point value & 50/90/120 opening hint, or tap Take Discard to scoop the whole pile.',
+    controlsTable: 'Open Melds zone lets everyone lay down sets face-up and rearrange freely alongside Draw and Discard.',
+    controlsTv: 'Shows team badges, hand counts, Discard pile, and every open meld clearly from the couch.',
+  },
   skat: {
     summary: 'Traditional 32-card German trick-taking game with 10-card hands and a 2-card Skat blind.',
     steps: [

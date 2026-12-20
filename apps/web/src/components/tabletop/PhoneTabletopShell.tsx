@@ -8,6 +8,7 @@ import type {
   RoomState,
   TableEdge,
   TabletopClientState,
+  TeamId,
   ThrowAimPreviewPayload,
   ThrowAimUpdatedEvent,
   WordAgentsPlayerRole,
@@ -88,6 +89,8 @@ export interface PhoneTabletopShellProps {
   tricksByPlayer?: Record<string, number>;
   scoresByPlayer?: Record<string, number>;
   bidsByPlayer?: Record<string, number | null>;
+  teamsByPlayer?: Record<string, TeamId | null>;
+  discardPileCount?: number;
   onOpenOptions: () => void;
   onOpenQr: () => void;
   onClaimSeat: (edge: TableEdge) => void;
@@ -103,6 +106,7 @@ export interface PhoneTabletopShellProps {
   onEndCardDrag: (cardId: string, x: number, y: number) => void;
   onFlipCard: (cardId: string) => void;
   onPullToHand: (opts?: { cardId?: string; cardIds?: string[]; targetPlayerId?: string }) => void;
+  onPullDiscardPile: (targetPlayerId?: string) => void;
   onReorderHand: (orderedCardIds: string[]) => void;
   onSortHand: () => void;
   onAdvanceTurn: () => void;
@@ -114,6 +118,7 @@ export interface PhoneTabletopShellProps {
   onClaimTrick: (winnerPlayerId: string) => void;
   onSetBid: (playerId: string, bid: number | null) => void;
   onAdjustScore: (playerId: string, delta: number) => void;
+  onSetPlayerTeam: (playerId: string, team: TeamId | null) => void;
   onCommitWizardRound: () => void;
   onRollDice: () => void;
   onToggleDieLock: (dieId: string) => void;
@@ -180,6 +185,8 @@ export function PhoneTabletopShell({
   tricksByPlayer,
   scoresByPlayer,
   bidsByPlayer,
+  teamsByPlayer,
+  discardPileCount = 0,
   onOpenOptions,
   onOpenQr,
   onClaimSeat,
@@ -195,6 +202,7 @@ export function PhoneTabletopShell({
   onEndCardDrag,
   onFlipCard,
   onPullToHand,
+  onPullDiscardPile,
   onReorderHand,
   onSortHand,
   onAdvanceTurn,
@@ -206,6 +214,7 @@ export function PhoneTabletopShell({
   onClaimTrick,
   onSetBid,
   onAdjustScore,
+  onSetPlayerTeam,
   onCommitWizardRound,
   onRollDice,
   onToggleDieLock,
@@ -590,6 +599,7 @@ export function PhoneTabletopShell({
                 tricksByPlayer={tricksByPlayer}
                 scoresByPlayer={scoresByPlayer}
                 bidsByPlayer={bidsByPlayer}
+                teamsByPlayer={teamsByPlayer}
                 highlightedPlayerId={highlightedSeatPlayerId}
                 onClaimSeat={(edge) => {
                   onClaimSeat(edge);
@@ -618,6 +628,8 @@ export function PhoneTabletopShell({
                   onEndCardDrag={onEndCardDrag}
                   onFlipCard={onFlipCard}
                   onPullToHand={onPullToHand}
+                  discardPileCount={discardPileCount}
+                  onPullDiscardPile={onPullDiscardPile}
                   onAdvanceTurn={onAdvanceTurn}
                   onReverseDirection={onReverseDirection}
                   onDealHoldemStage={onDealHoldemStage}
@@ -721,6 +733,9 @@ export function PhoneTabletopShell({
                       currentPlayer={currentPlayer}
                       hand={tabletop?.myHand ?? []}
                       drawPileCount={tabletop?.drawPileCount ?? 0}
+                      canTakeDiscardPile={Boolean(activePack.modules.takeDiscardPile)}
+                      discardPileCount={discardPileCount}
+                      onPullDiscardPile={() => onPullDiscardPile(currentPlayerId ?? undefined)}
                       fourColorSuits={fourColorSuits}
                       wakeLockActive={wakeLockActive}
                       showSeatPicker={showSeatPicker}
@@ -779,11 +794,13 @@ export function PhoneTabletopShell({
         <ScoreboardDrawer
           open={scoreboardOpen}
           mode={activePack.modules.scoreSheet}
+          showTeamPicker={activePack.modules.scoreSheet === 'standard'}
           players={room.players}
           tabletop={tabletop}
           onClose={() => setScoreboardOpen(false)}
           onSetBid={onSetBid}
           onAdjustScore={onAdjustScore}
+          onSetTeam={onSetPlayerTeam}
           onCommitWizardRound={onCommitWizardRound}
         />
       )}

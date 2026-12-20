@@ -424,13 +424,11 @@ export function LudoBoardSurface({
 
     if (!drag.moved) {
       const move = validMoveByPawn.get(drag.pawn.id);
-      if (move) {
-        play(move.willCapture ? 'capture' : 'pawn');
-        if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
-          navigator.vibrate?.(16);
-        }
-        onMovePawn(drag.pawn.id);
+      play(move?.willCapture ? 'capture' : 'pawn');
+      if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
+        navigator.vibrate?.(16);
       }
+      onMovePawn(drag.pawn.id);
       return;
     }
 

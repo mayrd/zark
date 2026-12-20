@@ -173,29 +173,26 @@ export class TileRummyEngine {
     return this.turnPlayerId;
   }
 
-  private isCallerTurn(pid: string): boolean {
-    if (this.playerOrder.length === 1) return true;
-    return this.turnPlayerId === pid;
-  }
-
   drawTile(actorPlayerId: string | null): TabletopActionResponse {
-    if (this.winnerPlayerId) return { ok: false, error: 'INVALID_MOVE' };
     const pid = this.resolveActingPlayer(actorPlayerId);
     if (!pid || !this.racks[pid]) return { ok: false, error: 'SEAT_REQUIRED' };
-    if (!this.isCallerTurn(pid)) return { ok: false, error: 'INVALID_MOVE' };
     if (this.bag.length === 0) return { ok: false, error: 'NO_CARDS_AVAILABLE' };
+
+    if (this.winnerPlayerId === pid) {
+      this.winnerPlayerId = null;
+    }
 
     const drawn = this.bag.shift()!;
     this.racks[pid]!.push(drawn);
-    this.advanceTurnInternal();
+    if (pid === this.turnPlayerId) {
+      this.advanceTurnInternal();
+    }
     return { ok: true };
   }
 
   playMeld(actorPlayerId: string | null, tileIds: string[]): TabletopActionResponse {
-    if (this.winnerPlayerId) return { ok: false, error: 'INVALID_MOVE' };
     const pid = this.resolveActingPlayer(actorPlayerId);
     if (!pid || !this.racks[pid]) return { ok: false, error: 'SEAT_REQUIRED' };
-    if (!this.isCallerTurn(pid)) return { ok: false, error: 'INVALID_MOVE' };
     if (!Array.isArray(tileIds) || tileIds.length === 0) {
       return { ok: false, error: 'INVALID_MOVE' };
     }
@@ -224,10 +221,8 @@ export class TileRummyEngine {
     meldId: string,
     position: 'start' | 'end' = 'end',
   ): TabletopActionResponse {
-    if (this.winnerPlayerId) return { ok: false, error: 'INVALID_MOVE' };
     const pid = this.resolveActingPlayer(actorPlayerId);
     if (!pid || !this.racks[pid]) return { ok: false, error: 'SEAT_REQUIRED' };
-    if (!this.isCallerTurn(pid)) return { ok: false, error: 'INVALID_MOVE' };
 
     const rack = this.racks[pid]!;
     const idx = rack.findIndex((t) => t.id === tileId);
@@ -252,10 +247,8 @@ export class TileRummyEngine {
     toMeldId: string,
     position: 'start' | 'end' = 'end',
   ): TabletopActionResponse {
-    if (this.winnerPlayerId) return { ok: false, error: 'INVALID_MOVE' };
     const pid = this.resolveActingPlayer(actorPlayerId);
     if (!pid || !this.racks[pid]) return { ok: false, error: 'SEAT_REQUIRED' };
-    if (!this.isCallerTurn(pid)) return { ok: false, error: 'INVALID_MOVE' };
 
     const fromMeld = this.melds.find((m) => m.id === fromMeldId);
     const toMeld = this.melds.find((m) => m.id === toMeldId);
@@ -279,15 +272,8 @@ export class TileRummyEngine {
     tileId: string,
     fromMeldId: string,
   ): TabletopActionResponse {
-    if (this.winnerPlayerId) return { ok: false, error: 'INVALID_MOVE' };
     const pid = this.resolveActingPlayer(actorPlayerId);
     if (!pid || !this.racks[pid]) return { ok: false, error: 'SEAT_REQUIRED' };
-    if (!this.isCallerTurn(pid)) return { ok: false, error: 'INVALID_MOVE' };
-
-    const snapIds = new Set((this.turnSnapshot?.racks[pid] ?? []).map((t) => t.id));
-    if (!snapIds.has(tileId)) {
-      return { ok: false, error: 'NOT_CARD_OWNER' };
-    }
 
     const fromMeld = this.melds.find((m) => m.id === fromMeldId);
     if (!fromMeld) return { ok: false, error: 'INVALID_MOVE' };
@@ -297,6 +283,10 @@ export class TileRummyEngine {
     const [tile] = fromMeld.tiles.splice(tileIdx, 1);
     this.racks[pid]!.push(tile!);
     this.melds = this.melds.filter((m) => m.tiles.length > 0);
+    if (this.winnerPlayerId === pid) {
+      this.winnerPlayerId = null;
+    }
+    this.hasActedThisTurn = true;
     return { ok: true };
   }
 
@@ -307,12 +297,10 @@ export class TileRummyEngine {
     return { ok: true };
   }
 
-  undoTurn(actorPlayerId: string | null): TabletopActionResponse {
-    if (this.winnerPlayerId) return { ok: false, error: 'INVALID_MOVE' };
-    const pid = this.resolveActingPlayer(actorPlayerId);
-    if (!pid || !this.isCallerTurn(pid)) return { ok: false, error: 'INVALID_MOVE' };
+  undoTurn(_actorPlayerId: string | null): TabletopActionResponse {
     if (!this.turnSnapshot) return { ok: false, error: 'INVALID_MOVE' };
 
+    this.winnerPlayerId = null;
     this.melds = cloneMelds(this.turnSnapshot.melds);
     this.racks = cloneRacks(this.turnSnapshot.racks);
     this.hasActedThisTurn = false;
@@ -320,27 +308,29 @@ export class TileRummyEngine {
   }
 
   endTurn(actorPlayerId: string | null): TabletopActionResponse {
-    if (this.winnerPlayerId) return { ok: false, error: 'INVALID_MOVE' };
     const pid = this.resolveActingPlayer(actorPlayerId);
-    if (!pid || !this.isCallerTurn(pid)) return { ok: false, error: 'INVALID_MOVE' };
+    if (!pid) return { ok: false, error: 'SEAT_REQUIRED' };
 
-    // Check if the acting player emptied their rack -> instant win!
+    // Check if the acting player emptied their rack -> win banner & scoring!
     if ((this.racks[pid] ?? []).length === 0) {
-      this.winnerPlayerId = pid;
-      let winnerGain = 0;
-      for (const otherPid of this.playerOrder) {
-        if (otherPid === pid) continue;
-        const penalty = (this.racks[otherPid] ?? []).reduce(
-          (acc, t) => acc + (t.isJoker ? 30 : t.value),
-          0,
-        );
-        winnerGain += penalty;
-        this.scores[otherPid] = (this.scores[otherPid] ?? 0) - penalty;
+      if (this.winnerPlayerId !== pid) {
+        this.winnerPlayerId = pid;
+        let winnerGain = 0;
+        for (const otherPid of this.playerOrder) {
+          if (otherPid === pid) continue;
+          const penalty = (this.racks[otherPid] ?? []).reduce(
+            (acc, t) => acc + (t.isJoker ? 30 : t.value),
+            0,
+          );
+          winnerGain += penalty;
+          this.scores[otherPid] = (this.scores[otherPid] ?? 0) - penalty;
+        }
+        this.scores[pid] = (this.scores[pid] ?? 0) + winnerGain;
       }
-      this.scores[pid] = (this.scores[pid] ?? 0) + winnerGain;
       return { ok: true };
     }
 
+    this.winnerPlayerId = null;
     this.advanceTurnInternal();
     return { ok: true };
   }
@@ -433,7 +423,7 @@ export class TileRummyEngine {
       myRack,
       rackCounts,
       turnSnapshotTileIds,
-      canUndoTurn: this.hasActedThisTurn && !this.winnerPlayerId,
+      canUndoTurn: this.hasActedThisTurn,
       hasActedThisTurn: this.hasActedThisTurn,
       roundNumber: this.roundNumber,
       winnerPlayerId: this.winnerPlayerId,

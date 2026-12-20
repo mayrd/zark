@@ -5,6 +5,8 @@ from __future__ import annotations
 import re
 import time
 
+from playwright.sync_api import expect
+
 from tests.e2e.harness.base import ZarkE2ETestCase
 from tests.e2e.harness.geometry import (
     assert_clickable_via_element_from_point,
@@ -182,13 +184,13 @@ class TestTier4RealWorldScenarios(ZarkE2ETestCase):
         assert_no_horizontal_overflow(tv.page, label="s3 FR sandbox")
 
     def test_s4_elder_friendly_accessibility_session_all_12_games(self) -> None:
-        """S4: TV / Big (130%/165%) + Sunlit theme + max 160%/200% zoom across all 12 game packs."""
+        """S4: TV / Big (130%/165%) + Sunlit theme + max 160%/200% zoom across all 13 game packs."""
         tv = self.open_device("tv_fhd", label="s4-elder-tv")
         code = create_center_screen_room(tv.page)
         select_theme(tv.page, "sunlit")
         apply_scale_preset(tv.page, "tv")
 
-        # Join 4 players via sockets so all 12 games (including 4-player Doppelkopf) deal full hands
+        # Join 4 players via sockets so all 13 games (including 4-player Doppelkopf) deal full hands
         for idx in range(1, 5):
             s = self.open_socket()
             self.assertTrue(s.emit("room:join", {"code": code, "role": "player", "playerName": f"Fam{idx}"})["ok"])
@@ -203,6 +205,7 @@ class TestTier4RealWorldScenarios(ZarkE2ETestCase):
             "texas-holdem",
             "mau-mau",
             "rummy",
+            "canasta",
             "skat",
             "doppelkopf",
             "wizard",
@@ -405,7 +408,7 @@ class TestTier4RealWorldScenarios(ZarkE2ETestCase):
         time.sleep(0.4)
 
         # Pair code disappears once players join; player names appear on passive TV
-        self.assertEqual(tv.page.locator('[data-tv-pair-code]').count(), 0)
+        expect(tv.page.locator('[data-tv-pair-code]')).to_have_count(0, timeout=5_000)
         tv_lobby_text = tv.page.locator("body").inner_text()
         self.assertIn("Oma", tv_lobby_text)
         self.assertIn("Leo", tv_lobby_text)
@@ -584,8 +587,7 @@ class TestTier4RealWorldScenarios(ZarkE2ETestCase):
         modal.wait_for(state="hidden", timeout=5_000)
 
         # Confirm Color Match was restored (Ludo board is gone)
-        time.sleep(0.4)
-        self.assertEqual(tv.page.locator('[data-ludo-board="true"]').count(), 0)
+        expect(tv.page.locator('[data-ludo-board="true"]')).to_have_count(0, timeout=5_000)
 
         # Log current scores & verify Leaderboard tab displays the match
         tv.page.get_by_role("button", name=re.compile(r"options|optionen|opciones", re.I)).first.click()
@@ -793,7 +795,7 @@ class TestTier4RealWorldScenarios(ZarkE2ETestCase):
         rack = p1.page.locator('[data-tile-rack-scroll="true"]')
         rack.wait_for(state="visible", timeout=5_000)
         chips = rack.locator('[data-tile-chip]')
-        self.assertEqual(chips.count(), 14)
+        expect(chips).to_have_count(14, timeout=5_000)
         p1.page.locator('[data-tile-layout-toggle="true"]').click()  # switch to single strip
         time.sleep(0.15)
         rack.evaluate("(el) => { el.scrollLeft = 0; }")
@@ -808,19 +810,143 @@ class TestTier4RealWorldScenarios(ZarkE2ETestCase):
         self.assertLessEqual(last_box["x"] + last_box["width"], rack_box["x"] + rack_box["width"] + 2)
         p1.page.locator('[data-tile-sort="number"]').click()
         p1.page.locator('[data-tile-sort="color"]').click()
+        time.sleep(0.25)
 
         # Play 3 tiles as a meld from active phone -> verify meld appears on TV -> Undo Turn restores 14 tiles
         act_chips = active_page.locator('[data-tile-rack-scroll="true"] [data-tile-chip]')
-        for i in range(3):
-            act_chips.nth(i).click()
+        expect(act_chips).to_have_count(14, timeout=5_000)
+        tile_ids = [act_chips.nth(i).get_attribute("data-tile-chip") for i in range(3)]
+        for tid in tile_ids:
+            active_page.locator(f'[data-tile-rack-scroll="true"] [data-tile-chip="{tid}"]').click()
+        expect(
+            active_page.locator('[data-tile-rack-scroll="true"] [data-tile-chip][aria-pressed="true"]'),
+        ).to_have_count(3, timeout=5_000)
         active_page.locator('[data-tile-play-meld="true"]').click()
         tv.page.locator('[data-tile-meld]').first.wait_for(state="visible", timeout=5_000)
-        self.assertEqual(act_chips.count(), 11)
+        expect(act_chips).to_have_count(11, timeout=5_000)
 
         active_page.locator('[data-tile-undo="true"]').click()
-        time.sleep(0.4)
-        self.assertEqual(tv.page.locator('[data-tile-meld]').count(), 0)
-        self.assertEqual(act_chips.count(), 14)
+        expect(tv.page.locator('[data-tile-meld]')).to_have_count(0, timeout=5_000)
+        expect(act_chips).to_have_count(14, timeout=5_000)
         assert_no_horizontal_overflow(p1.page, label="s14 Tile Rummy 360px phone")
         assert_no_horizontal_overflow(tv.page, label="s14 Tile Rummy passive TV")
+
+    def test_s15_canasta_free_table_teams_take_discard_and_free_rules(self) -> None:
+        """S15: Canasta on passive /tv + 2 phones (360px DE 5-button bar), Take Discard, hint pill, Team Totals, and free-table Yahtzee."""
+        tv = self.open_device("tv_fhd", path="/tv", label="s15-tv")
+        tv.page.locator('[data-tv-passive-lobby="true"]').wait_for(state="visible", timeout=10_000)
+        code = tv.page.locator('[data-tv-room-code="true"]').inner_text().strip()
+
+        p1 = self.open_device("phone_portrait", label="s15-p1-en")
+        p2 = self.open_device("phone_small", label="s15-p2-360-de")
+        join_room_via_url(p1.page, self.base_url, code, "Oma")
+        join_room_via_url(p2.page, self.base_url, code, "Leo")
+        switch_language(p2.page, "de")
+        time.sleep(0.3)
+
+        launch_game(p1.page, "canasta")
+        tv.page.locator('[data-tv-passive-badge="true"]').wait_for(state="visible", timeout=8_000)
+        time.sleep(0.4)
+
+        # Zero horizontal overflow on TV, EN phone, and 360px DE phone (5-button HandActionBar)
+        assert_no_horizontal_overflow(tv.page, label="s15 Passive TV Canasta")
+        assert_no_horizontal_overflow(p1.page, label="s15 p1 EN Canasta")
+        assert_no_horizontal_overflow(p2.page, label="s15 p2 360px DE Canasta")
+
+        # Verify every visible button in 360px DE HandActionBar has >= 48px targets and stays within 360px viewport
+        bar_buttons = p2.page.locator('[data-hand-thumb-bar="true"] button:visible')
+        self.assertGreaterEqual(bar_buttons.count(), 4)
+        for idx in range(bar_buttons.count()):
+            box = bar_buttons.nth(idx).bounding_box()
+            self.assertIsNotNone(box)
+            self.assertGreaterEqual(box["width"], 47.5, f"Button {idx} width < 48px: {box}")
+            self.assertGreaterEqual(box["height"], 47.5, f"Button {idx} height < 48px: {box}")
+            self.assertLessEqual(box["x"] + box["width"], 360.5, f"Button {idx} clips 360px viewport: {box}")
+
+        # Verify 2-player Canasta deals 15 cards each
+        expect(p1.page.locator('[data-hand-card-id]')).to_have_count(15, timeout=5_000)
+        expect(p2.page.locator('[data-hand-card-id]')).to_have_count(15, timeout=5_000)
+
+        # 1-tap Take Discard Pile on p1 -> hand becomes 16 cards
+        p1.page.locator('[data-hand-take-discard="true"]').click()
+        expect(p1.page.locator('[data-hand-card-id]')).to_have_count(16, timeout=5_000)
+
+        # Select 3 cards on p1 (tap exposed left index strip of each fanned card) -> hint pill -> Send Up
+        p1_cards = p1.page.locator('[data-hand-card-id]')
+        p1_cards.first.evaluate("el => { const sc = el.closest('.overflow-x-auto'); if (sc) sc.scrollLeft = 0; }")
+        for idx in range(3):
+            p1_cards.nth(idx).click(position={"x": 14, "y": 36})
+            time.sleep(0.1)
+        hint_pill = p1.page.locator('[data-canasta-selection-hint="true"]')
+        hint_pill.wait_for(state="visible", timeout=5_000)
+        p1.page.get_by_role("button", name=re.compile(r"send up", re.I)).first.click()
+        expect(p1.page.locator('[data-hand-card-id]')).to_have_count(13, timeout=5_000)
+        expect(tv.page.locator('[data-tv-passive-badge="true"]')).to_have_count(1, timeout=5_000)
+
+        # Resolve player IDs via socket so Scoreboard team assignment targets exact rows
+        obs = self.open_socket()
+        self.assertTrue(obs.emit("room:join", {"code": code, "role": "table"})["ok"])
+        rm = obs.wait_for_event("room:state", predicate=lambda r: len(r.get("players", [])) == 2)
+        oma_pid = next(p["id"] for p in rm["players"] if p["name"] == "Oma")
+        leo_pid = next(p["id"] for p in rm["players"] if p["name"] == "Leo")
+
+        # Open Scoreboard on p1 -> Oma -> Team A, Leo -> Team B -> Oma +100 -> Team Totals summary
+        dlg = open_scoreboard(p1.page)
+        dlg.locator(f'[data-team-cycle-player="{oma_pid}"]').click()
+        time.sleep(0.15)
+        leo_cycle = dlg.locator(f'[data-team-cycle-player="{leo_pid}"]')
+        leo_cycle.click()
+        time.sleep(0.15)
+        leo_cycle.click()
+        time.sleep(0.2)
+        dlg.get_by_role("button", name=re.compile(r"\+100$")).first.click()
+        time.sleep(0.35)
+
+        team_totals = dlg.locator('[data-scoreboard-team-totals="true"]')
+        team_totals.wait_for(state="visible", timeout=5_000)
+        self.assertIn("100", team_totals.locator('[data-team-total-row="A"]').inner_text())
+        self.assertIn("0", team_totals.locator('[data-team-total-row="B"]').inner_text())
+        close_active_modal(p1.page, via_escape=True)
+
+        # Passive TV displays Team A and Team B badges beside seats
+        tv.page.locator('[data-player-team-badge="A"]').wait_for(state="visible", timeout=5_000)
+        tv.page.locator('[data-player-team-badge="B"]').wait_for(state="visible", timeout=5_000)
+
+        # Remote read-only TV scoreboard overlay shows Team Totals with zero buttons
+        p1.page.locator('[data-phone-tv-dealer-btn="true"]').click()
+        sheet = p1.page.locator('[data-phone-tv-dealer-sheet="true"]')
+        sheet.wait_for(state="visible", timeout=5_000)
+        sheet.locator('[data-sheet-tab="tv"]').click()
+        sheet.locator('[data-tv-remote-scoreboard="true"]').click()
+        tv_overlay = tv.page.locator('[data-tv-overlay="scoreboard"]')
+        tv_overlay.wait_for(state="visible", timeout=5_000)
+        self.assertEqual(tv_overlay.locator("button").count(), 0)
+        self.assertTrue(tv_overlay.locator('[data-scoreboard-team-totals="true"]').is_visible())
+        sheet.locator('[data-tv-remote-scoreboard="true"]').click()
+        tv_overlay.wait_for(state="hidden", timeout=5_000)
+        close_active_modal(p1.page, via_escape=True)
+
+        # Switch to Yahtzee -> verify non-active player can roll/lock freely & 4+ rolls keep working
+        return_to_lobby(p1.page)
+        launch_game(p1.page, "yahtzee")
+        tv.page.locator('[data-yahtzee-board="true"]').wait_for(state="visible", timeout=8_000)
+        ts_y = obs.wait_for_event("tabletop:state", predicate=lambda s: bool(s.get("yahtzee")))
+        active_y_pid = ts_y["yahtzee"]["currentPlayerId"]
+        off_page = p2.page if active_y_pid == oma_pid else p1.page
+
+        off_roll = off_page.locator('[data-yahtzee-roll="true"]')
+        self.assertFalse(off_roll.is_disabled())
+        for _ in range(4):
+            off_roll.click()
+            time.sleep(0.2)
+        first_die = off_page.locator('[data-yahtzee-die]').first
+        first_die.click()
+        expect(first_die).to_have_attribute("aria-pressed", "true", timeout=5_000)
+        ts_after = obs.wait_for_event(
+            "tabletop:state",
+            predicate=lambda s: (s.get("yahtzee") or {}).get("rollsUsed", 0) >= 4,
+            timeout=5.0,
+        )
+        self.assertGreaterEqual(ts_after["yahtzee"]["rollsUsed"], 4)
+
 

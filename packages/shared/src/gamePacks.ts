@@ -10,6 +10,7 @@ export type BuiltInGamePackId =
   | 'texas-holdem'
   | 'mau-mau'
   | 'rummy'
+  | 'canasta'
   | 'skat'
   | 'doppelkopf'
   | 'wizard'
@@ -61,6 +62,9 @@ export interface GamePackModules {
   trickSweeper?: boolean;
   diceTray?: boolean;
   scoreSheet?: 'standard' | 'wizard-bids';
+  allowTeams?: boolean;
+  takeDiscardPile?: boolean;
+  canastaHints?: boolean;
 }
 
 export interface GamePackDef {
@@ -71,7 +75,7 @@ export interface GamePackDef {
   maxPlayers: number;
   durationMinutes: string;
   deckPreset: DeckPreset;
-  /** Initial cards dealt per seated player (0 = no auto-deal; -1 = Wizard round-based) */
+  /** Initial cards dealt per seated player (0 = none; -1 = Wizard round-based; -2 = Canasta 15/13/11) */
   initialDealCount: number;
   flipStarterToDiscard?: boolean;
   dealSkatBlind?: boolean;
@@ -242,6 +246,30 @@ export const GAME_PACKS: readonly GamePackDef[] = [
       mode: 'cards',
       turnTracker: true,
       scoreSheet: 'standard',
+    },
+  },
+  {
+    id: 'canasta',
+    category: 'classic',
+    accentId: 'amber',
+    minPlayers: 2,
+    maxPlayers: 6,
+    durationMinutes: '30–60',
+    deckPreset: 'canasta-108',
+    initialDealCount: -2,
+    flipStarterToDiscard: true,
+    zones: [
+      { id: 'draw', kind: 'draw', x: 0.34, y: 0.36, w: 0.14, h: 0.3 },
+      { id: 'discard', kind: 'discard', x: 0.66, y: 0.36, w: 0.16, h: 0.3 },
+      { id: 'melds', kind: 'melds', x: 0.5, y: 0.72, w: 0.84, h: 0.38 },
+    ],
+    modules: {
+      mode: 'cards',
+      turnTracker: true,
+      scoreSheet: 'standard',
+      allowTeams: true,
+      takeDiscardPile: true,
+      canastaHints: true,
     },
   },
   {

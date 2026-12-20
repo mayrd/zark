@@ -93,6 +93,19 @@ export function buildFacesForPreset(preset: DeckPreset): CardFace[] {
       }
       break;
     }
+    case 'canasta-108': {
+      for (let copy = 0; copy < 2; copy++) {
+        for (const suit of CARD_SUITS) {
+          for (const rank of STANDARD_52_RANKS) {
+            faces.push({ kind: 'standard', suit, rank });
+          }
+        }
+      }
+      for (let j = 1; j <= 4; j++) {
+        faces.push({ kind: 'joker', variant: j });
+      }
+      break;
+    }
     case 'color-match-108': {
       for (const color of COLOR_SUITS) {
         faces.push({ kind: 'color', color, value: '0' });

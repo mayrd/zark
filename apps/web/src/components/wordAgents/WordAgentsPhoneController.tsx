@@ -69,14 +69,13 @@ export function WordAgentsPhoneController({
   const handleClueSubmit = (e: FormEvent) => {
     e.preventDefault();
     const clean = clueWord.trim();
-    if (!clean || !isMyTeamTurn) return;
+    if (!clean) return;
     play('card');
     onGiveClue(clean, clueCount);
     setClueWord('');
   };
 
-  const handleOperativeTap = (cardId: string, revealed: boolean) => {
-    if (revealed || wordAgents.winnerTeam || isSpymaster) return;
+  const handleOperativeTap = (cardId: string) => {
     if (armedCardId !== cardId) {
       play('tap');
       setArmedCardId(cardId);
@@ -273,7 +272,12 @@ export function WordAgentsPhoneController({
             {t.wordAgents.spymasterHint}
           </p>
 
-          {/* Give Clue Form */}
+          {/* Give Clue Form (always unlocked with gentle turn hint) */}
+          {!isMyTeamTurn && (
+            <p className="text-center text-xs font-bold text-amber-500">
+              {t.wordAgents.outOfTurnClueHint}
+            </p>
+          )}
           <form onSubmit={handleClueSubmit} className="flex flex-wrap items-center gap-2">
             <input
               type="text"
@@ -282,16 +286,14 @@ export function WordAgentsPhoneController({
               onChange={(e) => setClueWord(e.target.value)}
               placeholder={t.wordAgents.clueWordPlaceholder}
               maxLength={24}
-              disabled={!isMyTeamTurn}
-              className="min-h-[48px] min-w-[140px] flex-1 rounded-2xl border-2 border-[var(--zark-border-strong)] bg-[var(--zark-panel-solid)] px-3.5 text-sm font-extrabold uppercase text-[var(--zark-text)] placeholder:font-normal placeholder:normal-case disabled:opacity-50"
+              className="min-h-[48px] min-w-[140px] flex-1 rounded-2xl border-2 border-[var(--zark-border-strong)] bg-[var(--zark-panel-solid)] px-3.5 text-sm font-extrabold uppercase text-[var(--zark-text)] placeholder:font-normal placeholder:normal-case"
             />
             <select
               data-wa-clue-count="true"
               aria-label={t.wordAgents.clueCountLabel}
               value={clueCount}
               onChange={(e) => setClueCount(Number(e.target.value))}
-              disabled={!isMyTeamTurn}
-              className="min-h-[48px] min-w-[68px] rounded-2xl border-2 border-[var(--zark-border-strong)] bg-[var(--zark-panel-solid)] px-2.5 font-mono text-base font-extrabold text-[var(--zark-text)] disabled:opacity-50"
+              className="min-h-[48px] min-w-[68px] rounded-2xl border-2 border-[var(--zark-border-strong)] bg-[var(--zark-panel-solid)] px-2.5 font-mono text-base font-extrabold text-[var(--zark-text)]"
             >
               {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => (
                 <option key={n} value={n}>
@@ -302,16 +304,27 @@ export function WordAgentsPhoneController({
             <button
               type="submit"
               data-wa-clue-submit="true"
-              disabled={!isMyTeamTurn || !clueWord.trim()}
+              disabled={!clueWord.trim()}
               className="btn-tactile btn-tactile-gold inline-flex min-h-[48px] items-center gap-1.5 rounded-2xl px-4 text-sm font-extrabold disabled:opacity-45"
             >
               <Send className="h-4 w-4" aria-hidden="true" />
               <span>{t.wordAgents.giveClue}</span>
             </button>
           </form>
+
+          <button
+            type="button"
+            onClick={() => {
+              play('tap');
+              onEndTurn();
+            }}
+            className="btn-tactile btn-tactile-surface inline-flex min-h-[48px] w-full items-center justify-center rounded-2xl px-4 text-sm font-extrabold"
+          >
+            {t.wordAgents.endTurn}
+          </button>
         </div>
       ) : (
-        /* Operative View: Tap-to-Reveal 5x5 grid with 2-tap confirm + End Turn */
+        /* Operative View: Tap-to-Reveal/Hide 5x5 grid with 2-tap confirm + End Turn */
         <div className="space-y-3" data-wa-operative-panel="true">
           <div className="grid grid-cols-5 gap-1">
             {wordAgents.cards.map((card) => {
@@ -325,14 +338,13 @@ export function WordAgentsPhoneController({
                   type="button"
                   data-wa-op-card={card.id}
                   data-wa-role={card.role ?? ''}
-                  disabled={card.revealed || Boolean(wordAgents.winnerTeam)}
-                  onClick={() => handleOperativeTap(card.id, card.revealed)}
+                  onClick={() => handleOperativeTap(card.id)}
                   className={`btn-tactile flex min-h-[48px] flex-col items-center justify-center rounded-xl border-2 px-0.5 py-1 text-center ${revealedStyle} ${
                     isArmed ? 'ring-2 ring-[var(--zark-accent)]' : ''
-                  } disabled:opacity-90`}
+                  }`}
                 >
                   {isArmed ? (
-                    <AlertTriangle className="h-4 w-4 text-[#be123c]" aria-hidden="true" />
+                    <AlertTriangle className="h-4 w-4 text-amber-500" aria-hidden="true" />
                   ) : (
                     <>
                       {card.revealed && card.role && (
@@ -350,18 +362,16 @@ export function WordAgentsPhoneController({
             })}
           </div>
 
-          {!wordAgents.winnerTeam && (
-            <button
-              type="button"
-              onClick={() => {
-                play('tap');
-                onEndTurn();
-              }}
-              className="btn-tactile btn-tactile-surface inline-flex min-h-[48px] w-full items-center justify-center rounded-2xl px-4 text-sm font-extrabold"
-            >
-              {t.wordAgents.endTurn}
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={() => {
+              play('tap');
+              onEndTurn();
+            }}
+            className="btn-tactile btn-tactile-surface inline-flex min-h-[48px] w-full items-center justify-center rounded-2xl px-4 text-sm font-extrabold"
+          >
+            {t.wordAgents.endTurn}
+          </button>
         </div>
       )}
     </div>

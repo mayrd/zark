@@ -331,17 +331,77 @@ export class LudoEngine {
     pawnId: string,
     activePlayerId: string | null,
     dieValue: number | null,
-  ): { ok: true; bonusRoll: boolean; won: boolean } | { ok: false } {
+  ): { ok: true; assisted: boolean; bonusRoll: boolean; won: boolean } | { ok: false } {
     const validMoves = this.computeValidMoves(activePlayerId, dieValue);
     const chosen = validMoves.find((m) => m.pawnId === pawnId);
-    if (!chosen) return { ok: false };
-
     const pawn = this.pawns.find((p) => p.id === pawnId);
     if (!pawn) return { ok: false };
 
-    this.applyPawnPlacement(pawn, chosen.target, pawn.playerId ?? activePlayerId);
+    if (chosen) {
+      this.applyPawnPlacement(pawn, chosen.target, pawn.playerId ?? activePlayerId);
+      const won = this.checkCornerVictory(pawn.corner);
+      return { ok: true, assisted: true, bonusRoll: dieValue === 6 && !won, won };
+    }
+
+    // Free-table house-rule tap: move any pawn cleanly without blocking
+    const steps = dieValue !== null && dieValue >= 1 && dieValue <= 6 ? dieValue : 1;
+    const startIdx = LUDO_CORNER_META[pawn.corner]!.startTrackIndex;
+    let freeTarget: LudoPosition;
+
+    if (pawn.pos.kind === 'home') {
+      freeTarget = { kind: 'track', index: startIdx };
+    } else if (pawn.pos.kind === 'track') {
+      const stepsFromStart = (pawn.pos.index - startIdx + 40) % 40;
+      const nextSteps = stepsFromStart + steps;
+      if (nextSteps < 40) {
+        freeTarget = { kind: 'track', index: (startIdx + nextSteps) % 40 };
+      } else {
+        const occupied = new Set(
+          this.pawns
+            .filter((p) => p.id !== pawn.id && p.corner === pawn.corner && p.pos.kind === 'finish')
+            .map((p) => (p.pos as { kind: 'finish'; slot: number }).slot),
+        );
+        const preferred = clamp(nextSteps - 40, 0, 3);
+        let freeSlot = !occupied.has(preferred) ? preferred : -1;
+        if (freeSlot === -1) {
+          for (let s = 0; s < 4; s++) {
+            if (!occupied.has(s)) {
+              freeSlot = s;
+              break;
+            }
+          }
+        }
+        freeTarget =
+          freeSlot !== -1
+            ? { kind: 'finish', slot: freeSlot }
+            : { kind: 'track', index: (startIdx + nextSteps) % 40 };
+      }
+    } else {
+      const occupied = new Set(
+        this.pawns
+          .filter((p) => p.id !== pawn.id && p.corner === pawn.corner && p.pos.kind === 'finish')
+          .map((p) => (p.pos as { kind: 'finish'; slot: number }).slot),
+      );
+      let nextSlot = -1;
+      for (let s = pawn.pos.slot + 1; s < 4; s++) {
+        if (!occupied.has(s)) {
+          nextSlot = s;
+          break;
+        }
+      }
+      freeTarget =
+        nextSlot !== -1
+          ? { kind: 'finish', slot: nextSlot }
+          : { kind: 'home', slot: this.findFreeHomeSlot(pawn.corner) };
+    }
+
+    this.applyPawnPlacement(pawn, freeTarget, pawn.playerId ?? activePlayerId);
     const won = this.checkCornerVictory(pawn.corner);
-    return { ok: true, bonusRoll: dieValue === 6 && !won, won };
+    if (!won && this.winnerCorner === pawn.corner) {
+      this.winnerCorner = null;
+      this.winnerPlayerId = null;
+    }
+    return { ok: true, assisted: false, bonusRoll: false, won };
   }
 
   /**

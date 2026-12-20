@@ -28,6 +28,7 @@ const VALID_DECK_PRESETS = new Set<DeckPreset>([
   'skat-32',
   'doppelkopf-40',
   'rummy-110',
+  'canasta-108',
   'color-match-108',
   'wizard-60',
 ]);

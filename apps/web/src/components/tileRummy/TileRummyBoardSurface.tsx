@@ -121,7 +121,7 @@ export function TileRummyBoardSurface({
           <h3 className="font-display text-sm font-bold uppercase tracking-wider text-[var(--zark-text-muted)]">
             {t.tileRummy.tableMelds} ({tileRummy.melds.length})
           </h3>
-          {!passiveTv && onReturnTile && tileRummy.turnSnapshotTileIds.length > 0 && (
+          {!passiveTv && onReturnTile && tileRummy.melds.length > 0 && (
             <span className="inline-flex items-center gap-1 text-xs font-bold text-amber-500">
               <Undo2 className="h-3.5 w-3.5" aria-hidden="true" />
               <span>{t.tileRummy.returnTile}</span>
@@ -169,17 +169,13 @@ export function TileRummyBoardSurface({
                   </div>
                   <div className="flex flex-wrap items-center gap-1">
                     {meld.tiles.map((tile) => {
-                      const canReturn =
-                        !passiveTv &&
-                        Boolean(onReturnTile) &&
-                        !tileRummy.winnerPlayerId &&
-                        returnableIds.has(tile.id);
+                      const canReturn = !passiveTv && Boolean(onReturnTile);
                       return (
                         <TileChip
                           key={tile.id}
                           tile={tile}
                           size={compact ? 'sm' : 'md'}
-                          returnable={canReturn}
+                          returnable={canReturn && returnableIds.has(tile.id)}
                           onClick={
                             canReturn
                               ? () => {

@@ -70,17 +70,15 @@ export class YahtzeeEngine {
   }
 
   canRoll(): boolean {
-    return !this.finished && this.rollsUsed < this.maxRolls;
+    return true;
   }
 
   canLockDie(): boolean {
-    return !this.finished && this.rollsUsed > 0;
+    return true;
   }
 
   recordRoll(): void {
-    if (!this.finished && this.rollsUsed < this.maxRolls) {
-      this.rollsUsed += 1;
-    }
+    this.rollsUsed += 1;
   }
 
   getRollsUsed(): number {
@@ -105,9 +103,7 @@ export class YahtzeeEngine {
     actorPlayerId: string | null,
     targetPlayerId?: string,
   ): TabletopActionResponse {
-    if (this.finished) return { ok: false, error: 'INVALID_MOVE' };
     if (!isYahtzeeCategory(category)) return { ok: false, error: 'INVALID_MOVE' };
-    if (this.rollsUsed <= 0) return { ok: false, error: 'INVALID_MOVE' };
 
     const isSoloSheet = this.playerOrder.length === 1 && this.playerOrder[0] === 'solo';
     const effectiveTarget = isSoloSheet
@@ -117,17 +113,8 @@ export class YahtzeeEngine {
       return { ok: false, error: 'PLAYER_NOT_FOUND' };
     }
 
-    // Enforce active player turn when multiple seated players are playing and an actor is specified
-    if (!isSoloSheet && actorPlayerId && this.currentPlayerId && actorPlayerId !== this.currentPlayerId) {
-      if (effectiveTarget !== this.currentPlayerId) {
-        return { ok: false, error: 'INVALID_MOVE' };
-      }
-    }
-
     const sheet = this.sheets[effectiveTarget]!;
-    if (typeof sheet[category] === 'number') {
-      return { ok: false, error: 'INVALID_MOVE' };
-    }
+    const wasAlreadyFilled = typeof sheet[category] === 'number';
 
     const points = calculateYahtzeeScore(category, diceValues);
     sheet[category] = points;
@@ -138,7 +125,7 @@ export class YahtzeeEngine {
       at: Date.now(),
     };
 
-    // Reset rolls for next turn and advance player
+    // Reset roll hint counter after scoring
     this.rollsUsed = 0;
 
     const totals = this.computeAllTotals();
@@ -156,17 +143,25 @@ export class YahtzeeEngine {
       return { ok: true };
     }
 
-    // Advance to next player whose sheet isn't complete yet
-    const currIdx = Math.max(0, this.playerOrder.indexOf(effectiveTarget));
-    for (let step = 1; step <= this.playerOrder.length; step++) {
-      const nextIdx = (currIdx + step) % this.playerOrder.length;
-      const nextPid = this.playerOrder[nextIdx]!;
-      if (!totals[nextPid]?.isComplete) {
-        this.currentPlayerId = nextPid;
-        if (nextIdx <= currIdx) {
-          this.roundNumber += 1;
+    this.finished = false;
+    this.winnerPlayerIds = [];
+
+    const shouldAdvanceTurn =
+      (!wasAlreadyFilled && effectiveTarget === this.currentPlayerId) ||
+      Boolean(this.currentPlayerId && totals[this.currentPlayerId]?.isComplete);
+
+    if (shouldAdvanceTurn) {
+      const currIdx = Math.max(0, this.playerOrder.indexOf(effectiveTarget));
+      for (let step = 1; step <= this.playerOrder.length; step++) {
+        const nextIdx = (currIdx + step) % this.playerOrder.length;
+        const nextPid = this.playerOrder[nextIdx]!;
+        if (!totals[nextPid]?.isComplete) {
+          this.currentPlayerId = nextPid;
+          if (nextIdx <= currIdx) {
+            this.roundNumber += 1;
+          }
+          break;
         }
-        break;
       }
     }
 
@@ -174,7 +169,7 @@ export class YahtzeeEngine {
   }
 
   advanceTurn(): void {
-    if (this.finished || this.playerOrder.length === 0) return;
+    if (this.playerOrder.length === 0) return;
     const totals = this.computeAllTotals();
     const currIdx = this.currentPlayerId ? Math.max(0, this.playerOrder.indexOf(this.currentPlayerId)) : 0;
     for (let step = 1; step <= this.playerOrder.length; step++) {
@@ -183,9 +178,12 @@ export class YahtzeeEngine {
       if (!totals[nextPid]?.isComplete) {
         this.currentPlayerId = nextPid;
         this.rollsUsed = 0;
-        break;
+        return;
       }
     }
+    const nextIdx = (currIdx + 1) % this.playerOrder.length;
+    this.currentPlayerId = this.playerOrder[nextIdx] ?? null;
+    this.rollsUsed = 0;
   }
 
   private computeAllTotals(): Record<string, YahtzeeTotals> {

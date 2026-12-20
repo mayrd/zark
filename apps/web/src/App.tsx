@@ -654,6 +654,8 @@ export function App() {
                 onClaimTrick={zark.claimTrick}
                 onSetBid={zark.setBid}
                 onAdjustScore={zark.adjustScore}
+                onSetPlayerTeam={zark.setPlayerTeam}
+                onPullDiscardPile={zark.pullDiscardPile}
                 onCommitWizardRound={zark.commitWizardRound}
                 onRollDice={zark.rollDice}
                 onToggleDieLock={zark.toggleDieLock}

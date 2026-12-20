@@ -7,6 +7,7 @@ export * from './room.js';
 export * from './board.js';
 export * from './gamePacks.js';
 export * from './tabletop.js';
+export * from './canasta.js';
 export * from './yahtzee.js';
 export * from './wordAgents.js';
 export * from './tileRummy.js';
@@ -50,11 +51,13 @@ import type {
   DealCardsPayload,
   FlipCardPayload,
   LaunchGamePayload,
+  PullDiscardPilePayload,
   PullToHandPayload,
   ReorderHandPayload,
   ResetChipsPayload,
   SendToCommunityPayload,
   SetBidPayload,
+  SetPlayerTeamPayload,
   SpawnDeckPayload,
   TabletopActionResponse,
   TabletopClientState,
@@ -250,6 +253,10 @@ export interface ClientToServerEvents {
     payload: PullToHandPayload,
     ack?: (response: TabletopActionResponse) => void,
   ) => void;
+  'tabletop:pull_discard_pile': (
+    payload: PullDiscardPilePayload,
+    ack?: (response: TabletopActionResponse) => void,
+  ) => void;
   'tabletop:reorder_hand': (
     payload: ReorderHandPayload,
     ack?: (response: TabletopActionResponse) => void,
@@ -283,6 +290,10 @@ export interface ClientToServerEvents {
   ) => void;
   'tabletop:adjust_score': (
     payload: AdjustScorePayload,
+    ack?: (response: TabletopActionResponse) => void,
+  ) => void;
+  'tabletop:set_team': (
+    payload: SetPlayerTeamPayload,
     ack?: (response: TabletopActionResponse) => void,
   ) => void;
   'tabletop:commit_wizard_round': (ack?: (response: TabletopActionResponse) => void) => void;

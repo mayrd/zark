@@ -62,8 +62,8 @@ export function WordAgentsBoardSurface({
     };
   }, []);
 
-  const handleCardClick = (cardId: string, revealed: boolean) => {
-    if (passiveTv || wordAgents.winnerTeam || revealed) return;
+  const handleCardClick = (cardId: string) => {
+    if (passiveTv) return;
     if (armedCardId !== cardId) {
       play('tap');
       setArmedCardId(cardId);
@@ -174,7 +174,7 @@ export function WordAgentsBoardSurface({
             </span>
           )}
 
-          {!passiveTv && !wordAgents.winnerTeam && (
+          {!passiveTv && (
             <button
               type="button"
               onClick={() => {
@@ -195,7 +195,6 @@ export function WordAgentsBoardSurface({
           const isArmed = armedCardId === card.id;
           const showRole = card.revealed || Boolean(wordAgents.winnerTeam);
           const roleClass = roleStyle(card.role, showRole);
-          const interactive = !passiveTv && !wordAgents.winnerTeam && !card.revealed;
           const cardClass = `relative flex min-h-[58px] flex-col items-center justify-center rounded-2xl border-2 border-b-4 px-1.5 py-2 text-center shadow-md transition sm:min-h-[76px] sm:px-2.5 ${roleClass} ${
             isArmed ? 'ring-4 ring-[var(--zark-accent)]' : ''
           }`;
@@ -207,9 +206,11 @@ export function WordAgentsBoardSurface({
                 </span>
               )}
               {isArmed ? (
-                <span className="inline-flex flex-col items-center gap-0.5 text-[11px] font-black leading-tight text-[#be123c] sm:text-xs">
+                <span className="inline-flex flex-col items-center gap-0.5 text-[11px] font-black leading-tight text-amber-500 sm:text-xs">
                   <AlertTriangle className="h-4 w-4" aria-hidden="true" />
-                  <span>{t.wordAgents.tapConfirmReveal}</span>
+                  <span>
+                    {card.revealed ? t.wordAgents.tapConfirmHide : t.wordAgents.tapConfirmReveal}
+                  </span>
                 </span>
               ) : (
                 <span className="w-full break-words hyphens-auto font-display text-[clamp(0.68rem,1.45vw,1.25rem)] font-bold leading-tight tracking-wide">
@@ -240,9 +241,8 @@ export function WordAgentsBoardSurface({
               data-wa-card={card.id}
               data-wa-revealed={card.revealed ? 'true' : 'false'}
               data-wa-role={card.role ?? ''}
-              disabled={!interactive}
-              onClick={() => handleCardClick(card.id, card.revealed)}
-              className={`btn-tactile ${cardClass} disabled:cursor-default`}
+              onClick={() => handleCardClick(card.id)}
+              className={`btn-tactile ${cardClass}`}
             >
               {cardInner}
             </button>

@@ -12,6 +12,7 @@ import type {
   ScoreRoundEntry,
   TableEdge,
   TabletopClientState,
+  TeamId,
   TileRummyState,
   WordAgentsState,
   YahtzeeState,
@@ -53,6 +54,7 @@ export interface PersistedTabletopState {
   bids?: Record<string, number | null>;
   scores?: Record<string, number>;
   scoreHistory?: ScoreRoundEntry[];
+  teams?: Record<string, TeamId | null>;
   dice?: DiceState;
   ludo?: LudoBoardState | null;
   yahtzee?: PersistedYahtzeeState | null;
@@ -78,6 +80,7 @@ export interface TabletopProjectionInput {
   bids: Record<string, number | null>;
   scores: Record<string, number>;
   scoreHistory: ScoreRoundEntry[];
+  teams: Record<string, TeamId | null>;
   dice: DiceState;
   ludo: LudoBoardState | null;
   yahtzee: YahtzeeState | null;
@@ -164,6 +167,7 @@ export function projectTabletopForClient(
       bids: entry.bids ? { ...entry.bids } : undefined,
       tricks: entry.tricks ? { ...entry.tricks } : undefined,
     })),
+    teams: { ...state.teams },
     dice: state.dice,
     ludo: state.ludo,
     yahtzee: state.yahtzee,
@@ -188,6 +192,7 @@ export interface TabletopSerializeInput {
   bids: Record<string, number | null>;
   scores: Record<string, number>;
   scoreHistory: ScoreRoundEntry[];
+  teams: Record<string, TeamId | null>;
   dice: DiceState;
   ludo: LudoBoardState | null;
   yahtzee: PersistedYahtzeeState | null;
@@ -214,6 +219,7 @@ export function serializeTabletopState(state: TabletopSerializeInput): Persisted
     bids: { ...state.bids },
     scores: { ...state.scores },
     scoreHistory: state.scoreHistory,
+    teams: { ...state.teams },
     dice: state.dice,
     ludo: state.ludo,
     yahtzee: state.yahtzee,

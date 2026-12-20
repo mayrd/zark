@@ -1,10 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { GAME_PACKS, getGamePack } from '@zark/shared';
+import {
+  GAME_PACKS,
+  getCanastaCardPoints,
+  getGamePack,
+  summarizeCanastaSelection,
+} from '@zark/shared';
 import { initDatabase } from '../src/db.js';
 import { RoomManager } from '../src/roomManager.js';
 
 describe('Zark Milestone 3 — Game Packs, Custom Decks, Poker Chips, Trick Sweeper & Wizard Scoring', () => {
-  it('generates exact card counts for all 6 custom deck presets', () => {
+  it('generates exact card counts for all 7 custom deck presets', () => {
     const db = initDatabase(':memory:');
     try {
       const manager = new RoomManager(db);
@@ -17,6 +22,7 @@ describe('Zark Milestone 3 — Game Packs, Custom Decks, Poker Chips, Trick Swee
         ['skat-32', 32],
         ['doppelkopf-40', 40],
         ['rummy-110', 110],
+        ['canasta-108', 108],
         ['color-match-108', 108],
         ['wizard-60', 60],
       ] as const;
@@ -200,7 +206,7 @@ describe('Zark Milestone 3 — Game Packs, Custom Decks, Poker Chips, Trick Swee
   });
 
   it('maintains 130%-200% card scaling zone invariants and dynamic pack-aligned card placement', () => {
-    // 1. All 12 built-in game packs retain expected IDs and safe bounds
+    // 1. All 13 built-in game packs retain expected IDs and safe bounds
     expect(GAME_PACKS.map((p) => p.id)).toEqual([
       'ludo',
       'yahtzee',
@@ -210,6 +216,7 @@ describe('Zark Milestone 3 — Game Packs, Custom Decks, Poker Chips, Trick Swee
       'texas-holdem',
       'mau-mau',
       'rummy',
+      'canasta',
       'skat',
       'doppelkopf',
       'wizard',
@@ -301,6 +308,145 @@ describe('Zark Milestone 3 — Game Packs, Custom Decks, Poker Chips, Trick Swee
       const remainingFaceUp = wizardState.communityCards.filter((c) => c.faceUp);
       expect(remainingFaceUp).toHaveLength(1);
       expect(remainingFaceUp[0]!.id).toBe(trumpCard.id);
+    } finally {
+      db.close();
+    }
+  });
+
+  it('launches Canasta with variable deal (15/13/11), open melds vs discard pickup, free team assignment + SQLite persistence, and Canasta point helpers', () => {
+    // Point helper unit checks
+    expect(getCanastaCardPoints({ kind: 'joker', copyIndex: 0 })).toBe(50);
+    expect(getCanastaCardPoints({ kind: 'standard', suit: 'spades', rank: '2' })).toBe(20);
+    expect(getCanastaCardPoints({ kind: 'standard', suit: 'clubs', rank: 'A' })).toBe(20);
+    expect(getCanastaCardPoints({ kind: 'standard', suit: 'hearts', rank: '3' })).toBe(100);
+    expect(getCanastaCardPoints({ kind: 'standard', suit: 'diamonds', rank: '3' })).toBe(100);
+    expect(getCanastaCardPoints({ kind: 'standard', suit: 'spades', rank: '3' })).toBe(5);
+    expect(getCanastaCardPoints({ kind: 'standard', suit: 'clubs', rank: '8' })).toBe(10);
+    expect(getCanastaCardPoints({ kind: 'standard', suit: 'hearts', rank: 'K' })).toBe(10);
+    expect(getCanastaCardPoints({ kind: 'standard', suit: 'diamonds', rank: '4' })).toBe(5);
+    expect(getCanastaCardPoints({ kind: 'standard', suit: 'clubs', rank: '7' })).toBe(5);
+
+    const redThreeSummary = summarizeCanastaSelection([
+      { kind: 'standard', suit: 'hearts', rank: '3' },
+      { kind: 'standard', suit: 'spades', rank: 'A' },
+      { kind: 'standard', suit: 'clubs', rank: 'K' },
+    ]);
+    expect(redThreeSummary.redThreeCount).toBe(1);
+    expect(redThreeSummary.totalPoints).toBe(130);
+    expect(redThreeSummary.meldPoints).toBe(30);
+    expect(redThreeSummary.isCanastaCandidate).toBe(false);
+
+    const pureSeven = summarizeCanastaSelection(
+      Array.from({ length: 7 }, () => ({
+        kind: 'standard' as const,
+        suit: 'clubs' as const,
+        rank: '9' as const,
+      })),
+    );
+    expect(pureSeven.isCanastaCandidate).toBe(true);
+    expect(pureSeven.isPureCanasta).toBe(true);
+    expect(pureSeven.meldPoints).toBe(70);
+
+    const mixedSeven = summarizeCanastaSelection([
+      ...Array.from({ length: 6 }, () => ({
+        kind: 'standard' as const,
+        suit: 'clubs' as const,
+        rank: '9' as const,
+      })),
+      { kind: 'standard', suit: 'spades', rank: '2' },
+    ]);
+    expect(mixedSeven.isCanastaCandidate).toBe(true);
+    expect(mixedSeven.isPureCanasta).toBe(false);
+    expect(mixedSeven.wildCount).toBe(1);
+    expect(mixedSeven.meldPoints).toBe(80);
+
+    const db = initDatabase(':memory:');
+    try {
+      const manager = new RoomManager(db);
+      const created = manager.createRoom('t1', { role: 'table' });
+      if (!created.ok) throw new Error('create failed');
+      const code = created.room.code;
+
+      const p1 = manager.joinRoom('p1', { code, role: 'player', playerName: 'Oma' });
+      const p2 = manager.joinRoom('p2', { code, role: 'player', playerName: 'Leo' });
+      if (!p1.ok || !p2.ok || !p1.playerId || !p2.playerId) throw new Error('join failed');
+
+      // 2 players -> 15 each + 1 starter discard + 77 draw = 78 community
+      manager.launchGame('t1', 'canasta');
+      let table = manager.getTabletopStateForClient(code, 'table')!;
+      expect(table.activeGameId).toBe('canasta');
+      expect(table.handCounts[p1.playerId]).toBe(15);
+      expect(table.handCounts[p2.playerId]).toBe(15);
+      expect(table.drawPileCount).toBe(108 - 30 - 1);
+      expect(table.communityCards).toHaveLength(108 - 30);
+      expect(table.communityCards.filter((c) => c.faceUp)).toHaveLength(1);
+
+      // 1-card send lands in discard; 3-card send lands in open melds
+      const p1Hand = manager.getTabletopStateForClient(code, 'player', p1.playerId)!.myHand;
+      const discardCardId = p1Hand[0]!.id;
+      const meldIds = p1Hand.slice(1, 4).map((c) => c.id);
+      expect(manager.sendToCommunity('p1', [discardCardId]).result.ok).toBe(true);
+      expect(manager.sendToCommunity('p1', meldIds).result.ok).toBe(true);
+
+      table = manager.getTabletopStateForClient(code, 'table')!;
+      const canastaPack = getGamePack('canasta');
+      const meldsZone = canastaPack.zones.find((z) => z.kind === 'melds')!;
+      const discardZone = canastaPack.zones.find((z) => z.kind === 'discard')!;
+      const placedDiscard = table.communityCards.find((c) => c.id === discardCardId)!;
+      expect(Math.abs(placedDiscard.y - discardZone.y)).toBeLessThanOrEqual(discardZone.h / 2 + 0.015);
+      for (const id of meldIds) {
+        const card = table.communityCards.find((c) => c.id === id)!;
+        expect(Math.abs(card.y - meldsZone.y)).toBeLessThanOrEqual(meldsZone.h / 2 + 0.05);
+      }
+
+      // Unseated spectator receives SEAT_REQUIRED on pullDiscardPile
+      const spec = manager.joinRoom('spec', { code, role: 'player', playerName: 'Guest' });
+      if (!spec.ok || !spec.playerId) throw new Error('spec join failed');
+      manager.leaveSeat('spec');
+      expect(manager.pullDiscardPile('spec').result).toEqual({ ok: false, error: 'SEAT_REQUIRED' });
+
+      // Seated player pulls ONLY discard pile (starter + 1 discarded = 2 cards); open melds stay untouched!
+      expect(manager.pullDiscardPile('p2').result.ok).toBe(true);
+      table = manager.getTabletopStateForClient(code, 'table')!;
+      expect(table.handCounts[p2.playerId]).toBe(17);
+      expect(table.communityCards.filter((c) => c.faceUp)).toHaveLength(3);
+      for (const id of meldIds) {
+        expect(table.communityCards.some((c) => c.id === id)).toBe(true);
+      }
+
+      // Free team assignment persists across SQLite reload
+      expect(manager.setPlayerTeam('p1', p1.playerId, 'A').result.ok).toBe(true);
+      expect(manager.setPlayerTeam('p2', p2.playerId, 'B').result.ok).toBe(true);
+      expect(manager.getTabletopStateForClient(code, 'table')!.teams).toEqual({
+        [p1.playerId]: 'A',
+        [p2.playerId]: 'B',
+      });
+      const reloaded = new RoomManager(db);
+      expect(reloaded.getTabletopStateForClient(code, 'table')!.teams).toEqual({
+        [p1.playerId]: 'A',
+        [p2.playerId]: 'B',
+      });
+      expect(manager.setPlayerTeam('p2', p2.playerId, null).result.ok).toBe(true);
+      expect(manager.getTabletopStateForClient(code, 'table')!.teams[p2.playerId]).toBeUndefined();
+
+      // 3 players -> 13 cards each
+      const p3 = manager.joinRoom('p3', { code, role: 'player', playerName: 'Max' });
+      if (!p3.ok || !p3.playerId) throw new Error('p3 join failed');
+      manager.launchGame('t1', 'canasta');
+      table = manager.getTabletopStateForClient(code, 'table')!;
+      expect(table.handCounts[p1.playerId]).toBe(13);
+      expect(table.handCounts[p2.playerId]).toBe(13);
+      expect(table.handCounts[p3.playerId]).toBe(13);
+
+      // 4 players -> 11 cards each
+      const p4 = manager.joinRoom('p4', { code, role: 'player', playerName: 'Lena' });
+      if (!p4.ok || !p4.playerId) throw new Error('p4 join failed');
+      manager.launchGame('t1', 'canasta');
+      table = manager.getTabletopStateForClient(code, 'table')!;
+      expect(table.handCounts[p1.playerId]).toBe(11);
+      expect(table.handCounts[p2.playerId]).toBe(11);
+      expect(table.handCounts[p3.playerId]).toBe(11);
+      expect(table.handCounts[p4.playerId]).toBe(11);
     } finally {
       db.close();
     }

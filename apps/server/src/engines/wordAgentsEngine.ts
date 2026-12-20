@@ -138,7 +138,6 @@ export class WordAgentsEngine {
   }
 
   giveClue(actorPlayerId: string | null, rawWord: string, rawCount: number): TabletopActionResponse {
-    if (this.winnerTeam !== null) return { ok: false, error: 'INVALID_MOVE' };
     const cleanWord = rawWord.trim().replace(/\s+/g, ' ').slice(0, 28).toUpperCase();
     if (!cleanWord) return { ok: false, error: 'INVALID_MOVE' };
 
@@ -147,16 +146,11 @@ export class WordAgentsEngine {
       return { ok: false, error: 'INVALID_MOVE' };
     }
 
-    if (actorPlayerId) {
-      const actorTeam = this.teams[actorPlayerId];
-      const actorRole = this.roles[actorPlayerId];
-      if (actorRole !== 'spymaster' || actorTeam !== this.activeTeam) {
-        return { ok: false, error: 'INVALID_MOVE' };
-      }
-    }
+    const clueTeam = (actorPlayerId && this.teams[actorPlayerId]) || this.activeTeam;
+    this.activeTeam = clueTeam;
 
     const clue: WordAgentsClue = {
-      team: this.activeTeam,
+      team: clueTeam,
       word: cleanWord,
       count,
       byPlayerId: actorPlayerId,
@@ -169,15 +163,27 @@ export class WordAgentsEngine {
     return { ok: true };
   }
 
-  revealCard(cardId: string, actorPlayerId: string | null): TabletopActionResponse {
-    if (this.winnerTeam !== null) return { ok: false, error: 'INVALID_MOVE' };
+  revealCard(cardId: string, _actorPlayerId: string | null): TabletopActionResponse {
     const card = this.cards.find((c) => c.id === cardId);
     if (!card) return { ok: false, error: 'CARD_NOT_FOUND' };
-    if (card.revealed) return { ok: false, error: 'INVALID_MOVE' };
 
-    // Prevent Spymasters from accidentally tapping operative guesses on their phone
-    if (actorPlayerId && this.roles[actorPlayerId] === 'spymaster') {
-      return { ok: false, error: 'INVALID_MOVE' };
+    if (card.revealed) {
+      card.revealed = false;
+      const { redRemaining, blueRemaining } = this.countRemaining();
+      const assassinRevealed = this.cards.some((c) => c.revealed && c.role === 'assassin');
+      if (!assassinRevealed) {
+        if (redRemaining === 0) {
+          this.winnerTeam = 'red';
+          this.endReason = 'all_found';
+        } else if (blueRemaining === 0) {
+          this.winnerTeam = 'blue';
+          this.endReason = 'all_found';
+        } else {
+          this.winnerTeam = null;
+          this.endReason = null;
+        }
+      }
+      return { ok: true };
     }
 
     card.revealed = true;
@@ -218,7 +224,6 @@ export class WordAgentsEngine {
   }
 
   endTurn(): TabletopActionResponse {
-    if (this.winnerTeam !== null) return { ok: false, error: 'INVALID_MOVE' };
     this.switchTurn();
     return { ok: true };
   }

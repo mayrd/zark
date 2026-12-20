@@ -124,6 +124,13 @@ export interface TranslationDict {
     sendSelected: string;
     emptyHandHint: string;
     emptyTableHint: string;
+    takeDiscardPile: string;
+    takeDiscardShort: string;
+    takeDiscardFor: string;
+    canastaOpeningHint: string;
+    canastaRedThreeHint: string;
+    canastaPureBadge: string;
+    canastaMixedBadge: string;
     enterFullscreen: string;
     exitFullscreen: string;
   };
@@ -204,6 +211,8 @@ export interface TranslationDict {
     winnerLabel: string;
     soloSheet: string;
     scoreAction: string;
+    extraRollHint: string;
+    overwriteConfirm: string;
   };
   wordAgents: {
     redTeam: string;
@@ -221,6 +230,8 @@ export interface TranslationDict {
     unlimitedGuesses: string;
     endTurn: string;
     tapConfirmReveal: string;
+    tapConfirmHide: string;
+    outOfTurnClueHint: string;
     assassinLabel: string;
     neutralLabel: string;
     redWins: string;
@@ -281,6 +292,9 @@ export interface TranslationDict {
     tricks: string;
     bid: string;
     score: string;
+    teamLabel: string;
+    teamSolo: string;
+    teamTotalsHeading: string;
     finishWizardRound: string;
     wizardFormulaHint: string;
     history: string;
@@ -313,6 +327,7 @@ export interface TranslationDict {
     actionCapture: string;
     actionFinish: string;
     actionMove: string;
+    freeStepBadge: string;
     dragHint: string;
     winnerBanner: string;
     spectatingBoard: string;
