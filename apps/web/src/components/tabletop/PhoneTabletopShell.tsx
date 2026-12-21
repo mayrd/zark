@@ -83,6 +83,7 @@ export interface PhoneTabletopShellProps {
       targetX?: number;
       targetY?: number;
       targetZoneId?: string;
+      faceUp?: boolean;
     },
   ) => void;
   remoteAims?: readonly ThrowAimUpdatedEvent[];
@@ -295,6 +296,7 @@ export function PhoneTabletopShell({
     (phoneViewMode === 'table' && !isLudoMode) ||
     (phoneViewMode === 'hand' &&
       !isLudoMode &&
+      !activePack.modules.chipsPot &&
       !isCompactLandscape &&
       textScale <= 1.2 &&
       itemScale <= 1.35) ||
@@ -766,6 +768,12 @@ export function PhoneTabletopShell({
                       myChips={tabletop.chips[currentPlayerId] ?? 0}
                       myBet={tabletop.playerBets[currentPlayerId] ?? 0}
                       pot={tabletop.pot}
+                      currentPlayerId={currentPlayerId}
+                      seatedPlayers={seatedPlayers}
+                      chipsByPlayer={tabletop.chips}
+                      betsByPlayer={tabletop.playerBets}
+                      roundNumber={tabletop.roundNumber}
+                      holdemStage={tabletop.holdemStage}
                       compact={isSplitLayout || isCompactLandscape}
                       disabled={!currentPlayer?.seat}
                       onBet={onBetChips}
@@ -781,6 +789,8 @@ export function PhoneTabletopShell({
                       currentPlayer={currentPlayer}
                       hand={tabletop?.myHand ?? []}
                       drawPileCount={tabletop?.drawPileCount ?? 0}
+                      canDrawCards={!activePack.modules.disablePlayerDraw}
+                      isHoldemMode={Boolean(activePack.modules.holdemBoard)}
                       canTakeDiscardPile={Boolean(activePack.modules.takeDiscardPile)}
                       discardPileCount={discardPileCount}
                       onPullDiscardPile={() => onPullDiscardPile(currentPlayerId ?? undefined)}

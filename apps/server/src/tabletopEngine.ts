@@ -484,6 +484,7 @@ export class TabletopEngine {
         card.ownerPlayerId = playerId;
         card.faceUp = true;
         card.lastOriginEdge = undefined;
+        card.playedByPlayerId = undefined;
         this.clearLock(card);
         card.handOrder = this.getNextHandOrder(playerId);
         dealtAny = true;
@@ -530,9 +531,13 @@ export class TabletopEngine {
         card.y = flopY;
         card.rotation = organicJitter(2);
         card.zIndex = this.nextZIndex++;
+        card.playedByPlayerId = undefined;
         this.clearLock(card);
       });
       this.holdemStage = 'flop';
+      for (const pid of Object.keys(this.playerBets)) {
+        this.playerBets[pid] = 0;
+      }
       this.updatedAt = Date.now();
       return { ok: true };
     }
@@ -547,8 +552,12 @@ export class TabletopEngine {
       card.y = turnZone?.y ?? 0.39;
       card.rotation = organicJitter(2);
       card.zIndex = this.nextZIndex++;
+      card.playedByPlayerId = undefined;
       this.clearLock(card);
       this.holdemStage = 'turn';
+      for (const pid of Object.keys(this.playerBets)) {
+        this.playerBets[pid] = 0;
+      }
       this.updatedAt = Date.now();
       return { ok: true };
     }
@@ -563,8 +572,12 @@ export class TabletopEngine {
       card.y = riverZone?.y ?? 0.39;
       card.rotation = organicJitter(2);
       card.zIndex = this.nextZIndex++;
+      card.playedByPlayerId = undefined;
       this.clearLock(card);
       this.holdemStage = 'river';
+      for (const pid of Object.keys(this.playerBets)) {
+        this.playerBets[pid] = 0;
+      }
       this.updatedAt = Date.now();
       return { ok: true };
     }
@@ -777,6 +790,7 @@ export class TabletopEngine {
       card.zone = 'won_trick';
       card.ownerPlayerId = winnerPlayerId;
       card.faceUp = false;
+      card.playedByPlayerId = undefined;
       this.clearLock(card);
     }
 
@@ -854,7 +868,7 @@ export class TabletopEngine {
 
   shuffleDrawPile(): TabletopActionResponse {
     const faceDownCommunity = Array.from(this.cards.values()).filter(
-      (c) => c.zone === 'community' && !c.faceUp && !c.lockedBySocketId,
+      (c) => c.zone === 'community' && !c.faceUp && !c.playedByPlayerId && !c.lockedBySocketId,
     );
 
     if (faceDownCommunity.length === 0) {
@@ -873,6 +887,7 @@ export class TabletopEngine {
       card.rotation = 0;
       card.zIndex = this.nextZIndex++;
       card.lastOriginEdge = undefined;
+      card.playedByPlayerId = undefined;
     });
 
     this.updatedAt = Date.now();
@@ -902,6 +917,7 @@ export class TabletopEngine {
       card.zIndex = this.nextZIndex++;
       card.handOrder = 0;
       card.lastOriginEdge = undefined;
+      card.playedByPlayerId = undefined;
       this.clearLock(card);
     });
 
@@ -925,6 +941,7 @@ export class TabletopEngine {
       card.zIndex = this.nextZIndex++;
       card.handOrder = 0;
       card.lastOriginEdge = undefined;
+      card.playedByPlayerId = undefined;
       this.clearLock(card);
     }
 
@@ -941,6 +958,10 @@ export class TabletopEngine {
     const card = this.cards.get(cardId);
     if (!card || card.zone !== 'community') {
       return { ok: false, error: 'CARD_NOT_FOUND' };
+    }
+    const pack = getGamePack(this.activeGameId, this.extraPacks);
+    if (pack.modules.disablePlayerDraw && !card.faceUp && !card.playedByPlayerId && this.isNearDrawPile(card)) {
+      return { ok: false, error: 'CARD_LOCKED' };
     }
     if (card.lockedBySocketId && card.lockedBySocketId !== socketId) {
       return { ok: false, error: 'CARD_LOCKED' };
@@ -1041,6 +1062,11 @@ export class TabletopEngine {
       return { ok: true };
     }
 
+    const pack = getGamePack(this.activeGameId, this.extraPacks);
+    if (pack.modules.disablePlayerDraw && !card.faceUp && !card.playedByPlayerId && this.isNearDrawPile(card)) {
+      return { ok: false, error: 'INVALID_MOVE' };
+    }
+
     card.faceUp = !card.faceUp;
     card.zIndex = this.nextZIndex++;
     this.updatedAt = Date.now();
@@ -1055,6 +1081,8 @@ export class TabletopEngine {
     yHint: number = 0,
     rotateToSeat: boolean = false,
     target?: { x?: number; y?: number; zoneId?: string },
+    faceUp?: boolean,
+    seatedPlayerIds?: string[],
   ): TabletopActionResponse {
     if (cardIds.length === 0) {
       return { ok: false, error: 'CARD_NOT_FOUND' };
@@ -1084,6 +1112,8 @@ export class TabletopEngine {
 
     let baseX: number;
     let baseY: number;
+    let spreadStep = cardsToMove.length > 1 ? 0.055 : 0;
+    let jitterAmp = 4;
 
     if (hasExplicitCoords) {
       baseX = clamp(target.x!, 0.12, 0.88);
@@ -1091,6 +1121,41 @@ export class TabletopEngine {
     } else if (matchedZone) {
       baseX = clamp(matchedZone.x, 0.12, 0.88);
       baseY = clamp(matchedZone.y, 0.14, 0.86);
+    } else if (pack.modules.holdemBoard) {
+      const existing = Array.from(this.cards.values())
+        .filter((c) => c.zone === 'community' && c.playedByPlayerId === playerId)
+        .sort((a, b) => a.x - b.x);
+      const seatOrder =
+        seatedPlayerIds && seatedPlayerIds.length > 0 ? seatedPlayerIds : [playerId];
+      const total = seatOrder.length;
+      const idx = Math.max(0, seatOrder.indexOf(playerId));
+
+      if (cardsToMove.length === 1 && existing.length > 0) {
+        const last = existing[existing.length - 1]!;
+        baseX = clamp(last.x + 0.055, 0.14, 0.86);
+        baseY = last.y;
+      } else if (total <= 4) {
+        baseY = 0.65;
+        const slotXs =
+          total === 1
+            ? [0.5]
+            : total === 2
+              ? [0.32, 0.68]
+              : total === 3
+                ? [0.22, 0.5, 0.78]
+                : [0.18, 0.39, 0.61, 0.82];
+        baseX = slotXs[idx] ?? 0.5;
+      } else {
+        const topCount = Math.ceil(total / 2);
+        const isTopRow = idx < topCount;
+        baseY = isTopRow ? 0.6 : 0.72;
+        const rowCount = isTopRow ? topCount : total - topCount;
+        const rowIdx = isTopRow ? idx : idx - topCount;
+        baseX = rowCount <= 1 ? 0.5 : 0.18 + (rowIdx / (rowCount - 1)) * (0.82 - 0.18);
+      }
+
+      spreadStep = cardsToMove.length > 1 ? (total <= 3 ? 0.065 : 0.05) : 0;
+      jitterAmp = 2;
     } else {
       const primaryTargetZone =
         cardsToMove.length > 1
@@ -1130,16 +1195,19 @@ export class TabletopEngine {
       }
     }
 
-    const spreadStep = cardsToMove.length > 1 ? 0.055 : 0;
     const startOffset = -((cardsToMove.length - 1) * spreadStep) / 2;
 
     cardsToMove.forEach((card, index) => {
       card.zone = 'community';
       card.ownerPlayerId = null;
+      card.playedByPlayerId = playerId;
+      if (typeof faceUp === 'boolean') {
+        card.faceUp = faceUp;
+      }
       card.x = clamp(baseX + startOffset + index * spreadStep, 0.12, 0.88);
       const staggerY = cardsToMove.length > 1 ? (index % 2 === 0 ? -0.008 : 0.008) : 0;
       card.y = clamp(baseY + staggerY, 0.14, 0.86);
-      card.rotation = edgeBaseRotation(edge, rotateToSeat) + organicJitter(4);
+      card.rotation = edgeBaseRotation(edge, rotateToSeat) + organicJitter(jitterAmp);
       card.zIndex = this.nextZIndex++;
       card.lastOriginEdge = edge ?? 'south';
       this.clearLock(card);
@@ -1155,6 +1223,9 @@ export class TabletopEngine {
     cardId?: string,
     cardIds?: string[],
   ): TabletopActionResponse {
+    const pack = getGamePack(this.activeGameId, this.extraPacks);
+    const drawDisabled = Boolean(pack.modules.disablePlayerDraw);
+
     if (cardIds && cardIds.length > 0) {
       const seen = new Set<string>();
       const unlockedCards: InternalCard[] = [];
@@ -1162,13 +1233,18 @@ export class TabletopEngine {
         if (seen.has(id)) continue;
         seen.add(id);
         const candidate = this.cards.get(id);
-        if (candidate && candidate.zone === 'community' && !candidate.lockedBySocketId) {
+        if (
+          candidate &&
+          candidate.zone === 'community' &&
+          !candidate.lockedBySocketId &&
+          (!drawDisabled || candidate.playedByPlayerId === targetPlayerId)
+        ) {
           unlockedCards.push(candidate);
         }
       }
 
       if (unlockedCards.length === 0) {
-        return { ok: false, error: 'CARD_NOT_FOUND' };
+        return { ok: false, error: drawDisabled ? 'INVALID_MOVE' : 'CARD_NOT_FOUND' };
       }
 
       let nextOrder = this.getNextHandOrder(targetPlayerId);
@@ -1177,6 +1253,7 @@ export class TabletopEngine {
         recalled.ownerPlayerId = targetPlayerId;
         recalled.faceUp = true;
         recalled.lastOriginEdge = undefined;
+        recalled.playedByPlayerId = undefined;
         this.clearLock(recalled);
         recalled.handOrder = nextOrder++;
       }
@@ -1192,7 +1269,13 @@ export class TabletopEngine {
       if (!card || card.zone !== 'community') {
         return { ok: false, error: 'CARD_NOT_FOUND' };
       }
+      if (drawDisabled && card.playedByPlayerId !== targetPlayerId) {
+        return { ok: false, error: 'INVALID_MOVE' };
+      }
     } else {
+      if (drawDisabled) {
+        return { ok: false, error: 'INVALID_MOVE' };
+      }
       const candidates = this.getDrawCandidates();
       card = candidates[0];
       if (!card) {
@@ -1210,6 +1293,7 @@ export class TabletopEngine {
     card.ownerPlayerId = targetPlayerId;
     card.faceUp = true;
     card.lastOriginEdge = undefined;
+    card.playedByPlayerId = undefined;
     this.clearLock(card);
     card.handOrder = this.getNextHandOrder(targetPlayerId);
 
@@ -1248,6 +1332,7 @@ export class TabletopEngine {
       card.ownerPlayerId = targetPlayerId;
       card.faceUp = true;
       card.lastOriginEdge = undefined;
+      card.playedByPlayerId = undefined;
       this.clearLock(card);
       card.handOrder = order++;
     }
@@ -1664,11 +1749,18 @@ export class TabletopEngine {
   }
 
   private getDrawCandidates(): InternalCard[] {
+    const pack = getGamePack(this.activeGameId, this.extraPacks);
     const faceDown = Array.from(this.cards.values())
-      .filter((c) => c.zone === 'community' && !c.faceUp && !c.lockedBySocketId)
+      .filter(
+        (c) =>
+          c.zone === 'community' &&
+          !c.faceUp &&
+          !c.lockedBySocketId &&
+          (!pack.modules.disablePlayerDraw || !c.playedByPlayerId),
+      )
       .sort((a, b) => b.zIndex - a.zIndex);
 
-    const inPile = faceDown.filter((c) => this.isNearDrawPile(c));
+    const inPile = faceDown.filter((c) => !c.playedByPlayerId && this.isNearDrawPile(c));
     return inPile.length > 0 ? inPile : faceDown;
   }
 

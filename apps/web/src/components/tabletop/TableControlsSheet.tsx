@@ -119,26 +119,28 @@ export function TableControlsSheet({
         <div className="flex min-w-0 flex-col gap-4">
           {/* Group 1: Deal & Shuffle (+ 0-Player QR CTA) */}
           <div className="flex min-w-0 flex-wrap items-center gap-2.5">
-            <div className="inline-flex max-w-full min-h-[48px] flex-wrap items-center overflow-hidden rounded-2xl border-2 border-[var(--zark-border)] bg-[var(--zark-panel-alt)]">
-              <span className="px-2.5 text-sm font-bold text-[var(--zark-text-muted)]">
-                {t.tabletop.dealLabel}
-              </span>
-              {[1, 5].map((count) => (
-                <button
-                  key={count}
-                  type="button"
-                  disabled={!hasSeatedPlayers || communityCardCount === 0}
-                  onClick={() => {
-                    play('card');
-                    onDealCards(count);
-                  }}
-                  aria-label={`${t.tabletop.dealLabel} +${count}`}
-                  className="flex min-h-[48px] min-w-[48px] items-center justify-center border-l border-[var(--zark-border)] px-3 font-mono text-sm font-extrabold text-[var(--zark-text)] transition hover:bg-[var(--zark-accent-soft)] disabled:opacity-35"
-                >
-                  +{count}
-                </button>
-              ))}
-            </div>
+            {!activePack.modules.disablePlayerDraw && (
+              <div className="inline-flex max-w-full min-h-[48px] flex-wrap items-center overflow-hidden rounded-2xl border-2 border-[var(--zark-border)] bg-[var(--zark-panel-alt)]">
+                <span className="px-2.5 text-sm font-bold text-[var(--zark-text-muted)]">
+                  {t.tabletop.dealLabel}
+                </span>
+                {[1, 5].map((count) => (
+                  <button
+                    key={count}
+                    type="button"
+                    disabled={!hasSeatedPlayers || communityCardCount === 0}
+                    onClick={() => {
+                      play('card');
+                      onDealCards(count);
+                    }}
+                    aria-label={`${t.tabletop.dealLabel} +${count}`}
+                    className="flex min-h-[48px] min-w-[48px] items-center justify-center border-l border-[var(--zark-border)] px-3 font-mono text-sm font-extrabold text-[var(--zark-text)] transition hover:bg-[var(--zark-accent-soft)] disabled:opacity-35"
+                  >
+                    +{count}
+                  </button>
+                ))}
+              </div>
+            )}
 
             <button
               type="button"

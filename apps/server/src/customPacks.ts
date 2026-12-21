@@ -179,6 +179,7 @@ export function validateCustomPack(raw: unknown): CustomGamePackDef | null {
       holdemBoard: Boolean(rawModules.holdemBoard),
       trickSweeper: Boolean(rawModules.trickSweeper),
       diceTray: Boolean(rawModules.diceTray),
+      disablePlayerDraw: Boolean(rawModules.disablePlayerDraw),
       scoreSheet,
     },
     localized: validateLocalized(obj.localized),

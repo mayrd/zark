@@ -150,6 +150,134 @@ describe('Zark Milestone 3 — Game Packs, Custom Decks, Poker Chips, Trick Swee
     }
   });
 
+  it('enforces Holdem no-draw, resets street bets while keeping pot, supports face-down/face-up showdown cards with owner tags and zero-trust', () => {
+    const db = initDatabase(':memory:');
+    try {
+      const manager = new RoomManager(db);
+      const created = manager.createRoom('t1', { role: 'table' });
+      if (!created.ok) throw new Error('create failed');
+      const code = created.room.code;
+
+      const p1 = manager.joinRoom('p1', { code, role: 'player', playerName: 'Elena' });
+      const p2 = manager.joinRoom('p2', { code, role: 'player', playerName: 'Max' });
+      const p3 = manager.joinRoom('p3', { code, role: 'player', playerName: 'Nora' });
+      const p4 = manager.joinRoom('p4', { code, role: 'player', playerName: 'Lukas' });
+      if (
+        !p1.ok || !p1.playerId ||
+        !p2.ok || !p2.playerId ||
+        !p3.ok || !p3.playerId ||
+        !p4.ok || !p4.playerId
+      ) {
+        throw new Error('join failed');
+      }
+
+      const holdemPack = getGamePack('texas-holdem');
+      expect(holdemPack.modules.disablePlayerDraw).toBe(true);
+
+      manager.launchGame('t1', 'texas-holdem');
+      const initialTable = manager.getTabletopStateForClient(code, 'table')!;
+      const initialDrawCount = initialTable.drawPileCount;
+      const drawPileCardId = initialTable.communityCards.find((c) => !c.faceUp)!.id;
+
+      // Seated players cannot draw, manually deal, lock or flip draw-pile cards
+      expect(manager.pullToHand('p1').result).toEqual({ ok: false, error: 'INVALID_MOVE' });
+      expect(manager.pullToHand('p1', drawPileCardId).result).toEqual({ ok: false, error: 'INVALID_MOVE' });
+      expect(manager.dealCards('t1', 1).result).toEqual({ ok: false, error: 'INVALID_MOVE' });
+      expect(manager.startCardDrag('p1', drawPileCardId).result).toEqual({ ok: false, error: 'CARD_LOCKED' });
+      expect(manager.flipCard('p1', drawPileCardId).result).toEqual({ ok: false, error: 'INVALID_MOVE' });
+
+      // Bets accumulate in playerBets & pot, then reset playerBets on Flop/Turn/River while pot stays
+      expect(manager.betChips('p1', 50).result.ok).toBe(true);
+      expect(manager.betChips('p2', 25).result.ok).toBe(true);
+      let state = manager.getTabletopStateForClient(code, 'table')!;
+      expect(state.pot).toBe(75);
+      expect(state.playerBets[p1.playerId]).toBe(50);
+      expect(state.playerBets[p2.playerId]).toBe(25);
+
+      expect(manager.dealHoldemStage('t1').result.ok).toBe(true);
+      state = manager.getTabletopStateForClient(code, 'table')!;
+      expect(state.holdemStage).toBe('flop');
+      expect(state.pot).toBe(75);
+      expect(state.playerBets[p1.playerId]).toBe(0);
+      expect(state.playerBets[p2.playerId]).toBe(0);
+
+      // Cannot pull Flop board card into hand
+      const flopCardId = state.communityCards.find((c) => c.faceUp)!.id;
+      expect(manager.pullToHand('p1', flopCardId).result).toEqual({ ok: false, error: 'INVALID_MOVE' });
+
+      // P1 lays both hole cards face-down onto table (zero-trust: face undefined for table & P2)
+      const p1HandIds = manager.getTabletopStateForClient(code, 'player', p1.playerId)!.myHand.map((c) => c.id);
+      expect(p1HandIds).toHaveLength(2);
+      expect(manager.sendToCommunity('p1', p1HandIds, 0, 0, false, undefined, false).result.ok).toBe(true);
+
+      const tableAfterP1Down = manager.getTabletopStateForClient(code, 'table')!;
+      const p2AfterP1Down = manager.getTabletopStateForClient(code, 'player', p2.playerId)!;
+      const p1PlayedTable = tableAfterP1Down.communityCards.filter((c) => c.playedByPlayerId === p1.playerId);
+      expect(p1PlayedTable).toHaveLength(2);
+      expect(p1PlayedTable.every((c) => !c.faceUp && c.face === undefined)).toBe(true);
+      expect(
+        p2AfterP1Down.communityCards
+          .filter((c) => c.playedByPlayerId === p1.playerId)
+          .every((c) => !c.faceUp && c.face === undefined),
+      ).toBe(true);
+      // Excluded from drawPileCount (initial - 3 flop cards, NOT counting p1's 2 face-down cards)
+      expect(tableAfterP1Down.drawPileCount).toBe(initialDrawCount - 3);
+
+      // Other player cannot recall P1's played cards; P1 owner CAN recall via Undo cardIds
+      expect(manager.pullToHand('p2', undefined, undefined, p1HandIds).result).toEqual({
+        ok: false,
+        error: 'INVALID_MOVE',
+      });
+      expect(manager.pullToHand('p1', undefined, undefined, p1HandIds).result).toEqual({ ok: true });
+      expect(manager.getTabletopStateForClient(code, 'player', p1.playerId)!.myHand).toHaveLength(2);
+
+      // P1 lays cards face-down again, Deal Turn & River do NOT consume P1's face-down cards
+      expect(manager.sendToCommunity('p1', p1HandIds, 0, 0, false, undefined, false).result.ok).toBe(true);
+      expect(manager.dealHoldemStage('t1').result.ok).toBe(true);
+      expect(manager.dealHoldemStage('t1').result.ok).toBe(true);
+      state = manager.getTabletopStateForClient(code, 'table')!;
+      expect(state.holdemStage).toBe('river');
+      expect(state.communityCards.filter((c) => c.playedByPlayerId === p1.playerId)).toHaveLength(2);
+
+      // P1 flips their face-down table cards face-up -> faces now visible on table
+      for (const cid of p1HandIds) {
+        expect(manager.flipCard('p1', cid).result.ok).toBe(true);
+      }
+      state = manager.getTabletopStateForClient(code, 'table')!;
+      const p1Revealed = state.communityCards.filter((c) => c.playedByPlayerId === p1.playerId);
+      expect(p1Revealed.every((c) => c.faceUp && c.face !== undefined)).toBe(true);
+
+      // P2, P3, P4 lay cards face-up -> all 4 players in distinct non-overlapping showdown slots between board (0.39) & pot (0.86)
+      for (const [sock, pid] of [
+        ['p2', p2.playerId],
+        ['p3', p3.playerId],
+        ['p4', p4.playerId],
+      ] as const) {
+        const ids = manager.getTabletopStateForClient(code, 'player', pid)!.myHand.map((c) => c.id);
+        expect(manager.sendToCommunity(sock, ids, 0, 0, false, undefined, true).result.ok).toBe(true);
+      }
+
+      state = manager.getTabletopStateForClient(code, 'table')!;
+      const slotCenters = [p1.playerId, p2.playerId, p3.playerId, p4.playerId].map((pid) => {
+        const cards = state.communityCards.filter((c) => c.playedByPlayerId === pid);
+        expect(cards).toHaveLength(2);
+        expect(cards.every((c) => c.faceUp && c.face !== undefined)).toBe(true);
+        for (const c of cards) {
+          expect(c.y).toBeGreaterThanOrEqual(0.58);
+          expect(c.y).toBeLessThanOrEqual(0.75);
+        }
+        return cards.reduce((sum, c) => sum + c.x, 0) / cards.length;
+      });
+      for (let i = 0; i < slotCenters.length; i++) {
+        for (let j = i + 1; j < slotCenters.length; j++) {
+          expect(Math.abs(slotCenters[i]! - slotCenters[j]!)).toBeGreaterThan(0.15);
+        }
+      }
+    } finally {
+      db.close();
+    }
+  });
+
   it('runs Wizard round with Trump preservation during Trick Sweeper and exact auto-scoring into Round 2', () => {
     const db = initDatabase(':memory:');
     try {

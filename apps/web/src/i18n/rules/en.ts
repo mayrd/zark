@@ -82,15 +82,16 @@ export const rulesEn: Record<BuiltInGamePackId, GameRulesCopy> = {
     controlsTv: 'Shows the shared draw/discard piles and giant Turn Spotlight while phones hold private hands.',
   },
   'texas-holdem': {
-    summary: 'Combine your 2 secret hole cards with 5 community board cards to win the chip pot.',
+    summary: 'Combine your 2 secret hole cards (no drawing) with 5 community board cards to win the chip pot.',
     steps: [
-      'Each player starts with 2 hole cards and 1,000 chips.',
-      'Bet chips from your phone tray into the shared center pot.',
-      'Deal Flop (3), Turn (1), and River (1), then award the pot to the winning player.',
+      'Each player receives exactly 2 hole cards and 1,000 chips — drawing extra cards is disabled.',
+      'Stage chips on your phone, remove individual chips before placing, and confirm to put the bet on the table.',
+      'Live bets and the remaining amount to call appear on every phone and around the table.',
+      'Deal Flop (3), Turn (1), and River (1) (street bets reset while the pot grows), then lay your cards face-up or face-down in the center for showdown.',
     ],
-    controlsPhone: 'Peek at your 2 hole cards with Privacy Shield, bet with chip buttons, and use Dealer tab to advance streets.',
-    controlsTable: 'Shows the Flop/Turn/River slots, live chip pot, and Dealer stage buttons.',
-    controlsTv: 'Displays the clean green felt table, community board, and giant pot counter.',
+    controlsPhone: 'Stage or remove chips before placing bets, lay cards face-up or face-down on the table, and reveal face-down cards with one tap.',
+    controlsTable: 'Displays Flop/Turn/River, pot, high bet, per-player call amounts, and owner-tagged showdown cards.',
+    controlsTv: 'Clean felt table with community cards, live bets, pot, and showdown hands.',
   },
   'mau-mau': {
     summary: 'Fast-paced 32-card shedding classic—match suit or rank and empty your hand first.',

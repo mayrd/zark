@@ -21,6 +21,14 @@ export interface HandActionBarProps {
   allSelectedFaceDown: boolean;
   hasSeat: boolean;
   drawPileCount: number;
+  canDrawCards?: boolean;
+  isHoldemMode?: boolean;
+  myFaceDownTableCardsCount?: number;
+  myFaceUpTableCardsCount?: number;
+  onHoldemPlayFaceUp?: () => void;
+  onHoldemPlayFaceDown?: () => void;
+  onHoldemRevealTableCards?: () => void;
+  onHoldemHideTableCards?: () => void;
   canTakeDiscardPile?: boolean;
   discardPileCount?: number;
   onPullDiscardPile?: () => void;
@@ -44,6 +52,14 @@ export function HandActionBar({
   allSelectedFaceDown,
   hasSeat,
   drawPileCount,
+  canDrawCards = true,
+  isHoldemMode = false,
+  myFaceDownTableCardsCount = 0,
+  myFaceUpTableCardsCount = 0,
+  onHoldemPlayFaceUp,
+  onHoldemPlayFaceDown,
+  onHoldemRevealTableCards,
+  onHoldemHideTableCards,
   canTakeDiscardPile = false,
   discardPileCount = 0,
   onPullDiscardPile,
@@ -60,12 +76,139 @@ export function HandActionBar({
 }: HandActionBarProps) {
   const { t } = useI18n();
 
+  const privacyShieldBtn = (
+    <button
+      type="button"
+      data-privacy-shield-toggle="true"
+      aria-pressed={privacyShield}
+      aria-label={privacyShield ? t.tabletop.privacyShieldOn : t.tabletop.privacyShield}
+      title={privacyShield ? t.tabletop.privacyShieldOn : t.tabletop.privacyShield}
+      onClick={onTogglePrivacyShield}
+      className={`btn-tactile inline-flex min-h-[56px] min-w-[48px] shrink-0 flex-col items-center justify-center gap-[2px] rounded-[14px] px-[5px] py-[4px] text-[10px] font-extrabold leading-none ${
+        privacyShield ? 'btn-tactile-gold' : 'btn-tactile-surface'
+      }`}
+    >
+      {privacyShield ? (
+        <Eye className="h-4 w-4 shrink-0" aria-hidden="true" />
+      ) : (
+        <EyeOff className="h-4 w-4 shrink-0" aria-hidden="true" />
+      )}
+      <span className="whitespace-nowrap">
+        {privacyShield ? t.tabletop.privacyShieldOn : t.tabletop.privacyShield}
+      </span>
+    </button>
+  );
+
   return (
     <div
       data-hand-thumb-bar="true"
       className="flex shrink-0 flex-nowrap items-stretch gap-[4px] rounded-b-[13px] border-t-2 border-[var(--zark-border)] bg-[var(--zark-panel-alt)]/85 px-[6px] py-[6px] sm:gap-1.5 sm:rounded-b-[21px] sm:px-3 sm:py-2 zark-landscape-tight"
     >
-      {selectedCount > 0 && !privacyShield ? (
+      {isHoldemMode ? (
+        selectedCount > 0 && !privacyShield ? (
+          <>
+            <button
+              type="button"
+              data-holdem-play-faceup="true"
+              disabled={!hasSeat}
+              onClick={onHoldemPlayFaceUp}
+              className="btn-tactile btn-tactile-gold inline-flex min-h-[56px] min-w-0 flex-1 items-center justify-center gap-[4px] rounded-[14px] px-[6px] py-[6px] text-center text-[11px] min-[390px]:text-[12px] font-extrabold leading-tight disabled:opacity-40 sm:text-sm"
+            >
+              <Eye className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span className="line-clamp-2 break-words">
+                {t.tabletop.layFaceUp} ({selectedCount})
+              </span>
+            </button>
+
+            <button
+              type="button"
+              data-holdem-play-facedown="true"
+              disabled={!hasSeat}
+              onClick={onHoldemPlayFaceDown}
+              className="btn-tactile btn-tactile-surface inline-flex min-h-[56px] min-w-0 flex-1 items-center justify-center gap-[4px] rounded-[14px] px-[6px] py-[6px] text-center text-[11px] min-[390px]:text-[12px] font-extrabold leading-tight disabled:opacity-40 sm:text-sm"
+            >
+              <EyeOff className="h-4 w-4 shrink-0 text-[var(--zark-accent)]" aria-hidden="true" />
+              <span className="line-clamp-2 break-words">
+                {t.tabletop.layFaceDown} ({selectedCount})
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                play('tap');
+                onClearSelection();
+              }}
+              aria-label={t.tabletop.clearSelection}
+              title={t.tabletop.clearSelection}
+              className="btn-tactile btn-tactile-surface flex min-h-[56px] min-w-[48px] shrink-0 items-center justify-center gap-[4px] rounded-[14px] px-[6px] text-[12px] font-extrabold leading-tight"
+            >
+              <X className="h-5 w-5 shrink-0" aria-hidden="true" />
+              <span className="hidden sm:inline">{t.tabletop.clearSelection}</span>
+            </button>
+          </>
+        ) : handLength > 0 ? (
+          <>
+            <button
+              type="button"
+              data-holdem-play-faceup="true"
+              disabled={!hasSeat || privacyShield}
+              onClick={onHoldemPlayFaceUp}
+              className="btn-tactile btn-tactile-gold inline-flex min-h-[56px] min-w-0 flex-1 items-center justify-center gap-[4px] rounded-[14px] px-[6px] py-[6px] text-center text-[11px] min-[390px]:text-[12px] font-extrabold leading-tight disabled:opacity-40 sm:text-sm"
+            >
+              <Eye className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span className="line-clamp-2 break-words">{t.tabletop.layFaceUp}</span>
+            </button>
+
+            <button
+              type="button"
+              data-holdem-play-facedown="true"
+              disabled={!hasSeat || privacyShield}
+              onClick={onHoldemPlayFaceDown}
+              className="btn-tactile btn-tactile-surface inline-flex min-h-[56px] min-w-0 flex-1 items-center justify-center gap-[4px] rounded-[14px] px-[6px] py-[6px] text-center text-[11px] min-[390px]:text-[12px] font-extrabold leading-tight disabled:opacity-40 sm:text-sm"
+            >
+              <EyeOff className="h-4 w-4 shrink-0 text-[var(--zark-accent)]" aria-hidden="true" />
+              <span className="line-clamp-2 break-words">{t.tabletop.layFaceDown}</span>
+            </button>
+
+            {privacyShieldBtn}
+          </>
+        ) : myFaceDownTableCardsCount > 0 ? (
+          <>
+            <button
+              type="button"
+              data-holdem-reveal-table-cards="true"
+              disabled={!hasSeat}
+              onClick={onHoldemRevealTableCards}
+              className="btn-tactile btn-tactile-gold inline-flex min-h-[56px] min-w-0 flex-1 items-center justify-center gap-1.5 rounded-[14px] px-3 py-2 text-center text-xs font-extrabold leading-tight disabled:opacity-40 sm:text-sm"
+            >
+              <Eye className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>
+                {t.tabletop.revealTableCards} ({myFaceDownTableCardsCount})
+              </span>
+            </button>
+            {privacyShieldBtn}
+          </>
+        ) : myFaceUpTableCardsCount > 0 ? (
+          <>
+            <button
+              type="button"
+              data-holdem-hide-table-cards="true"
+              disabled={!hasSeat}
+              onClick={onHoldemHideTableCards}
+              className="btn-tactile btn-tactile-surface inline-flex min-h-[56px] min-w-0 flex-1 items-center justify-center gap-1.5 rounded-[14px] px-3 py-2 text-center text-xs font-extrabold leading-tight disabled:opacity-40 sm:text-sm"
+            >
+              <EyeOff className="h-4 w-4 shrink-0 text-[var(--zark-accent)]" aria-hidden="true" />
+              <span>{t.tabletop.hideTableCards}</span>
+            </button>
+            {privacyShieldBtn}
+          </>
+        ) : (
+          <div className="flex min-h-[56px] flex-1 items-center justify-center px-2 text-center text-xs font-bold text-[var(--zark-text-muted)]">
+            {t.tabletop.noDrawEmptyHandHint}
+          </div>
+        )
+      ) : selectedCount > 0 && !privacyShield ? (
         <>
           {singleSelectedIndex !== -1 && handLength > 1 && (
             <>
@@ -143,18 +286,20 @@ export function HandActionBar({
         </>
       ) : (
         <>
-          <button
-            type="button"
-            onClick={onDraw}
-            disabled={!hasSeat || drawPileCount <= 0}
-            title={!hasSeat ? t.ux.seatRequiredError : t.tabletop.drawCard}
-            className="btn-tactile btn-tactile-gold inline-flex min-h-[56px] min-w-0 flex-1 items-center justify-center gap-[4px] rounded-[14px] px-[6px] py-[6px] text-center text-[11px] min-[390px]:text-[12px] font-extrabold leading-tight disabled:opacity-40 sm:text-sm"
-          >
-            <ArrowDown className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span className="line-clamp-2 break-words">
-              {t.tabletop.drawCard} ({drawPileCount})
-            </span>
-          </button>
+          {canDrawCards && (
+            <button
+              type="button"
+              onClick={onDraw}
+              disabled={!hasSeat || drawPileCount <= 0}
+              title={!hasSeat ? t.ux.seatRequiredError : t.tabletop.drawCard}
+              className="btn-tactile btn-tactile-gold inline-flex min-h-[56px] min-w-0 flex-1 items-center justify-center gap-[4px] rounded-[14px] px-[6px] py-[6px] text-center text-[11px] min-[390px]:text-[12px] font-extrabold leading-tight disabled:opacity-40 sm:text-sm"
+            >
+              <ArrowDown className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span className="line-clamp-2 break-words">
+                {t.tabletop.drawCard} ({drawPileCount})
+              </span>
+            </button>
+          )}
 
           {canTakeDiscardPile && onPullDiscardPile && (
             <button
@@ -220,26 +365,7 @@ export function HandActionBar({
             <span className="whitespace-nowrap">{t.tabletop.sortHand}</span>
           </button>
 
-          <button
-            type="button"
-            data-privacy-shield-toggle="true"
-            aria-pressed={privacyShield}
-            aria-label={privacyShield ? t.tabletop.privacyShieldOn : t.tabletop.privacyShield}
-            title={privacyShield ? t.tabletop.privacyShieldOn : t.tabletop.privacyShield}
-            onClick={onTogglePrivacyShield}
-            className={`btn-tactile inline-flex min-h-[56px] min-w-[48px] shrink-0 flex-col items-center justify-center gap-[2px] rounded-[14px] px-[5px] py-[4px] text-[10px] font-extrabold leading-none ${
-              privacyShield ? 'btn-tactile-gold' : 'btn-tactile-surface'
-            }`}
-          >
-            {privacyShield ? (
-              <Eye className="h-4 w-4 shrink-0" aria-hidden="true" />
-            ) : (
-              <EyeOff className="h-4 w-4 shrink-0" aria-hidden="true" />
-            )}
-            <span className="whitespace-nowrap">
-              {privacyShield ? t.tabletop.privacyShieldOn : t.tabletop.privacyShield}
-            </span>
-          </button>
+          {privacyShieldBtn}
         </>
       )}
     </div>

@@ -52,6 +52,8 @@ export interface PrivateHandTrayProps {
   currentPlayer: RoomPlayer | null;
   hand: PrivateHandCard[];
   drawPileCount: number;
+  canDrawCards?: boolean;
+  isHoldemMode?: boolean;
   canTakeDiscardPile?: boolean;
   discardPileCount?: number;
   onPullDiscardPile?: () => void;
@@ -95,6 +97,7 @@ export interface PrivateHandTrayProps {
       targetX?: number;
       targetY?: number;
       targetZoneId?: string;
+      faceUp?: boolean;
     },
   ) => void;
   onEmitThrowAim?: (payload: ThrowAimPreviewPayload) => void;
@@ -216,6 +219,8 @@ export function PrivateHandTray({
   currentPlayer,
   hand,
   drawPileCount,
+  canDrawCards = true,
+  isHoldemMode = false,
   canTakeDiscardPile = false,
   discardPileCount = 0,
   onPullDiscardPile,
@@ -594,7 +599,7 @@ export function PrivateHandTray({
 
   // Optional downward swipe-to-draw on top status hairline
   const handleHeaderPointerDown = (e: PointerEvent<HTMLDivElement>) => {
-    if (!currentPlayer?.seat || drawPileCount <= 0) return;
+    if (!canDrawCards || !currentPlayer?.seat || drawPileCount <= 0) return;
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     const target = e.target as HTMLElement | null;
     if (target?.closest('button, a, input, [role="button"]')) return;
@@ -987,10 +992,37 @@ export function PrivateHandTray({
   };
 
   const handleDrawButton = () => {
-    if (!currentPlayer?.seat || drawPileCount <= 0) return;
+    if (!canDrawCards || !currentPlayer?.seat || drawPileCount <= 0) return;
     vibrate(12);
     play('card');
     onPullFromDrawPile();
+  };
+
+  const myTableCards = currentPlayer
+    ? (communityCards ?? []).filter((c) => c.playedByPlayerId === currentPlayer.id)
+    : [];
+  const myFaceDownTableCards = myTableCards.filter((c) => !c.faceUp);
+  const myFaceUpTableCards = myTableCards.filter((c) => c.faceUp);
+
+  const handleHoldemPlayCards = (faceUp: boolean) => {
+    if (!currentPlayer?.seat || privacyShield) return;
+    const ids = validSelectedIds.length > 0 ? validSelectedIds : hand.map((c) => c.id);
+    if (ids.length === 0) return;
+    vibrate(18);
+    play('card');
+    onSendToCommunity(ids, { faceUp, rotateToSeat });
+    setSelectedIds([]);
+  };
+
+  const handleFlipMyTableCards = (reveal: boolean) => {
+    if (!currentPlayer?.seat) return;
+    const targets = reveal ? myFaceDownTableCards : myFaceUpTableCards;
+    if (targets.length === 0) return;
+    vibrate(14);
+    play('flip');
+    for (const card of targets) {
+      onFlipCard(card.id);
+    }
   };
 
   const handleAdjustWizardBid = (delta: -1 | 1) => {
@@ -1516,13 +1548,43 @@ export function PrivateHandTray({
                 isTightHeight ? 'py-4' : 'py-7'
               } ${showRunwayBar ? 'mt-[58px]' : ''}`}
             >
-              <ArrowDown
-                className="h-6 w-6 shrink-0 text-[var(--zark-accent)]"
-                aria-hidden="true"
-              />
-              <p className="mt-1.5 max-w-xs text-sm font-semibold text-[var(--zark-text-muted)]">
-                {t.tabletop.emptyHandHint}
-              </p>
+              {!canDrawCards ? (
+                myFaceDownTableCards.length > 0 ? (
+                  <>
+                    <EyeOff
+                      className="h-6 w-6 shrink-0 text-[var(--zark-accent)]"
+                      aria-hidden="true"
+                    />
+                    <p className="mt-1.5 max-w-xs text-sm font-semibold text-[var(--zark-text-muted)]">
+                      {t.tabletop.holdemCardsFaceDownHint}
+                    </p>
+                  </>
+                ) : myFaceUpTableCards.length > 0 ? (
+                  <>
+                    <Eye
+                      className="h-6 w-6 shrink-0 text-[var(--zark-accent)]"
+                      aria-hidden="true"
+                    />
+                    <p className="mt-1.5 max-w-xs text-sm font-semibold text-[var(--zark-text-muted)]">
+                      {t.tabletop.holdemCardsRevealedHint}
+                    </p>
+                  </>
+                ) : (
+                  <p className="max-w-xs text-sm font-semibold text-[var(--zark-text-muted)]">
+                    {t.tabletop.noDrawEmptyHandHint}
+                  </p>
+                )
+              ) : (
+                <>
+                  <ArrowDown
+                    className="h-6 w-6 shrink-0 text-[var(--zark-accent)]"
+                    aria-hidden="true"
+                  />
+                  <p className="mt-1.5 max-w-xs text-sm font-semibold text-[var(--zark-text-muted)]">
+                    {t.tabletop.emptyHandHint}
+                  </p>
+                </>
+              )}
             </div>
           )
         ) : effectiveLayout === 'rows' ? (
@@ -1674,6 +1736,14 @@ export function PrivateHandTray({
         allSelectedFaceDown={allSelectedFaceDown}
         hasSeat={Boolean(currentPlayer?.seat)}
         drawPileCount={drawPileCount}
+        canDrawCards={canDrawCards}
+        isHoldemMode={isHoldemMode}
+        myFaceDownTableCardsCount={myFaceDownTableCards.length}
+        myFaceUpTableCardsCount={myFaceUpTableCards.length}
+        onHoldemPlayFaceUp={() => handleHoldemPlayCards(true)}
+        onHoldemPlayFaceDown={() => handleHoldemPlayCards(false)}
+        onHoldemRevealTableCards={() => handleFlipMyTableCards(true)}
+        onHoldemHideTableCards={() => handleFlipMyTableCards(false)}
         canTakeDiscardPile={canTakeDiscardPile}
         discardPileCount={discardPileCount}
         onPullDiscardPile={onPullDiscardPile}

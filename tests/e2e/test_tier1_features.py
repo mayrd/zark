@@ -303,12 +303,22 @@ class TestTier1AreaAMobileUX(ZarkE2ETestCase):
         create_phones_only_room(phone.page, "Felix")
         launch_game(phone.page, "texas-holdem")
 
-        # Bet +25 first
+        # Stage +25 twice, then take back 25 before placing onto the table!
         bet_25 = phone.page.get_by_role("button", name=re.compile(r"\+25")).first
         bet_25.wait_for(state="visible", timeout=5000)
         bet_25.click()
+        bet_25.click()
+        time.sleep(0.2)
+        self.assertIn("1,000", phone.page.locator("body").inner_text(), "Staging chips must not deduct chips before placing")
+        remove_25 = phone.page.locator('[data-remove-staged-chip="25"]')
+        remove_25.wait_for(state="visible", timeout=3000)
+        remove_25.click()
+        time.sleep(0.15)
+        place_btn = phone.page.locator('[data-place-bet-button="true"]')
+        self.assertIn("25", place_btn.inner_text())
+        place_btn.click()
         time.sleep(0.3)
-        self.assertIn("975", phone.page.locator("body").inner_text(), "Betting +25 should reduce chips from 1000 to 975")
+        self.assertIn("975", phone.page.locator("body").inner_text(), "Placing staged 25 should reduce chips from 1000 to 975")
 
         # F15: 2-tap All-In guard — first tap MUST NOT deduct chips!
         all_in = phone.page.get_by_role("button", name=re.compile(r"all-in", re.I)).first

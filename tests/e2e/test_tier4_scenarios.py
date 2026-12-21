@@ -65,7 +65,9 @@ class TestTier4RealWorldScenarios(ZarkE2ETestCase):
         launch_game(tv.page, "texas-holdem")
         time.sleep(0.4)
         p1.page.get_by_role("button", name=re.compile(r"\+25")).first.click()
+        p1.page.locator('[data-place-bet-button="true"]').click()
         p2.page.get_by_role("button", name=re.compile(r"\+25")).first.click()
+        p2.page.locator('[data-place-bet-button="true"]').click()
         for stage in (r"deal flop", r"deal turn", r"deal river"):
             tv.page.get_by_role("button", name=re.compile(stage, re.I)).first.click()
             time.sleep(0.2)

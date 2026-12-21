@@ -75,15 +75,16 @@ export const rulesDe: Record<BuiltInGamePackId, GameRulesCopy> = {
     controlsTv: 'Zeigt Stapel, Ablage und Zug-Highlight, während alle ihre Handkarten geheim halten.',
   },
   'texas-holdem': {
-    summary: 'Kombiniere deine 2 geheimen Handkarten mit den 5 Gemeinschaftskarten um den Chip-Pot.',
+    summary: 'Kombiniere deine 2 geheimen Handkarten (kein Nachziehen) mit den 5 Gemeinschaftskarten um den Chip-Pot.',
     steps: [
-      'Jeder startet mit 2 verdeckten Karten und 1.000 Chips.',
-      'Setze Chips vom Handy direkt in den gemeinsamen Pot.',
-      'Decke Flop (3), Turn (1) und River (1) auf und vergebe den Pot an den Gewinner.',
+      'Jeder startet mit genau 2 geheimen Karten und 1.000 Chips – Nachziehen ist gesperrt.',
+      'Wähle Chips aus, nimm einzelne Chips bei Bedarf wieder zurück und lege deinen Einsatz erst mit Bestätigen auf den Tisch.',
+      'Alle Einsätze und der fehlende Betrag zum Mitgehen stehen live auf Tisch und Handy.',
+      'Decke Flop (3), Turn (1) und River (1) auf (Einsätze pro Runde starten neu, der Pot bleibt), lege deine Karten offen oder verdeckt in die Mitte und decke sie zum Showdown auf.',
     ],
-    controlsPhone: 'Karten mit Sichtschutz ansehen, Chips setzen und im Spielleitungs-Menü Runden weiterschalten.',
-    controlsTable: 'Zeigt Flop/Turn/River, den Live-Pot und Dealer-Buttons.',
-    controlsTv: 'Sauberer Filztisch mit großen Gemeinschaftskarten und Pot-Anzeige.',
+    controlsPhone: 'Chips auswählen/zurücknehmen & setzen, Karten „Offen legen“ oder „Verdeckt legen“ und verdeckte Tischkarten mit einem Tipp aufdecken.',
+    controlsTable: 'Zeigt Flop/Turn/River, Pot, höchstes Gebot, Mitgehen-Beträge sowie alle abgelegten Spieler-Karten mit Namensschild.',
+    controlsTv: 'Sauberer Filztisch mit großen Gemeinschaftskarten, Einsätzen, Pot und Showdown-Karten.',
   },
   'mau-mau': {
     summary: 'Schneller 32er-Klassiker: Farbe oder Wert bedienen und zuerst alle Karten loswerden.',

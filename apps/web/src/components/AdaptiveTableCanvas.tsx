@@ -5,6 +5,7 @@ import {
   ArrowRight,
   ArrowUp,
   Award,
+  Check,
   Coins,
   Eye,
   Plus,
@@ -139,6 +140,10 @@ export function AdaptiveTableCanvas({
   const compactCenterRails =
     fullHeight && !effectiveMobileMode && (isShortViewport || textScale > 1.0 || itemScale > 1.15);
 
+  const highestBet = betsByPlayer
+    ? Math.max(0, ...seatedPlayers.map((p) => betsByPlayer[p.id] ?? 0))
+    : 0;
+
   const renderPlayerPill = (player: RoomPlayer, variant: PlayerPillVariant) => {
     const accent = getSeatAccent(player.accentId);
     const isMe = player.id === currentPlayerId;
@@ -148,6 +153,8 @@ export function AdaptiveTableCanvas({
     const cardCount = handCounts?.[player.id] ?? 0;
     const playerChips = chipsByPlayer?.[player.id];
     const playerBet = betsByPlayer?.[player.id];
+    const playerBetValue = playerBet ?? 0;
+    const playerToCall = highestBet > 0 ? Math.max(0, highestBet - playerBetValue) : 0;
     const playerTricks = tricksByPlayer?.[player.id];
     const hasBids = bidsByPlayer !== undefined;
     const playerBid = bidsByPlayer?.[player.id];
@@ -170,7 +177,7 @@ export function AdaptiveTableCanvas({
       isAway ||
       (showHandCountBadge && isVerticalRail) ||
       playerChips !== undefined ||
-      (playerBet !== undefined && playerBet > 0) ||
+      (betsByPlayer !== undefined && (playerBetValue > 0 || highestBet > 0)) ||
       hasBids ||
       playerTricks !== undefined ||
       hasScores;
@@ -347,11 +354,38 @@ export function AdaptiveTableCanvas({
                   </span>
                 )}
 
-                {playerBet !== undefined && playerBet > 0 && (
-                  <span className="inline-flex items-center gap-1 rounded-md border border-[var(--zark-accent)] bg-[var(--zark-accent-soft)] px-1.5 py-0.5 font-mono text-[11px] font-extrabold tabular-nums text-[var(--zark-text)]">
+                {betsByPlayer !== undefined && (playerBetValue > 0 || highestBet > 0) && (
+                  <span
+                    className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 font-mono text-[11px] font-extrabold tabular-nums text-[var(--zark-text)] ${
+                      highestBet > 0 && playerToCall === 0
+                        ? 'border-[var(--zark-secondary)] bg-[var(--zark-secondary-soft)]'
+                        : 'border-[var(--zark-accent)] bg-[var(--zark-accent-soft)]'
+                    }`}
+                  >
                     <span>{t.ux.liveBetLabel}</span>
-                    <span className="font-black text-[var(--zark-text)]">{playerBet}</span>
+                    <span className="font-black text-[var(--zark-text)]">{playerBetValue}</span>
+                    {highestBet > 0 && playerToCall === 0 && (
+                      <Check
+                        className="h-3 w-3 shrink-0 text-[var(--zark-secondary)]"
+                        aria-hidden="true"
+                      />
+                    )}
                   </span>
+                )}
+
+                {betsByPlayer !== undefined && highestBet > 0 && playerToCall > 0 && (
+                  (playerChips ?? 0) === 0 && playerBetValue > 0 ? (
+                    <span className="inline-flex items-center rounded-md border border-rose-400 bg-rose-500/20 px-1.5 py-0.5 font-mono text-[11px] font-extrabold text-[var(--zark-text)]">
+                      {t.assisted.allIn}
+                    </span>
+                  ) : (
+                    <span
+                      data-player-to-call={playerToCall}
+                      className="inline-flex items-center rounded-md border border-amber-400 bg-amber-400/25 px-1.5 py-0.5 font-mono text-[11px] font-extrabold tabular-nums text-[var(--zark-text)]"
+                    >
+                      {t.assisted.toCallShort} +{playerToCall}
+                    </span>
+                  )
                 )}
 
                 {hasBids ? (

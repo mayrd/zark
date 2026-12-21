@@ -441,6 +441,7 @@ export async function createZarkApp(config: ServerConfig): Promise<ZarkApp> {
           y: payload.targetY,
           zoneId: payload.targetZoneId,
         },
+        payload.faceUp,
       );
       if (result.ok && code) broadcastTabletop(code);
       ack?.(result);

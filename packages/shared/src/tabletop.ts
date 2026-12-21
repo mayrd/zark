@@ -138,6 +138,7 @@ export interface PublicCommunityCard {
   zIndex: number;
   lockedBy?: CardLockInfo;
   lastOriginEdge?: TableEdge;
+  playedByPlayerId?: string;
 }
 
 /**
@@ -270,6 +271,7 @@ export interface SendToCommunityPayload {
   targetX?: number;
   targetY?: number;
   targetZoneId?: string;
+  faceUp?: boolean;
 }
 
 export interface ThrowAimPreviewPayload {
