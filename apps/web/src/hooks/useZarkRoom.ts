@@ -895,6 +895,7 @@ export function useZarkRoom() {
         targetX?: number;
         targetY?: number;
         targetZoneId?: string;
+        faceUp?: boolean;
       },
     ) => {
       if (cardIds.length === 0) return;
@@ -908,6 +909,7 @@ export function useZarkRoom() {
           targetX: opts?.targetX,
           targetY: opts?.targetY,
           targetZoneId: opts?.targetZoneId,
+          faceUp: opts?.faceUp,
         },
         handleTabletopAck,
       );

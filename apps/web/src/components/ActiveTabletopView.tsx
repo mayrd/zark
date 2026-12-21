@@ -60,6 +60,7 @@ export interface ActiveTabletopViewProps {
       targetX?: number;
       targetY?: number;
       targetZoneId?: string;
+      faceUp?: boolean;
     },
   ) => void;
   remoteAims?: readonly ThrowAimUpdatedEvent[];
@@ -596,6 +597,7 @@ export function ActiveTabletopView({
         targetX?: number;
         targetY?: number;
         targetZoneId?: string;
+        faceUp?: boolean;
       },
     ) => {
       onSendToCommunity(cardIds, opts);

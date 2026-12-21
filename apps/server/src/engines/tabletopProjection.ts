@@ -36,6 +36,7 @@ export interface InternalCard {
   zIndex: number;
   handOrder: number;
   lastOriginEdge?: TableEdge;
+  playedByPlayerId?: string;
   lockedBySocketId?: string;
   lockedByPlayerId?: string | null;
   lockedByAccentId?: string;
@@ -108,7 +109,7 @@ export function projectTabletopForClient(
 
   for (const card of state.cards) {
     if (card.zone === 'community') {
-      if (!card.faceUp && isNearDrawPile(card)) {
+      if (!card.faceUp && !card.playedByPlayerId && isNearDrawPile(card)) {
         drawPileCount++;
       }
       const projected: PublicCommunityCard = {
@@ -121,6 +122,9 @@ export function projectTabletopForClient(
         zIndex: card.zIndex,
         lastOriginEdge: card.lastOriginEdge,
       };
+      if (card.playedByPlayerId) {
+        projected.playedByPlayerId = card.playedByPlayerId;
+      }
       if (card.faceUp) {
         projected.face = { ...card.face };
       }
@@ -247,6 +251,7 @@ export function serializeTabletopState(state: TabletopSerializeInput): Persisted
       zIndex: c.zIndex,
       handOrder: c.handOrder,
       lastOriginEdge: c.lastOriginEdge,
+      playedByPlayerId: c.playedByPlayerId,
     })),
   };
 }

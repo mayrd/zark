@@ -75,15 +75,16 @@ export const rulesEs: Record<BuiltInGamePackId, GameRulesCopy> = {
     controlsTv: 'Muestra los mazos y el foco de turno mientras cada móvil oculta sus cartas.',
   },
   'texas-holdem': {
-    summary: 'Combina tus 2 cartas secretas con las 5 comunitarias para ganar el bote de fichas.',
+    summary: 'Combina tus 2 cartas secretas (sin robar) con las 5 comunitarias para ganar el bote de fichas.',
     steps: [
-      'Cada jugador recibe 2 cartas secretas y 1.000 fichas.',
-      'Apuesta fichas desde tu móvil hacia el bote central.',
-      'Reparte Flop (3), Turn (1) y River (1), y otorga el bote al ganador.',
+      'Cada jugador recibe exactamente 2 cartas secretas y 1.000 fichas; no se puede robar.',
+      'Elige fichas, quita alguna antes de confirmar y pon la apuesta en la mesa cuando estés listo.',
+      'Las apuestas y lo que falta para igualar aparecen en vivo en cada móvil y en la mesa.',
+      'Reparte Flop (3), Turn (1) y River (1) y pon tus cartas boca arriba o boca abajo en el centro para el showdown.',
     ],
-    controlsPhone: 'Mira tus cartas con escudo, apuesta con fichas y avanza rondas desde Mesa.',
-    controlsTable: 'Muestra Flop/Turn/River, el bote y los botones del crupier.',
-    controlsTv: 'Mesa de fieltro limpia con las cartas comunitarias y el bote gigante.',
+    controlsPhone: 'Prepara o quita fichas antes de apostar, coloca cartas boca arriba o boca abajo y descúbrelas con un toque.',
+    controlsTable: 'Muestra Flop/Turn/River, bote, apuesta máxima, cantidad para igualar y cartas con nombre.',
+    controlsTv: 'Mesa de fieltro limpia con cartas comunitarias, apuestas en vivo, bote y showdown.',
   },
   'mau-mau': {
     summary: 'Clásico rápido de 32 cartas: sigue el palo o el valor y quédate sin cartas.',

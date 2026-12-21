@@ -406,42 +406,56 @@ describe('Zark Milestone 2 — Tabletop Engine, Zero-Trust Projection & Gestures
       expect(mid.pot).toBe(0);
       expect(mid.chips[spectatorJoin.playerId]).toBeUndefined();
 
-      // 4. Center Table pulling to a seated player still succeeds
-      const tablePullToSeated = await emitWithAck<TabletopActionResponse>((cb) =>
-        tableSocket.emit(
-          'tabletop:pull_to_hand',
-          { cardId: sampleCardId, targetPlayerId: seatedJoin.playerId! },
-          cb,
-        ),
-      );
-      expect(tablePullToSeated).toEqual({ ok: true });
-
-      // 5. Non-finite chip bet from seated player is rejected cleanly
+      // 4. Non-finite chip bet from seated player is rejected cleanly
       const nanBet = await emitWithAck<TabletopActionResponse>((cb) =>
         seatedSocket.emit('tabletop:bet_chips', { amount: Number.NaN }, cb),
       );
       expect(nanBet).toEqual({ ok: false, error: 'INSUFFICIENT_CHIPS' });
 
-      // 6. Once spectator claims a seat, both pull_to_hand and bet_chips succeed!
+      // 5. Once spectator claims a seat in Texas Hold'em, bet_chips succeeds while drawing is blocked
       const claimed = await emitWithAck((cb) =>
         spectatorSocket.emit('room:claim_seat', { edge: 'north' }, cb),
       );
       expect(claimed).toMatchObject({ ok: true });
 
-      const pullAfterSeat = await emitWithAck<TabletopActionResponse>((cb) =>
+      const pullInHoldem = await emitWithAck<TabletopActionResponse>((cb) =>
         spectatorSocket.emit('tabletop:pull_to_hand', {}, cb),
       );
-      expect(pullAfterSeat).toEqual({ ok: true });
+      expect(pullInHoldem).toEqual({ ok: false, error: 'INVALID_MOVE' });
 
       const betAfterSeat = await emitWithAck<TabletopActionResponse>((cb) =>
         spectatorSocket.emit('tabletop:bet_chips', { amount: 100 }, cb),
       );
       expect(betAfterSeat).toEqual({ ok: true });
 
-      const finalState = app.roomManager.getTabletopStateForClient(code, 'table')!;
-      expect(finalState.handCounts[spectatorJoin.playerId]).toBe(1);
-      expect(finalState.pot).toBe(100);
-      expect(finalState.chips[spectatorJoin.playerId]).toBe(900);
+      const holdemFinal = app.roomManager.getTabletopStateForClient(code, 'table')!;
+      expect(holdemFinal.handCounts[spectatorJoin.playerId]).toBeUndefined();
+      expect(holdemFinal.pot).toBe(100);
+      expect(holdemFinal.chips[spectatorJoin.playerId]).toBe(900);
+
+      // 6. Switch to Mau-Mau (draw enabled) and verify table-to-seated and seated self pulls succeed
+      const mauLaunchedP = nextTabletopState(tableSocket);
+      await emitWithAck((cb) => tableSocket.emit('room:launch_game', { gameId: 'mau-mau' }, cb));
+      const mauBefore = await mauLaunchedP;
+      const mauCardId = mauBefore.communityCards.find((c) => !c.faceUp)!.id;
+
+      const tablePullToSeated = await emitWithAck<TabletopActionResponse>((cb) =>
+        tableSocket.emit(
+          'tabletop:pull_to_hand',
+          { cardId: mauCardId, targetPlayerId: seatedJoin.playerId! },
+          cb,
+        ),
+      );
+      expect(tablePullToSeated).toEqual({ ok: true });
+
+      const pullAfterSeat = await emitWithAck<TabletopActionResponse>((cb) =>
+        spectatorSocket.emit('tabletop:pull_to_hand', {}, cb),
+      );
+      expect(pullAfterSeat).toEqual({ ok: true });
+
+      const mauFinal = app.roomManager.getTabletopStateForClient(code, 'table')!;
+      expect(mauFinal.handCounts[seatedJoin.playerId]).toBe(6);
+      expect(mauFinal.handCounts[spectatorJoin.playerId]).toBe(6);
     } finally {
       tableSocket.disconnect();
       seatedSocket.disconnect();

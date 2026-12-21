@@ -27,6 +27,7 @@ export interface PlayingCardProps {
   dragging?: boolean;
   dragAccentId?: string;
   stackBadge?: number;
+  ownerBadge?: { name: string; accentId: string };
 }
 
 function getSuitHex(suit: CardSuit, fourColor: boolean): string {
@@ -376,6 +377,7 @@ export function PlayingCard({
   dragging = false,
   dragAccentId,
   stackBadge,
+  ownerBadge,
 }: PlayingCardProps) {
   const { t } = useI18n();
   const rawId = useId();
@@ -386,6 +388,7 @@ export function PlayingCard({
   const showFront = Boolean(face && (faceUp || ownerPeek));
   const isHiddenPlayInHand = ownerPeek && !faceUp;
   const accent = dragAccentId ? getSeatAccent(dragAccentId) : null;
+  const ownerAccent = ownerBadge ? getSeatAccent(ownerBadge.accentId) : null;
   const stackLayers = typeof stackBadge === 'number' && stackBadge > 1 ? Math.min(3, Math.ceil(stackBadge / 12)) : 0;
 
   const renderFrontContent = () => {
@@ -694,6 +697,22 @@ export function PlayingCard({
       {typeof stackBadge === 'number' && stackBadge > 1 && (
         <span className="font-display pointer-events-none absolute -right-[8px] -top-[8px] z-20 flex min-h-[28px] min-w-[28px] items-center justify-center rounded-full border-2 border-[#fffdf7] bg-[#92400e] px-[6px] font-mono text-[12px] font-black leading-none text-white shadow-lg">
           {stackBadge}
+        </span>
+      )}
+
+      {/* Owner Name/Color Pill for Hold'em Showdown Cards */}
+      {ownerBadge && ownerAccent && (
+        <span
+          data-card-owner-badge={ownerBadge.name}
+          className="pointer-events-none absolute -bottom-[10px] left-1/2 z-20 inline-flex max-w-[92px] -translate-x-1/2 items-center gap-1 rounded-full border border-white/80 bg-[var(--zark-panel-solid)]/95 px-1.5 py-[2px] text-[10px] font-extrabold leading-none text-[var(--zark-text)] shadow-md"
+          style={{ borderColor: ownerAccent.hex }}
+        >
+          <span
+            aria-hidden="true"
+            className="h-2 w-2 shrink-0 rounded-full"
+            style={{ backgroundColor: ownerAccent.hex }}
+          />
+          <span className="max-w-[78px] truncate">{ownerBadge.name}</span>
         </span>
       )}
     </div>

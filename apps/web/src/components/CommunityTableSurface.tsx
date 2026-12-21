@@ -642,12 +642,35 @@ export function CommunityTableSurface({
   const drawZone = activePack.zones.find((z) => z.kind === 'draw');
   const drawX = drawZone?.x ?? 0.24;
   const drawY = drawZone?.y ?? 0.5;
+  const disablePlayerDraw = Boolean(activePack.modules.disablePlayerDraw);
+
+  const playerById = useMemo(() => {
+    const map = new Map<string, RoomPlayer>();
+    for (const p of seatedPlayers) {
+      map.set(p.id, p);
+    }
+    return map;
+  }, [seatedPlayers]);
+
+  const highestBet = useMemo(() => {
+    if (!activePack.modules.chipsPot || !tabletop) return 0;
+    return Math.max(0, ...seatedPlayers.map((p) => tabletop.playerBets[p.id] ?? 0));
+  }, [activePack.modules.chipsPot, seatedPlayers, tabletop]);
+
+  const isLockedDrawPileCard = useCallback(
+    (card: PublicCommunityCard) =>
+      disablePlayerDraw &&
+      !card.faceUp &&
+      !card.playedByPlayerId &&
+      Math.hypot(card.x - drawX, card.y - drawY) <= 0.14,
+    [disablePlayerDraw, drawX, drawY],
+  );
 
   const topDrawCardId = useMemo(() => {
     if (drawPileCount <= 1) return null;
     for (let i = communityCards.length - 1; i >= 0; i--) {
       const card = communityCards[i]!;
-      if (!card.faceUp && Math.hypot(card.x - drawX, card.y - drawY) <= 0.14) {
+      if (!card.faceUp && !card.playedByPlayerId && Math.hypot(card.x - drawX, card.y - drawY) <= 0.14) {
         return card.id;
       }
     }
@@ -661,6 +684,7 @@ export function CommunityTableSurface({
     for (const card of communityCards) {
       if (
         !card.faceUp &&
+        !card.playedByPlayerId &&
         !localOverrides[card.id] &&
         !card.lockedBy &&
         Math.hypot(card.x - drawX, card.y - drawY) <= 0.04
@@ -758,6 +782,7 @@ export function CommunityTableSurface({
 
   const handleCardPointerDown = (e: PointerEvent<HTMLDivElement>, card: PublicCommunityCard) => {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
+    if (isLockedDrawPileCard(card)) return;
     e.stopPropagation();
 
     const surface = surfaceRef.current;
@@ -828,13 +853,15 @@ export function CommunityTableSurface({
     drag.currentNormX = normX;
     drag.currentNormY = normY;
 
-    const seatPlayerId = findSeatPlayerAtPoint(e.clientX, e.clientY);
+    const seatPlayerId = disablePlayerDraw ? null : findSeatPlayerAtPoint(e.clientX, e.clientY);
     if (seatPlayerId !== drag.hoveredSeatPlayerId) {
       drag.hoveredSeatPlayerId = seatPlayerId;
       onHighlightSeatPlayer(seatPlayerId);
     }
 
-    const pullBelow = Boolean(currentPlayerId && !seatPlayerId && e.clientY > rect.bottom + 12);
+    const pullBelow = Boolean(
+      !disablePlayerDraw && currentPlayerId && !seatPlayerId && e.clientY > rect.bottom + 12,
+    );
     drag.pullBelowActive = pullBelow;
 
     syncLocalOverride(drag.cardId, { x: normX, y: normY, pullBelow });
@@ -884,23 +911,25 @@ export function CommunityTableSurface({
       return;
     }
 
-    const dropSeatPlayerId = drag.hoveredSeatPlayerId ?? findSeatPlayerAtPoint(e.clientX, e.clientY);
-    if (dropSeatPlayerId) {
-      setSelectedCardId(null);
-      if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
-        navigator.vibrate?.(18);
+    if (!disablePlayerDraw) {
+      const dropSeatPlayerId = drag.hoveredSeatPlayerId ?? findSeatPlayerAtPoint(e.clientX, e.clientY);
+      if (dropSeatPlayerId) {
+        setSelectedCardId(null);
+        if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
+          navigator.vibrate?.(18);
+        }
+        onPullToHand({ cardId: drag.cardId, targetPlayerId: dropSeatPlayerId });
+        return;
       }
-      onPullToHand({ cardId: drag.cardId, targetPlayerId: dropSeatPlayerId });
-      return;
-    }
 
-    if (drag.pullBelowActive && currentPlayerId) {
-      setSelectedCardId(null);
-      if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
-        navigator.vibrate?.(18);
+      if (drag.pullBelowActive && currentPlayerId) {
+        setSelectedCardId(null);
+        if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
+          navigator.vibrate?.(18);
+        }
+        onPullToHand({ cardId: drag.cardId, targetPlayerId: currentPlayerId });
+        return;
       }
-      onPullToHand({ cardId: drag.cardId, targetPlayerId: currentPlayerId });
-      return;
     }
 
     onEndCardDrag(drag.cardId, drag.currentNormX, drag.currentNormY);
@@ -1272,7 +1301,7 @@ export function CommunityTableSurface({
                 }}
               >
                 {isPot ? (
-                  <div className="flex items-center gap-2.5 text-amber-100">
+                  <div className="flex flex-wrap items-center justify-center gap-2 text-amber-100 px-2">
                     <PokerChipSvg label="$" color="amber" size={potChipSize} />
                     <div className="text-left">
                       <div className="text-xs font-extrabold uppercase tracking-widest text-amber-200">
@@ -1285,6 +1314,22 @@ export function CommunityTableSurface({
                         {(tabletop?.pot ?? 0).toLocaleString()}
                       </div>
                     </div>
+                    {highestBet > 0 && (
+                      <div
+                        data-table-high-bet={highestBet}
+                        className="ml-1 border-l border-amber-200/40 pl-2 text-left"
+                      >
+                        <div className="text-[10px] font-extrabold uppercase tracking-wider text-amber-200">
+                          {t.assisted.highBet}
+                        </div>
+                        <div
+                          className="font-display font-bold leading-none text-amber-100 tabular-nums"
+                          style={{ fontSize: `${Math.max(14, Math.round(potAmountFontPx * 0.78))}px` }}
+                        >
+                          {highestBet.toLocaleString()}
+                        </div>
+                      </div>
+                    )}
                   </div>
                 ) : (
                   <span
@@ -1316,6 +1361,11 @@ export function CommunityTableSurface({
             const rawY = override ? override.y : card.y;
             const isLocalDrag = Boolean(override);
             const isRemoteDrag = Boolean(card.lockedBy);
+            const isDrawLocked = isLockedDrawPileCard(card);
+            const ownerPlayer =
+              activePack.modules.holdemBoard && card.playedByPlayerId
+                ? playerById.get(card.playedByPlayerId)
+                : undefined;
             const displayRotation = getCardDisplayRotation(card, localFlatRotate);
             const bounds = getCardBounds(card.lastOriginEdge, displayRotation);
             const displayX = isLocalDrag ? rawX : clamp(rawX, bounds.minX, bounds.maxX);
@@ -1330,7 +1380,7 @@ export function CommunityTableSurface({
                 onPointerUp={(e) => finishCardPointer(e, false)}
                 onPointerCancel={(e) => finishCardPointer(e, true)}
                 className={`card-enter absolute touch-none ${
-                  isLocalDrag ? 'cursor-grabbing' : 'cursor-grab'
+                  isDrawLocked ? 'cursor-default' : isLocalDrag ? 'cursor-grabbing' : 'cursor-grab'
                 }`}
                 style={{
                   left: `${displayX * 100}%`,
@@ -1354,6 +1404,9 @@ export function CommunityTableSurface({
                   dragging={isLocalDrag || isRemoteDrag}
                   dragAccentId={card.lockedBy?.accentId ?? (isLocalDrag ? 'amber' : undefined)}
                   stackBadge={card.id === topDrawCardId ? drawPileCount : undefined}
+                  ownerBadge={
+                    ownerPlayer ? { name: ownerPlayer.name, accentId: ownerPlayer.accentId } : undefined
+                  }
                 />
               </div>
             );
@@ -1517,7 +1570,7 @@ export function CommunityTableSurface({
           {!anyPullBelow && (
             <div className="absolute inset-x-2 bottom-2 flex flex-wrap items-end justify-between gap-[6px]">
               <div className="flex flex-wrap items-center gap-[6px]">
-                {!zenMode && isCurrentPlayerSeated && communityCards.length > 0 && (
+                {!disablePlayerDraw && !zenMode && isCurrentPlayerSeated && communityCards.length > 0 && (
                   <button
                     type="button"
                     onClick={handleTapPullToHand}

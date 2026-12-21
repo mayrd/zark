@@ -75,15 +75,16 @@ export const rulesFr: Record<BuiltInGamePackId, GameRulesCopy> = {
     controlsTv: 'Affiche la pioche, la défausse et le tour actif sans exposer les mains.',
   },
   'texas-holdem': {
-    summary: 'Associez vos 2 cartes privées aux 5 cartes communes pour remporter le pot.',
+    summary: 'Associez vos 2 cartes privées (sans piocher) aux 5 cartes communes pour remporter le pot.',
     steps: [
-      'Chaque joueur reçoit 2 cartes cachées et 1 000 jetons.',
-      'Misez des jetons depuis votre téléphone vers le pot central.',
-      'Révélez Flop (3), Turn (1), River (1), puis attribuez le pot au gagnant.',
+      'Chaque joueur reçoit exactement 2 cartes cachées et 1 000 jetons ; piocher est désactivé.',
+      'Préparez vos jetons, retirez-en avant de valider et posez la mise sur la table.',
+      'Les mises et le montant à suivre s’affichent en direct sur chaque téléphone et autour de la table.',
+      'Révélez Flop (3), Turn (1) et River (1), puis posez vos cartes face visible ou cachée au centre pour l’abattage.',
     ],
-    controlsPhone: 'Consultez vos cartes avec le bouclier, misez et gérez les phases depuis Table.',
-    controlsTable: 'Emplacements Flop/Turn/River, pot en direct et actions du croupier.',
-    controlsTv: 'Tapis épuré avec les cartes communes et le pot géant.',
+    controlsPhone: 'Préparez ou retirez des jetons avant de miser, posez vos cartes face visible/cachée et révélez-les en un geste.',
+    controlsTable: 'Flop/Turn/River, pot, mise max, montant à suivre et cartes nominatives.',
+    controlsTv: 'Tapis épuré avec cartes communes, mises en direct, pot et abattage.',
   },
   'mau-mau': {
     summary: 'Jeu rapide de 32 cartes : suivez la couleur ou la valeur pour finir premier.',

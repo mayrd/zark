@@ -66,6 +66,7 @@ export interface GamePackModules {
   allowTeams?: boolean;
   takeDiscardPile?: boolean;
   canastaHints?: boolean;
+  disablePlayerDraw?: boolean;
 }
 
 export interface GamePackDef {
@@ -213,13 +214,14 @@ export const GAME_PACKS: readonly GamePackDef[] = [
       { id: 'flop', kind: 'flop', x: 0.44, y: 0.39, w: 0.4, h: 0.36 },
       { id: 'turn', kind: 'turn', x: 0.73, y: 0.39, w: 0.13, h: 0.36 },
       { id: 'river', kind: 'river', x: 0.87, y: 0.39, w: 0.13, h: 0.36 },
-      { id: 'pot', kind: 'pot', x: 0.56, y: 0.82, w: 0.44, h: 0.18 },
+      { id: 'pot', kind: 'pot', x: 0.5, y: 0.86, w: 0.46, h: 0.15 },
     ],
     modules: {
       mode: 'cards',
       turnTracker: true,
       chipsPot: true,
       holdemBoard: true,
+      disablePlayerDraw: true,
     },
   },
   {

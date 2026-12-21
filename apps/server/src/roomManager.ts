@@ -7,6 +7,7 @@ import {
   TABLE_EDGES,
   createDefaultTvDisplay,
   extractInitials,
+  getGamePack,
   normalizeLocale,
   normalizeRoomCode,
   type CardBackStyle,
@@ -708,6 +709,11 @@ export class RoomManager {
   ): { code?: string; result: TabletopActionResponse } {
     const ctx = this.resolveRoom(socketId);
     if (!ctx) return { result: { ok: false, error: 'NOT_IN_ROOM' } };
+
+    const pack = getGamePack(ctx.room.tabletop.getActiveGameId(), this.extraPacks);
+    if (pack.modules.disablePlayerDraw) {
+      return { code: ctx.room.code, result: { ok: false, error: 'INVALID_MOVE' } };
+    }
 
     const result = ctx.room.tabletop.dealCards(this.getSeatedPlayerIds(ctx.room), countPerPlayer);
     if (result.ok) {
@@ -1431,6 +1437,7 @@ export class RoomManager {
     yHint?: number,
     rotateToSeat?: boolean,
     target?: { x?: number; y?: number; zoneId?: string },
+    faceUp?: boolean,
   ): { code?: string; result: TabletopActionResponse } {
     const ctx = this.resolveRoom(socketId);
     if (!ctx || ctx.binding.role !== 'player' || !ctx.binding.playerId) {
@@ -1448,6 +1455,8 @@ export class RoomManager {
       yHint,
       rotateToSeat,
       target,
+      faceUp,
+      this.getSeatedPlayerIds(ctx.room),
     );
     if (result.ok) {
       ctx.room.updatedAt = Date.now();

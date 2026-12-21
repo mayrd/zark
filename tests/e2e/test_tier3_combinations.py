@@ -149,8 +149,10 @@ class TestTier3CrossFeatureCombinations(ZarkE2ETestCase):
             tv.page.get_by_role("button", name=re.compile(stage, re.I)).first.click()
             time.sleep(0.25)
 
-        # P1 bets +100 -> verify live bet HUD on TV shows bet amount
+        # P1 stages +100 and places bet -> verify live bet HUD on TV shows bet amount
         p1.page.get_by_role("button", name=re.compile(r"\+100")).first.click()
+        time.sleep(0.15)
+        p1.page.locator('[data-place-bet-button="true"]').click()
         time.sleep(0.35)
         self.assertIn("100", tv.page.locator("body").inner_text())
 
@@ -262,8 +264,10 @@ class TestTier3CrossFeatureCombinations(ZarkE2ETestCase):
         launch_game(phone.page, "texas-holdem")
         time.sleep(0.35)
 
-        # Bet +100 so chips drop to 900
+        # Stage +100 and place bet so chips drop to 900
         phone.page.get_by_role("button", name=re.compile(r"\+100")).first.click()
+        time.sleep(0.15)
+        phone.page.locator('[data-place-bet-button="true"]').click()
         time.sleep(0.25)
         self.assertIn("900", phone.page.locator("body").inner_text())
 
@@ -444,3 +448,125 @@ class TestTier3CrossFeatureCombinations(ZarkE2ETestCase):
         remove_btn.click()
         time.sleep(0.35)
         self.assertNotIn("Omar", tv.page.locator("body").inner_text(), "Removed away player Omar should disappear from Lobby")
+
+    def test_c11_holdem_no_draw_staged_bets_tocall_and_showdown_reveal(self) -> None:
+        tv = self.open_device("tv_hd", label="c11-tv")
+        code = create_center_screen_room(tv.page)
+        p1 = self.open_device("phone_portrait", label="c11-p1")
+        p2 = self.open_device("phone_portrait", label="c11-p2")
+        join_room_via_url(p1.page, self.base_url, code, "Elena")
+        join_room_via_url(p2.page, self.base_url, code, "Max")
+
+        # Connect observer table socket and read Elena's session token from localStorage
+        obs = self.open_socket()
+        self.assertTrue(obs.emit("room:join", {"code": code, "role": "table"})["ok"])
+        token_info = p1.page.evaluate(
+            """(roomCode) => {
+              const raw = localStorage.getItem('zark.session.' + roomCode);
+              return raw ? JSON.parse(raw) : null;
+            }""",
+            code,
+        )
+        self.assertIsNotNone(token_info)
+
+        launch_game(tv.page, "texas-holdem")
+        time.sleep(0.45)
+
+        # 1. No Draw button on phone and no Take Card button on table
+        self.assertEqual(p1.page.get_by_role("button", name=re.compile(r"draw card", re.I)).count(), 0)
+        self.assertEqual(tv.page.get_by_role("button", name=re.compile(r"take card", re.I)).count(), 0)
+        p1_table = self.open_socket()
+        res_join = p1_table.emit(
+            "room:join",
+            {"code": code, "role": "player", "playerToken": token_info["playerToken"]},
+        )
+        self.assertTrue(res_join["ok"])
+        pull_res = p1_table.emit("tabletop:pull_to_hand", {})
+        self.assertEqual(pull_res, {"ok": False, "error": "INVALID_MOVE"})
+
+        # 2. P1 stages +25 twice, takes back 25, then places 25 onto the table
+        p1_25 = p1.page.get_by_role("button", name=re.compile(r"\+25")).first
+        p1_25.click()
+        p1_25.click()
+        time.sleep(0.15)
+        self.assertIn("1,000", p1.page.locator("body").inner_text())
+        p1.page.locator('[data-remove-staged-chip="25"]').click()
+        time.sleep(0.15)
+        p1.page.locator('[data-place-bet-button="true"]').click()
+        time.sleep(0.35)
+
+        # TV shows High Bet 25 and Max needs +25 to call
+        self.assertEqual(tv.page.locator('[data-table-high-bet="25"]').count(), 1)
+        self.assertEqual(tv.page.locator('[data-player-to-call="25"]').count(), 1)
+
+        # P2 phone shows To call +25 and per-player bet strip; uses quick-match + raises +25 to 50
+        self.assertIn("25", p2.page.locator('[data-poker-call-status="true"]').inner_text())
+        self.assertTrue(p2.page.locator('[data-poker-bets-strip="true"]').is_visible())
+        p2.page.locator('[data-stage-call-button="true"]').click()
+        time.sleep(0.15)
+        p2.page.get_by_role("button", name=re.compile(r"\+25")).first.click()
+        time.sleep(0.15)
+        p2.page.locator('[data-place-bet-button="true"]').click()
+        time.sleep(0.35)
+
+        # P1 now sees +25 to call and calls -> both matched, Pot = 100
+        self.assertIn("25", p1.page.locator('[data-poker-call-status="true"]').inner_text())
+        p1.page.locator('[data-stage-call-button="true"]').click()
+        time.sleep(0.15)
+        p1.page.locator('[data-place-bet-button="true"]').click()
+        time.sleep(0.35)
+        self.assertEqual(tv.page.locator('[data-player-to-call]').count(), 0)
+        self.assertIn("100", tv.page.locator("body").inner_text())
+
+        # 3. Deal Flop -> street bets reset to 0 while Pot stays 100
+        tv.page.get_by_role("button", name=re.compile(r"deal flop", re.I)).first.click()
+        flop_state = obs.wait_for_event(
+            "tabletop:state",
+            predicate=lambda s: s.get("holdemStage") == "flop",
+            timeout=4.0,
+        )
+        self.assertEqual(flop_state["pot"], 100)
+        self.assertTrue(all(v == 0 for v in flop_state["playerBets"].values()))
+
+        # Deal Turn & River
+        for stage in (r"deal turn", r"deal river"):
+            tv.page.get_by_role("button", name=re.compile(stage, re.I)).first.click()
+            time.sleep(0.25)
+
+        # 4. P1 lays cards face-down -> owner badge on TV, zero-trust hidden face
+        p1.page.locator('[data-holdem-play-facedown="true"]').click()
+        down_state = obs.wait_for_event(
+            "tabletop:state",
+            predicate=lambda s: len([c for c in s.get("communityCards", []) if c.get("playedByPlayerId")]) == 2,
+            timeout=4.0,
+        )
+        p1_down_cards = [c for c in down_state["communityCards"] if c.get("playedByPlayerId")]
+        self.assertTrue(all(not c["faceUp"] and "face" not in c for c in p1_down_cards))
+        self.assertEqual(tv.page.locator('[data-card-owner-badge="Elena"]').count(), 2)
+
+        # P1 flips their face-down table cards face-up from phone
+        p1.page.locator('[data-holdem-reveal-table-cards="true"]').click()
+        revealed_state = obs.wait_for_event(
+            "tabletop:state",
+            predicate=lambda s: all(
+                c.get("faceUp") and c.get("face") is not None
+                for c in s.get("communityCards", [])
+                if c.get("playedByPlayerId")
+            ) and len([c for c in s.get("communityCards", []) if c.get("playedByPlayerId")]) == 2,
+            timeout=4.0,
+        )
+        self.assertEqual(len([c for c in revealed_state["communityCards"] if c.get("playedByPlayerId")]), 2)
+
+        # P2 lays cards face-up directly onto the center table
+        p2.page.locator('[data-holdem-play-faceup="true"]').click()
+        obs.wait_for_event(
+            "tabletop:state",
+            predicate=lambda s: len([c for c in s.get("communityCards", []) if c.get("playedByPlayerId")]) == 4,
+            timeout=4.0,
+        )
+        time.sleep(0.25)
+        self.assertEqual(tv.page.locator('[data-card-owner-badge="Max"]').count(), 2)
+
+        assert_no_horizontal_overflow(tv.page, label="c11 tv holdem showdown")
+        assert_no_horizontal_overflow(p1.page, label="c11 p1 holdem showdown")
+        assert_no_horizontal_overflow(p2.page, label="c11 p2 holdem showdown")

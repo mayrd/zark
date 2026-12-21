@@ -133,6 +133,13 @@ export interface TranslationDict {
     canastaMixedBadge: string;
     enterFullscreen: string;
     exitFullscreen: string;
+    layFaceUp: string;
+    layFaceDown: string;
+    revealTableCards: string;
+    hideTableCards: string;
+    noDrawEmptyHandHint: string;
+    holdemCardsFaceDownHint: string;
+    holdemCardsRevealedHint: string;
   };
   qrModal: {
     title: string;
@@ -320,6 +327,23 @@ export interface TranslationDict {
     dealTurn: string;
     dealRiver: string;
     boardComplete: string;
+    highBet: string;
+    toCallShort: string;
+    toCallLabel: string;
+    betMatched: string;
+    noBetYet: string;
+    placeBet: string;
+    callAction: string;
+    raiseAction: string;
+    stageCallAction: string;
+    stagedBetLabel: string;
+    removeChipAria: string;
+    clearStagedBet: string;
+    shortOfCallHint: string;
+    stagePreflop: string;
+    stageFlop: string;
+    stageTurn: string;
+    stageRiver: string;
     claimTrick: string;
     claimTrickFor: string;
     tricks: string;

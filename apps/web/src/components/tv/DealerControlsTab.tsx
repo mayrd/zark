@@ -336,7 +336,7 @@ export function DealerControlsTab({
       {/* Card Deck Actions (Deal +1/+5, Shuffle) */}
       {isCardMode && (
         <div className="flex flex-wrap items-center gap-2">
-          {onDealCards && (
+          {onDealCards && !activePack.modules.disablePlayerDraw && (
             <div className="inline-flex min-h-[48px] items-center overflow-hidden rounded-2xl border-2 border-[var(--zark-border)] bg-[var(--zark-panel-alt)]">
               <span className="px-3 text-sm font-bold text-[var(--zark-text-muted)]">
                 {t.tabletop.dealLabel}
