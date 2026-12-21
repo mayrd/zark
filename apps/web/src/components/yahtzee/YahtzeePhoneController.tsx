@@ -4,7 +4,6 @@ import {
   YAHTZEE_LOWER_CATEGORIES,
   YAHTZEE_UPPER_CATEGORIES,
   YAHTZEE_UPPER_BONUS_THRESHOLD,
-  calculateYahtzeeScore,
   type DiceState,
   type RoomPlayer,
   type YahtzeeCategory,
@@ -63,9 +62,6 @@ export function YahtzeePhoneController({
     !yahtzee.finished && (isSolo || yahtzee.currentPlayerId === myPid || !currentPlayer?.seat);
   const mySheet = yahtzee.sheets[targetPid] ?? {};
   const myTotals = yahtzee.totals[targetPid];
-  const rollsLeft = Math.max(0, yahtzee.maxRolls - yahtzee.rollsUsed);
-  const isExtraRoll = yahtzee.rollsUsed >= yahtzee.maxRolls;
-  const diceValues = dice.dice.map((d) => d.value);
 
   const playerMap = new Map(players.map((p) => [p.id, p]));
   const getPlayerLabel = (pid: string) =>
@@ -74,9 +70,9 @@ export function YahtzeePhoneController({
     yahtzee.currentPlayerId ? getPlayerLabel(yahtzee.currentPlayerId) : '';
   const winnerLabels = yahtzee.winnerPlayerIds.map(getPlayerLabel).join(' & ');
 
-  const handleCategoryTap = (cat: YahtzeeCategory, preview: number, filled: boolean) => {
-    // 2-tap safety confirm before scratching a box for 0 points OR overwriting a filled box
-    if ((preview === 0 || filled) && armedScratchCat !== cat) {
+  const handleCategoryTap = (cat: YahtzeeCategory, filled: boolean) => {
+    // 2-tap safety confirm before overwriting an already-filled box
+    if (filled && armedScratchCat !== cat) {
       play('tap');
       setArmedScratchCat(cat);
       if (scratchTimerRef.current !== null) {
@@ -94,7 +90,7 @@ export function YahtzeePhoneController({
       scratchTimerRef.current = null;
     }
     setArmedScratchCat(null);
-    play(preview > 0 ? 'win' : 'tap');
+    play('tap');
     onScoreCategory(cat, targetPid);
   };
 
@@ -106,35 +102,31 @@ export function YahtzeePhoneController({
       <div className="grid grid-cols-1 gap-1.5">
         {cats.map((cat) => {
           const filled = typeof mySheet[cat] === 'number';
-          const preview = calculateYahtzeeScore(cat, diceValues);
           const isArmed = armedScratchCat === cat;
-          const confirmPrefix = filled ? t.yahtzee.overwriteConfirm : t.yahtzee.scratchConfirm;
           return (
             <button
               key={cat}
               type="button"
               data-yahtzee-cat={cat}
-              onClick={() => handleCategoryTap(cat, preview, filled)}
+              onClick={() => handleCategoryTap(cat, filled)}
               className={`btn-tactile flex min-h-[48px] w-full items-center justify-between gap-2 rounded-2xl border-2 px-3.5 py-2 text-left text-sm font-extrabold transition ${
                 isArmed
                   ? 'btn-tactile-rose'
                   : filled
                     ? 'border-[var(--zark-border)] bg-[var(--zark-panel-alt)]/75 text-[var(--zark-text)]'
-                    : preview > 0
-                      ? 'border-[var(--zark-secondary)] bg-[var(--zark-secondary-soft)] text-[var(--zark-text)]'
-                      : 'border-[var(--zark-border)] bg-[var(--zark-panel-solid)] text-[var(--zark-text)]'
+                    : 'border-[var(--zark-border)] bg-[var(--zark-panel-solid)] text-[var(--zark-text)]'
               }`}
             >
               <span className="flex min-w-0 items-center gap-2">
                 {isArmed && <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />}
                 <span className="truncate">
                   {isArmed
-                    ? `${confirmPrefix} · ${t.yahtzee.categories[cat]}`
+                    ? `${t.yahtzee.overwriteConfirm} · ${t.yahtzee.categories[cat]}`
                     : t.yahtzee.categories[cat]}
                 </span>
               </span>
               <span className="shrink-0 rounded-xl bg-black/15 px-2.5 py-0.5 font-mono text-sm font-black tabular-nums">
-                {filled ? `${mySheet[cat]} → ${preview}` : `+${preview}`}
+                {filled ? mySheet[cat] : '—'}
               </span>
             </button>
           );
@@ -182,15 +174,9 @@ export function YahtzeePhoneController({
           <p className="text-xs font-extrabold uppercase tracking-wider text-[var(--zark-text-muted)]">
             {isMyTurn ? t.ux.yourTurn : `${t.ux.playerTurn}: ${activeName}`}
           </p>
-          <p
-            className={`font-mono text-sm font-extrabold ${
-              isExtraRoll ? 'text-amber-500' : 'text-[var(--zark-accent)]'
-            }`}
-          >
-            {isExtraRoll
-              ? `${yahtzee.rollsUsed}/${yahtzee.maxRolls} · ${t.yahtzee.extraRollHint}`
-              : `${t.yahtzee.rollsLeft}: ${rollsLeft}/${yahtzee.maxRolls}`}{' '}
-            · {t.yahtzee.grandTotal}: {myTotals?.grandTotal ?? 0}
+          <p className="font-mono text-sm font-extrabold text-[var(--zark-accent)]">
+            {yahtzee.rollsUsed}/{yahtzee.maxRolls} · {t.yahtzee.grandTotal}:{' '}
+            {myTotals?.grandTotal ?? 0}
           </p>
         </div>
 
@@ -277,7 +263,7 @@ export function YahtzeePhoneController({
           })}
         </div>
         <p className="text-center text-xs font-bold text-[var(--zark-text-muted)]">
-          {yahtzee.rollsUsed === 0 ? t.yahtzee.rollFirstHint : t.yahtzee.holdHint}
+          {t.yahtzee.holdHint}
         </p>
       </div>
 

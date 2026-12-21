@@ -1362,6 +1362,20 @@ export class TabletopEngine {
     return res;
   }
 
+  discardTileRummyTile(actorPlayerId: string | null, tileId: string): TabletopActionResponse {
+    if (!this.tileRummyEngine) return { ok: false, error: 'INVALID_MOVE' };
+    const res = this.tileRummyEngine.discardTile(actorPlayerId, tileId);
+    if (res.ok) this.updatedAt = Date.now();
+    return res;
+  }
+
+  drawTileRummyDiscard(actorPlayerId: string | null): TabletopActionResponse {
+    if (!this.tileRummyEngine) return { ok: false, error: 'INVALID_MOVE' };
+    const res = this.tileRummyEngine.drawDiscard(actorPlayerId);
+    if (res.ok) this.updatedAt = Date.now();
+    return res;
+  }
+
   playTileRummyMeld(actorPlayerId: string | null, tileIds: string[]): TabletopActionResponse {
     if (!this.tileRummyEngine) return { ok: false, error: 'INVALID_MOVE' };
     const res = this.tileRummyEngine.playMeld(actorPlayerId, tileIds);
@@ -1371,12 +1385,12 @@ export class TabletopEngine {
 
   addTileRummyToMeld(
     actorPlayerId: string | null,
-    tileId: string,
+    tileIds: string | string[],
     meldId: string,
     position?: 'start' | 'end',
   ): TabletopActionResponse {
     if (!this.tileRummyEngine) return { ok: false, error: 'INVALID_MOVE' };
-    const res = this.tileRummyEngine.addToMeld(actorPlayerId, tileId, meldId, position);
+    const res = this.tileRummyEngine.addToMeld(actorPlayerId, tileIds, meldId, position);
     if (res.ok) this.updatedAt = Date.now();
     return res;
   }

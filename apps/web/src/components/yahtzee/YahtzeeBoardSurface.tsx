@@ -4,7 +4,6 @@ import {
   YAHTZEE_LOWER_CATEGORIES,
   YAHTZEE_UPPER_CATEGORIES,
   YAHTZEE_UPPER_BONUS_THRESHOLD,
-  calculateYahtzeeScore,
   getSeatAccent,
   type DiceState,
   type RoomPlayer,
@@ -94,16 +93,13 @@ export function YahtzeeBoardSurface({
     };
   }, []);
 
-  const rollsLeft = Math.max(0, yahtzee.maxRolls - yahtzee.rollsUsed);
-  const isExtraRoll = yahtzee.rollsUsed >= yahtzee.maxRolls;
-  const diceValues = dice.dice.map((d) => d.value);
   const playerMap = new Map(players.map((p) => [p.id, p]));
   const getPlayerLabel = (pid: string) =>
     pid === 'solo' ? t.yahtzee.soloSheet : (playerMap.get(pid)?.name ?? pid);
   const activePlayerLabel = yahtzee.currentPlayerId ? getPlayerLabel(yahtzee.currentPlayerId) : '';
   const winnerLabels = yahtzee.winnerPlayerIds.map(getPlayerLabel).join(' & ');
 
-  const handleBoardCellClick = (cat: YahtzeeCategory, pid: string, filled: boolean, preview: number) => {
+  const handleBoardCellClick = (cat: YahtzeeCategory, pid: string, filled: boolean) => {
     const cellKey = `${pid}:${cat}`;
     if (filled && armedCell !== cellKey) {
       play('tap');
@@ -120,7 +116,7 @@ export function YahtzeeBoardSurface({
       armTimerRef.current = null;
     }
     setArmedCell(null);
-    play(preview > 0 ? 'win' : 'tap');
+    play('tap');
     onScoreCategory(cat, pid);
   };
 
@@ -136,8 +132,6 @@ export function YahtzeeBoardSurface({
         {yahtzee.playerOrder.map((pid) => {
           const sheet = yahtzee.sheets[pid] ?? {};
           const filled = typeof sheet[cat] === 'number';
-          const isCurrent = !yahtzee.finished && yahtzee.currentPlayerId === pid;
-          const preview = calculateYahtzeeScore(cat, diceValues);
           const isArmed = armedCell === `${pid}:${cat}`;
 
           return (
@@ -147,27 +141,23 @@ export function YahtzeeBoardSurface({
                   <span className="inline-flex min-w-[44px] justify-center rounded-lg bg-[var(--zark-panel-alt)] px-2 py-1 font-extrabold text-[var(--zark-text)]">
                     {sheet[cat]}
                   </span>
-                ) : isCurrent && yahtzee.rollsUsed > 0 ? (
-                  <span className="font-bold text-[var(--zark-secondary)]/85">{preview}</span>
                 ) : (
                   <span className="text-[var(--zark-text-muted)]/50">—</span>
                 )
               ) : (
                 <button
                   type="button"
-                  onClick={() => handleBoardCellClick(cat, pid, filled, preview)}
+                  onClick={() => handleBoardCellClick(cat, pid, filled)}
                   title={filled ? t.yahtzee.overwriteConfirm : t.yahtzee.scoreAction}
                   className={`btn-tactile inline-flex min-h-[48px] min-w-[52px] items-center justify-center rounded-xl px-2 font-extrabold ${
                     isArmed
                       ? 'btn-tactile-rose'
                       : filled
                         ? 'border border-[var(--zark-border)] bg-[var(--zark-panel-alt)] text-[var(--zark-text)]'
-                        : isCurrent && preview > 0
-                          ? 'btn-tactile-emerald'
-                          : 'border border-dashed border-[var(--zark-border-strong)] bg-[var(--zark-panel-alt)]/60 text-[var(--zark-text-muted)]'
+                        : 'border border-dashed border-[var(--zark-border-strong)] bg-[var(--zark-panel-alt)]/60 text-[var(--zark-text-muted)]'
                   }`}
                 >
-                  {isArmed ? `${preview}?` : filled ? sheet[cat] : preview}
+                  {isArmed ? '?' : filled ? sheet[cat] : '—'}
                 </button>
               )}
             </td>
@@ -222,20 +212,8 @@ export function YahtzeeBoardSurface({
           <p className="font-display truncate text-lg font-bold text-[var(--zark-text)] sm:text-xl">
             {activePlayerLabel}
           </p>
-          <p
-            className={`text-xs font-extrabold sm:text-sm ${
-              isExtraRoll ? 'text-amber-500' : 'text-[var(--zark-accent)]'
-            }`}
-          >
-            {isExtraRoll ? (
-              <span className="font-mono">
-                {yahtzee.rollsUsed}/{yahtzee.maxRolls} · {t.yahtzee.extraRollHint}
-              </span>
-            ) : (
-              <>
-                {t.yahtzee.rollsLeft}: <span className="font-mono">{rollsLeft}/{yahtzee.maxRolls}</span>
-              </>
-            )}
+          <p className="font-mono text-xs font-extrabold text-[var(--zark-accent)] sm:text-sm">
+            {yahtzee.rollsUsed}/{yahtzee.maxRolls}
           </p>
         </div>
 

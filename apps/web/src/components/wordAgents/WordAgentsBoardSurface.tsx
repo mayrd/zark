@@ -162,11 +162,6 @@ export function WordAgentsBoardSurface({
               <span className="font-display text-lg font-black tracking-wide text-[var(--zark-text)] sm:text-xl">
                 {wordAgents.currentClue.word} · {wordAgents.currentClue.count}
               </span>
-              <span className="rounded-lg bg-[var(--zark-accent-soft)] px-2 py-0.5 text-xs font-extrabold text-[var(--zark-text)]">
-                {wordAgents.guessesRemaining === null
-                  ? t.wordAgents.unlimitedGuesses
-                  : `${t.wordAgents.guessesLeft}: ${wordAgents.guessesRemaining}`}
-              </span>
             </div>
           ) : (
             <span className="text-sm font-bold text-[var(--zark-text-muted)]">

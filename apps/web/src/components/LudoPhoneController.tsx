@@ -123,10 +123,6 @@ export function LudoPhoneController({
         : [],
     [controlledCorner, ludo.pawns],
   );
-  const validMoveMap = useMemo(
-    () => new Map(ludo.validMoves.map((m) => [m.pawnId, m])),
-    [ludo.validMoves],
-  );
 
   // Winner resolution (never leaks raw 'corner-0'..'corner-3')
   const resolvedWinnerCorner = resolveLudoWinnerCorner(ludo);
@@ -154,26 +150,6 @@ export function LudoPhoneController({
   const activeColors = LUDO_CORNER_STYLE[resolvedActiveCorner];
 
   const dieValue = dice.dice[0]?.value ?? 1;
-  const activeRoll = dice.rollUsed ? null : dice.activeRollValue;
-
-  // Bonus Roll callout (suppresses false positives on auto-skipped 0-move rolls)
-  const prevRollNonceRef = useRef<number>(dice.rollNonce);
-  const [autoSkippedRollNonce, setAutoSkippedRollNonce] = useState<number | null>(null);
-
-  useEffect(() => {
-    if (dice.rollNonce !== prevRollNonceRef.current) {
-      prevRollNonceRef.current = dice.rollNonce;
-      setAutoSkippedRollNonce(dice.rollUsed ? dice.rollNonce : null);
-    }
-  }, [dice.rollNonce, dice.rollUsed]);
-
-  const isNewAutoSkippedRoll = dice.rollNonce !== prevRollNonceRef.current && dice.rollUsed;
-  const showBonusRoll =
-    !hasWinner &&
-    dice.activeRollValue === 6 &&
-    !isNewAutoSkippedRoll &&
-    autoSkippedRollNonce !== dice.rollNonce &&
-    (dice.rollUsed || ludo.validMoves.length > 0);
 
   // Captured! callout (strictly compares server timestamp; immune to clock skew & mount replays)
   const lastSeenCaptureAtRef = useRef<number | null>(ludo.lastCapture?.at ?? null);
@@ -201,6 +177,7 @@ export function LudoPhoneController({
     }
     if (captureAt !== lastSeenCaptureAtRef.current) {
       lastSeenCaptureAtRef.current = captureAt;
+      play('capture');
       setShowCapturedBanner(true);
       if (captureTimerRef.current !== null) {
         window.clearTimeout(captureTimerRef.current);
@@ -210,7 +187,7 @@ export function LudoPhoneController({
         setShowCapturedBanner(false);
       }, 3500);
     }
-  }, [ludo.lastCapture?.at]);
+  }, [ludo.lastCapture?.at, play]);
 
   // Escape dismissal for Seat / Away / Spectate Dialog (capture phase matching M2/M4 pattern)
   useEffect(() => {
@@ -507,31 +484,15 @@ export function LudoPhoneController({
                   </span>
                 </div>
 
-                {(showCapturedBanner ||
-                  showBonusRoll ||
-                  (activeRoll !== null && ludo.validMoves.length === 0 && !hasWinner)) && (
+                {showCapturedBanner && (
                   <div role="status" aria-live="polite" className="mt-1 flex flex-wrap gap-1">
-                    {showCapturedBanner ? (
-                      <span
-                        data-ludo-callout="captured"
-                        className="inline-flex items-center gap-1 rounded-full bg-[#be123c] px-2.5 py-0.5 text-[11px] font-extrabold text-white"
-                      >
-                        <Swords className="h-3 w-3 shrink-0" aria-hidden="true" />
-                        <span>{t.ux.capturedBanner}</span>
-                      </span>
-                    ) : showBonusRoll ? (
-                      <span
-                        data-ludo-callout="bonus"
-                        className="inline-flex items-center gap-1 rounded-full bg-[#047857] px-2.5 py-0.5 text-[11px] font-extrabold text-white"
-                      >
-                        <Sparkles className="h-3 w-3 shrink-0" aria-hidden="true" />
-                        <span>{t.ux.bonusRollBanner}</span>
-                      </span>
-                    ) : (
-                      <span className="rounded-xl border border-[var(--zark-accent)] bg-[var(--zark-accent-soft)] px-2 py-0.5 text-xs font-bold text-[var(--zark-text)]">
-                        {t.board.noValidMoves}
-                      </span>
-                    )}
+                    <span
+                      data-ludo-callout="captured"
+                      className="inline-flex items-center gap-1 rounded-full bg-[#be123c] px-2.5 py-0.5 text-[11px] font-extrabold text-white"
+                    >
+                      <Swords className="h-3 w-3 shrink-0" aria-hidden="true" />
+                      <span>{t.ux.capturedBanner}</span>
+                    </span>
                   </div>
                 )}
               </div>
@@ -627,7 +588,6 @@ export function LudoPhoneController({
             <div className="mt-2 grid grid-cols-2 gap-1.5">
               {controlledPawns.map((pawn) => {
                 const pawnColors = LUDO_CORNER_STYLE[pawn.corner];
-                const move = validMoveMap.get(pawn.id);
                 const statusText =
                   pawn.pos.kind === 'home'
                     ? t.board.statusHome
@@ -635,40 +595,18 @@ export function LudoPhoneController({
                       ? `${t.board.statusFinish} #${pawn.pos.slot + 1}`
                       : `#${pawn.pos.index + 1}`;
 
-                const actionLabel = move
-                  ? move.willCapture
-                    ? t.board.actionCapture
-                    : move.isExitHome
-                      ? t.board.actionExitHome
-                      : move.isEnterFinish
-                        ? t.board.actionFinish
-                        : `+${activeRoll ?? dieValue}`
-                  : null;
-
                 return (
                   <button
                     key={pawn.id}
                     type="button"
                     onClick={() => {
-                      play(move?.willCapture ? 'capture' : 'pawn');
+                      play('pawn');
                       if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
                         navigator.vibrate?.(16);
                       }
                       onMovePawn(pawn.id);
                     }}
-                    className={`btn-tactile flex min-h-[48px] min-w-0 items-center justify-between gap-1.5 rounded-xl border-2 px-2 py-1.5 text-left transition ${
-                      move
-                        ? 'cursor-pointer bg-[var(--zark-panel-solid)] hover:brightness-105'
-                        : 'cursor-pointer border-[var(--zark-border)] bg-[var(--zark-panel-alt)]/75 hover:brightness-105'
-                    }`}
-                    style={
-                      move
-                        ? {
-                            borderColor: pawnColors.fill,
-                            boxShadow: `0 4px 12px ${pawnColors.glow}`,
-                          }
-                        : undefined
-                    }
+                    className="btn-tactile flex min-h-[48px] min-w-0 cursor-pointer items-center justify-between gap-1.5 rounded-xl border-2 border-[var(--zark-border)] bg-[var(--zark-panel-solid)] px-2 py-1.5 text-left transition hover:brightness-105"
                   >
                     <div className="flex min-w-0 items-center gap-1.5">
                       <span
@@ -681,30 +619,14 @@ export function LudoPhoneController({
                         {pawn.pawnIndex + 1}
                       </span>
                       <span className="truncate text-xs font-bold text-[var(--zark-text)]">
-                        {move ? `${t.board.pawnLabel} ${pawn.pawnIndex + 1}` : statusText}
+                        {statusText}
                       </span>
                     </div>
 
-                    {move && actionLabel ? (
-                      <span
-                        className="inline-flex max-w-[55%] shrink-0 items-center gap-1 truncate rounded-lg px-2 py-0.5 text-[11px] font-extrabold shadow-sm"
-                        style={{
-                          backgroundColor: move.willCapture ? '#be123c' : pawnColors.pillBg,
-                          color: move.willCapture ? '#ffffff' : pawnColors.pillText,
-                        }}
-                      >
-                        {move.willCapture ? (
-                          <Swords className="h-3 w-3 shrink-0" aria-hidden="true" />
-                        ) : move.isEnterFinish ? (
-                          <Trophy className="h-3 w-3 shrink-0" aria-hidden="true" />
-                        ) : null}
-                        <span className="truncate">{actionLabel}</span>
-                      </span>
-                    ) : (
-                      <span className="shrink-0 rounded-lg border border-[var(--zark-border)] bg-[var(--zark-panel-solid)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--zark-text-muted)]">
-                        {t.board.freeStepBadge}
-                      </span>
-                    )}
+                    <ChevronRight
+                      className="h-4 w-4 shrink-0 text-[var(--zark-text-muted)]"
+                      aria-hidden="true"
+                    />
                   </button>
                 );
               })}
@@ -909,20 +831,6 @@ export function LudoPhoneController({
                 <span>{t.ux.capturedBanner}</span>
               </span>
             )}
-            {showBonusRoll && (
-              <span
-                data-ludo-callout="bonus"
-                className="inline-flex items-center gap-1.5 rounded-full bg-[#047857] px-3.5 py-1 text-sm font-extrabold text-white shadow"
-              >
-                <Sparkles className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>{t.ux.bonusRollBanner}</span>
-              </span>
-            )}
-            {activeRoll !== null && ludo.validMoves.length === 0 && !hasWinner && (
-              <span className="rounded-xl border border-[var(--zark-accent)] bg-[var(--zark-accent-soft)] px-3 py-1 text-sm font-bold text-[var(--zark-text)]">
-                {t.board.noValidMoves}
-              </span>
-            )}
           </div>
         </div>
 
@@ -931,7 +839,6 @@ export function LudoPhoneController({
           <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
             {controlledPawns.map((pawn) => {
               const pawnColors = LUDO_CORNER_STYLE[pawn.corner];
-              const move = validMoveMap.get(pawn.id);
               const statusText =
                 pawn.pos.kind === 'home'
                   ? t.board.statusHome
@@ -939,40 +846,18 @@ export function LudoPhoneController({
                     ? `${t.board.statusFinish} #${pawn.pos.slot + 1}`
                     : `${t.board.statusTrack} #${pawn.pos.index + 1}`;
 
-              const actionLabel = move
-                ? move.willCapture
-                  ? t.board.actionCapture
-                  : move.isExitHome
-                    ? t.board.actionExitHome
-                    : move.isEnterFinish
-                      ? t.board.actionFinish
-                      : `${t.board.actionMove} +${activeRoll ?? dieValue}`
-                : null;
-
               return (
                 <button
                   key={pawn.id}
                   type="button"
                   onClick={() => {
-                    play(move?.willCapture ? 'capture' : 'pawn');
+                    play('pawn');
                     if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
                       navigator.vibrate?.(16);
                     }
                     onMovePawn(pawn.id);
                   }}
-                  className={`btn-tactile flex min-h-[64px] min-w-0 items-center justify-between gap-2.5 rounded-2xl border-2 border-b-4 px-4 py-3 text-left transition ${
-                    move
-                      ? 'cursor-pointer bg-[var(--zark-panel-solid)] hover:brightness-105'
-                      : 'cursor-pointer border-[var(--zark-border)] bg-[var(--zark-panel-alt)]/75 hover:brightness-105'
-                  }`}
-                  style={
-                    move
-                      ? {
-                          borderColor: pawnColors.fill,
-                          boxShadow: `0 6px 18px ${pawnColors.glow}`,
-                        }
-                      : undefined
-                  }
+                  className="btn-tactile flex min-h-[64px] min-w-0 cursor-pointer items-center justify-between gap-2.5 rounded-2xl border-2 border-b-4 border-[var(--zark-border)] bg-[var(--zark-panel-solid)] px-4 py-3 text-left transition hover:brightness-105"
                 >
                   <div className="flex min-w-0 items-center gap-3">
                     <span
@@ -994,28 +879,10 @@ export function LudoPhoneController({
                     </div>
                   </div>
 
-                  {move && actionLabel ? (
-                    <span
-                      className="inline-flex max-w-[55%] shrink-0 items-center gap-1.5 truncate rounded-xl px-3 py-1.5 text-sm font-extrabold shadow"
-                      style={{
-                        backgroundColor: move.willCapture ? '#be123c' : pawnColors.pillBg,
-                        color: move.willCapture ? '#ffffff' : pawnColors.pillText,
-                      }}
-                    >
-                      {move.willCapture ? (
-                        <Swords className="h-4 w-4 shrink-0" aria-hidden="true" />
-                      ) : move.isEnterFinish ? (
-                        <Trophy className="h-4 w-4 shrink-0" aria-hidden="true" />
-                      ) : (
-                        <Dices className="h-4 w-4 shrink-0" aria-hidden="true" />
-                      )}
-                      <span className="truncate">{actionLabel}</span>
-                    </span>
-                  ) : (
-                    <span className="shrink-0 rounded-xl border border-[var(--zark-border)] bg-[var(--zark-panel-solid)] px-2.5 py-1 text-xs font-bold text-[var(--zark-text-muted)]">
-                      {t.board.freeStepBadge}
-                    </span>
-                  )}
+                  <span className="inline-flex shrink-0 items-center gap-1 rounded-xl border border-[var(--zark-border)] bg-[var(--zark-panel-alt)] px-2.5 py-1 text-xs font-extrabold text-[var(--zark-text)]">
+                    <span>{t.board.actionMove}</span>
+                    <ChevronRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  </span>
                 </button>
               );
             })}

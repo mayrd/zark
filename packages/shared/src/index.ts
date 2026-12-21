@@ -66,6 +66,7 @@ import type {
 } from './tabletop.js';
 import type {
   TileRummyAddToMeldPayload,
+  TileRummyDiscardTilePayload,
   TileRummyMoveTilePayload,
   TileRummyPlayMeldPayload,
   TileRummyReturnTilePayload,
@@ -332,6 +333,11 @@ export interface ClientToServerEvents {
   ) => void;
   'word_agents:end_turn': (ack?: (response: TabletopActionResponse) => void) => void;
   'tile_rummy:draw_tile': (ack?: (response: TabletopActionResponse) => void) => void;
+  'tile_rummy:discard_tile': (
+    payload: TileRummyDiscardTilePayload,
+    ack?: (response: TabletopActionResponse) => void,
+  ) => void;
+  'tile_rummy:draw_discard': (ack?: (response: TabletopActionResponse) => void) => void;
   'tile_rummy:play_meld': (
     payload: TileRummyPlayMeldPayload,
     ack?: (response: TabletopActionResponse) => void,

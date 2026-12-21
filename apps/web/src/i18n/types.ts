@@ -264,6 +264,17 @@ export interface TranslationDict {
     rackStrip: string;
     selectTilesHint: string;
     meldPrefix: string;
+    discardPile: string;
+    discardTile: string;
+    takeDiscard: string;
+    emptyDiscard: string;
+    tapMeldToAdd: string;
+    tapTileToReturn: string;
+    addHereBadge: string;
+    clearedSetsLabel: string;
+    undoShort: string;
+    drawShort: string;
+    endTurnShort: string;
   };
   zones: Record<
     'draw' | 'discard' | 'flop' | 'turn' | 'river' | 'pot' | 'blind' | 'trump' | 'trick' | 'melds',

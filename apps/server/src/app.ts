@@ -671,6 +671,18 @@ export async function createZarkApp(config: ServerConfig): Promise<ZarkApp> {
       ack?.(result);
     });
 
+    socket.on('tile_rummy:discard_tile', (payload, ack) => {
+      const { code, result } = roomManager.discardTileRummyTile(socket.id, payload.tileId);
+      if (result.ok && code) broadcastTabletop(code);
+      ack?.(result);
+    });
+
+    socket.on('tile_rummy:draw_discard', (ack) => {
+      const { code, result } = roomManager.drawTileRummyDiscard(socket.id);
+      if (result.ok && code) broadcastTabletop(code);
+      ack?.(result);
+    });
+
     socket.on('tile_rummy:play_meld', (payload, ack) => {
       const { code, result } = roomManager.playTileRummyMeld(socket.id, payload.tileIds);
       if (result.ok && code) broadcastTabletop(code);
@@ -678,9 +690,11 @@ export async function createZarkApp(config: ServerConfig): Promise<ZarkApp> {
     });
 
     socket.on('tile_rummy:add_to_meld', (payload, ack) => {
+      const tileIds =
+        payload.tileIds && payload.tileIds.length > 0 ? payload.tileIds : (payload.tileId ?? '');
       const { code, result } = roomManager.addTileRummyToMeld(
         socket.id,
-        payload.tileId,
+        tileIds,
         payload.meldId,
         payload.position,
       );

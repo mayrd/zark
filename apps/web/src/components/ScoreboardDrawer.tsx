@@ -65,12 +65,6 @@ export function ScoreboardDrawer({
       ? [-100, -10, 10, 50, 100, 500]
       : [-50, -10, -1, 1, 10, 50];
 
-  const calcWizardPreview = (playerId: string): number => {
-    const bid = tabletop.bids[playerId] ?? 0;
-    const tricks = tabletop.tricks[playerId] ?? 0;
-    return bid === tricks ? 20 + 10 * tricks : -10 * Math.abs(bid - tricks);
-  };
-
   return (
     <div
       data-tv-overlay={readOnlyTv ? 'scoreboard' : undefined}
@@ -102,7 +96,6 @@ export function ScoreboardDrawer({
               </h2>
               <p className="text-sm font-medium text-[var(--zark-text-muted)]">
                 {t.assisted.round} {tabletop.roundNumber}
-                {mode === 'wizard-bids' ? ` · ${t.assisted.wizardFormulaHint}` : ''}
               </p>
             </div>
           </div>
@@ -200,7 +193,6 @@ export function ScoreboardDrawer({
               const bid = tabletop.bids[player.id] ?? 0;
               const team = tabletop.teams?.[player.id] ?? null;
               const teamStyle = team ? TEAM_BADGE_STYLES[team] : null;
-              const previewDelta = calcWizardPreview(player.id);
 
               return (
                 <div
@@ -279,15 +271,6 @@ export function ScoreboardDrawer({
                           <span className="rounded-2xl border-2 border-[var(--zark-border)] bg-[var(--zark-panel-solid)] px-3.5 py-2 font-mono text-base font-extrabold text-[var(--zark-secondary)]">
                             {t.assisted.tricks}: <strong>{tricks}</strong>
                           </span>
-                          <span
-                            className={`min-w-[64px] text-right font-mono text-lg font-extrabold ${
-                              previewDelta >= 0
-                                ? 'text-[var(--zark-secondary)]'
-                                : 'text-[var(--zark-danger)]'
-                            }`}
-                          >
-                            {previewDelta >= 0 ? `+${previewDelta}` : previewDelta}
-                          </span>
                         </>
                       )}
                       <span className="font-display rounded-2xl border-2 border-[var(--zark-accent)] bg-[var(--zark-accent-soft)] px-4 py-1.5 font-mono text-2xl font-black tabular-nums text-[var(--zark-text)]">
@@ -330,16 +313,6 @@ export function ScoreboardDrawer({
 
                       <span className="rounded-2xl border-2 border-[var(--zark-border)] bg-[var(--zark-panel-solid)] px-3 py-2 font-mono text-sm font-bold text-[var(--zark-secondary)]">
                         {t.assisted.tricks}: <strong>{tricks}</strong>
-                      </span>
-
-                      <span
-                        className={`min-w-[56px] text-right font-mono text-base font-extrabold ${
-                          previewDelta >= 0
-                            ? 'text-[var(--zark-secondary)]'
-                            : 'text-[var(--zark-danger)]'
-                        }`}
-                      >
-                        {previewDelta >= 0 ? `+${previewDelta}` : previewDelta}
                       </span>
                     </div>
                   ) : (

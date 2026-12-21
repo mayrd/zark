@@ -1,6 +1,6 @@
 import type { TileColor, TileItem } from '@zark/shared';
 
-const TILE_INK: Readonly<Record<TileColor | 'joker', string>> = {
+export const TILE_INK: Readonly<Record<TileColor | 'joker', string>> = {
   red: '#be123c',
   blue: '#0369a1',
   amber: '#b45309',
@@ -8,7 +8,7 @@ const TILE_INK: Readonly<Record<TileColor | 'joker', string>> = {
   joker: '#7e22ce',
 };
 
-const TILE_SYMBOL: Readonly<Record<TileColor | 'joker', string>> = {
+export const TILE_SYMBOL: Readonly<Record<TileColor | 'joker', string>> = {
   red: '●',
   blue: '◆',
   amber: '▲',
@@ -43,7 +43,7 @@ export function TileChip({
 
   const sizeClass =
     size === 'sm'
-      ? 'min-h-[48px] min-w-[42px] px-1.5 py-1 rounded-xl text-base'
+      ? 'min-h-[48px] min-w-[44px] px-1.5 py-1 rounded-xl text-base'
       : size === 'lg'
         ? 'min-h-[60px] min-w-[50px] px-2 py-1.5 rounded-2xl text-2xl'
         : 'min-h-[54px] min-w-[48px] px-1.5 py-1 rounded-xl text-xl';

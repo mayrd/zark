@@ -668,6 +668,8 @@ export function App() {
                 onRevealWordAgentsCard={zark.revealWordAgentsCard}
                 onEndWordAgentsTurn={zark.endWordAgentsTurn}
                 onDrawTileRummyTile={zark.drawTileRummyTile}
+                onDiscardTileRummyTile={zark.discardTileRummyTile}
+                onDrawTileRummyDiscard={zark.drawTileRummyDiscard}
                 onPlayTileRummyMeld={zark.playTileRummyMeld}
                 onAddTileRummyToMeld={zark.addTileRummyToMeld}
                 onReturnTileRummyTile={zark.returnTileRummyTile}

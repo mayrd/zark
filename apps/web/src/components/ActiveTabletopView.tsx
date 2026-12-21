@@ -90,8 +90,10 @@ export interface ActiveTabletopViewProps {
   onRevealWordAgentsCard: (cardId: string) => void;
   onEndWordAgentsTurn: () => void;
   onDrawTileRummyTile: () => void;
+  onDiscardTileRummyTile: (tileId: string) => void;
+  onDrawTileRummyDiscard: () => void;
   onPlayTileRummyMeld: (tileIds: string[]) => void;
-  onAddTileRummyToMeld: (tileId: string, meldId: string, position?: 'start' | 'end') => void;
+  onAddTileRummyToMeld: (tileIds: string | string[], meldId: string, position?: 'start' | 'end') => void;
   onReturnTileRummyTile: (tileId: string, fromMeldId: string) => void;
   onSortTileRummyRack: (mode: 'color' | 'number') => void;
   onUndoTileRummyTurn: () => void;
@@ -193,6 +195,8 @@ export function ActiveTabletopView({
   onRevealWordAgentsCard,
   onEndWordAgentsTurn,
   onDrawTileRummyTile,
+  onDiscardTileRummyTile,
+  onDrawTileRummyDiscard,
   onPlayTileRummyMeld,
   onAddTileRummyToMeld,
   onReturnTileRummyTile,
@@ -730,6 +734,7 @@ export function ActiveTabletopView({
         onRevealWordAgentsCard={onRevealWordAgentsCard}
         onEndWordAgentsTurn={onEndWordAgentsTurn}
         onReturnTileRummyTile={onReturnTileRummyTile}
+        onDrawTileRummyDiscard={onDrawTileRummyDiscard}
         onNotifyInfo={notifyInfo}
         play={play}
       />
@@ -824,6 +829,8 @@ export function ActiveTabletopView({
       onRevealWordAgentsCard={onRevealWordAgentsCard}
       onEndWordAgentsTurn={onEndWordAgentsTurn}
       onDrawTileRummyTile={onDrawTileRummyTile}
+      onDiscardTileRummyTile={onDiscardTileRummyTile}
+      onDrawTileRummyDiscard={onDrawTileRummyDiscard}
       onPlayTileRummyMeld={onPlayTileRummyMeld}
       onAddTileRummyToMeld={onAddTileRummyToMeld}
       onReturnTileRummyTile={onReturnTileRummyTile}

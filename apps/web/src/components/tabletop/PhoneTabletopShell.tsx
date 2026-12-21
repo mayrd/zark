@@ -131,8 +131,10 @@ export interface PhoneTabletopShellProps {
   onRevealWordAgentsCard: (cardId: string) => void;
   onEndWordAgentsTurn: () => void;
   onDrawTileRummyTile: () => void;
+  onDiscardTileRummyTile: (tileId: string) => void;
+  onDrawTileRummyDiscard: () => void;
   onPlayTileRummyMeld: (tileIds: string[]) => void;
-  onAddTileRummyToMeld: (tileId: string, meldId: string, position?: 'start' | 'end') => void;
+  onAddTileRummyToMeld: (tileIds: string | string[], meldId: string, position?: 'start' | 'end') => void;
   onReturnTileRummyTile: (tileId: string, fromMeldId: string) => void;
   onSortTileRummyRack: (mode: 'color' | 'number') => void;
   onUndoTileRummyTurn: () => void;
@@ -227,6 +229,8 @@ export function PhoneTabletopShell({
   onRevealWordAgentsCard,
   onEndWordAgentsTurn,
   onDrawTileRummyTile,
+  onDiscardTileRummyTile,
+  onDrawTileRummyDiscard,
   onPlayTileRummyMeld,
   onAddTileRummyToMeld,
   onReturnTileRummyTile,
@@ -582,6 +586,7 @@ export function PhoneTabletopShell({
                 players={room.players}
                 compact={true}
                 onReturnTile={onReturnTileRummyTile}
+                onDrawDiscard={onDrawTileRummyDiscard}
                 onNewRound={onNewRound}
               />
             ) : (
@@ -701,7 +706,10 @@ export function PhoneTabletopShell({
                 tileRummy={tabletop.tileRummy}
                 currentPlayerId={currentPlayerId}
                 players={room.players}
+                compact={isSplitLayout || isCompactLandscape}
                 onDrawTile={onDrawTileRummyTile}
+                onDiscardTile={onDiscardTileRummyTile}
+                onDrawDiscard={onDrawTileRummyDiscard}
                 onPlayMeld={onPlayTileRummyMeld}
                 onAddToMeld={onAddTileRummyToMeld}
                 onReturnTile={onReturnTileRummyTile}

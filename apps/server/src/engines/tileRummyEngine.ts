@@ -1,5 +1,7 @@
 import {
   TILE_COLORS,
+  isCompleteFourColorGroup,
+  sortMeldTiles,
   validateTileMeld,
   type DeviceRole,
   type TabletopActionResponse,
@@ -16,7 +18,10 @@ interface InternalMeld {
 }
 
 interface TurnSnapshot {
+  bag?: TileItem[];
+  discardPile?: TileItem[];
   melds: InternalMeld[];
+  clearedMelds?: InternalMeld[];
   racks: Record<string, TileItem[]>;
 }
 
@@ -24,7 +29,9 @@ export interface PersistedTileRummyState {
   playerOrder: string[];
   turnPlayerId: string | null;
   bag: TileItem[];
+  discardPile?: TileItem[];
   melds: InternalMeld[];
+  clearedMelds?: InternalMeld[];
   racks: Record<string, TileItem[]>;
   turnSnapshot: TurnSnapshot | null;
   hasActedThisTurn: boolean;
@@ -92,7 +99,9 @@ export class TileRummyEngine {
   private playerOrder: string[] = [];
   private turnPlayerId: string | null = null;
   private bag: TileItem[] = [];
+  private discardPile: TileItem[] = [];
   private melds: InternalMeld[] = [];
+  private clearedMelds: InternalMeld[] = [];
   private racks: Record<string, TileItem[]> = {};
   private turnSnapshot: TurnSnapshot | null = null;
   private hasActedThisTurn = false;
@@ -106,11 +115,22 @@ export class TileRummyEngine {
       this.playerOrder = [...(persisted.playerOrder ?? [])];
       this.turnPlayerId = persisted.turnPlayerId ?? null;
       this.bag = (persisted.bag ?? []).map((t) => ({ ...t }));
+      this.discardPile = (persisted.discardPile ?? []).map((t) => ({ ...t }));
       this.melds = cloneMelds(persisted.melds ?? []);
+      this.clearedMelds = cloneMelds(persisted.clearedMelds ?? []);
       this.racks = cloneRacks(persisted.racks ?? {});
       this.turnSnapshot = persisted.turnSnapshot
         ? {
+            bag: persisted.turnSnapshot.bag
+              ? persisted.turnSnapshot.bag.map((t) => ({ ...t }))
+              : undefined,
+            discardPile: persisted.turnSnapshot.discardPile
+              ? persisted.turnSnapshot.discardPile.map((t) => ({ ...t }))
+              : undefined,
             melds: cloneMelds(persisted.turnSnapshot.melds ?? []),
+            clearedMelds: persisted.turnSnapshot.clearedMelds
+              ? cloneMelds(persisted.turnSnapshot.clearedMelds)
+              : undefined,
             racks: cloneRacks(persisted.turnSnapshot.racks ?? {}),
           }
         : null;
@@ -124,7 +144,9 @@ export class TileRummyEngine {
 
   setup(seatedPlayerIds: string[]): void {
     this.bag = buildTileBag();
+    this.discardPile = [];
     this.melds = [];
+    this.clearedMelds = [];
     this.racks = {};
     this.scores = {};
     this.playerOrder = seatedPlayerIds.length > 0 ? [...seatedPlayerIds] : ['solo'];
@@ -149,9 +171,29 @@ export class TileRummyEngine {
 
   private captureSnapshot(): void {
     this.turnSnapshot = {
+      bag: this.bag.map((t) => ({ ...t })),
+      discardPile: this.discardPile.map((t) => ({ ...t })),
       melds: cloneMelds(this.melds),
+      clearedMelds: cloneMelds(this.clearedMelds),
       racks: cloneRacks(this.racks),
     };
+  }
+
+  private pruneAndArchiveMelds(): void {
+    const active: InternalMeld[] = [];
+    for (const meld of this.melds) {
+      if (meld.tiles.length === 0) continue;
+      meld.tiles = sortMeldTiles(meld.tiles);
+      if (isCompleteFourColorGroup(meld.tiles)) {
+        this.clearedMelds.push({
+          id: meld.id,
+          tiles: meld.tiles.map((t) => ({ ...t })),
+        });
+      } else {
+        active.push(meld);
+      }
+    }
+    this.melds = active;
   }
 
   private sortTileList(tiles: TileItem[], mode: 'color' | 'number'): void {
@@ -176,6 +218,12 @@ export class TileRummyEngine {
   drawTile(actorPlayerId: string | null): TabletopActionResponse {
     const pid = this.resolveActingPlayer(actorPlayerId);
     if (!pid || !this.racks[pid]) return { ok: false, error: 'SEAT_REQUIRED' };
+    if (this.bag.length === 0 && this.discardPile.length > 1) {
+      const top = this.discardPile.pop()!;
+      this.bag.push(...this.discardPile);
+      shuffleInPlace(this.bag);
+      this.discardPile = [top];
+    }
     if (this.bag.length === 0) return { ok: false, error: 'NO_CARDS_AVAILABLE' };
 
     if (this.winnerPlayerId === pid) {
@@ -184,9 +232,36 @@ export class TileRummyEngine {
 
     const drawn = this.bag.shift()!;
     this.racks[pid]!.push(drawn);
-    if (pid === this.turnPlayerId) {
-      this.advanceTurnInternal();
+    this.hasActedThisTurn = true;
+    return { ok: true };
+  }
+
+  discardTile(actorPlayerId: string | null, tileId: string): TabletopActionResponse {
+    const pid = this.resolveActingPlayer(actorPlayerId);
+    if (!pid || !this.racks[pid]) return { ok: false, error: 'SEAT_REQUIRED' };
+
+    const rack = this.racks[pid]!;
+    const idx = rack.findIndex((t) => t.id === tileId);
+    if (idx === -1) return { ok: false, error: 'CARD_NOT_FOUND' };
+
+    const [tile] = rack.splice(idx, 1);
+    this.discardPile.push(tile!);
+    this.hasActedThisTurn = true;
+    return { ok: true };
+  }
+
+  drawDiscard(actorPlayerId: string | null): TabletopActionResponse {
+    const pid = this.resolveActingPlayer(actorPlayerId);
+    if (!pid || !this.racks[pid]) return { ok: false, error: 'SEAT_REQUIRED' };
+    if (this.discardPile.length === 0) return { ok: false, error: 'NO_CARDS_AVAILABLE' };
+
+    if (this.winnerPlayerId === pid) {
+      this.winnerPlayerId = null;
     }
+
+    const top = this.discardPile.pop()!;
+    this.racks[pid]!.push(top);
+    this.hasActedThisTurn = true;
     return { ok: true };
   }
 
@@ -209,33 +284,45 @@ export class TileRummyEngine {
     this.racks[pid] = rack.filter((t) => !uniqueIds.includes(t.id));
     this.melds.push({
       id: `meld_${this.nextMeldSeq++}`,
-      tiles: picked,
+      tiles: sortMeldTiles(picked),
     });
+    this.pruneAndArchiveMelds();
     this.hasActedThisTurn = true;
     return { ok: true };
   }
 
   addToMeld(
     actorPlayerId: string | null,
-    tileId: string,
+    tileIdOrIds: string | string[],
     meldId: string,
     position: 'start' | 'end' = 'end',
   ): TabletopActionResponse {
     const pid = this.resolveActingPlayer(actorPlayerId);
     if (!pid || !this.racks[pid]) return { ok: false, error: 'SEAT_REQUIRED' };
 
+    const rawIds = Array.isArray(tileIdOrIds) ? tileIdOrIds : [tileIdOrIds];
+    const uniqueIds = Array.from(new Set(rawIds.filter((id) => Boolean(id))));
+    if (uniqueIds.length === 0) return { ok: false, error: 'INVALID_MOVE' };
+
     const rack = this.racks[pid]!;
-    const idx = rack.findIndex((t) => t.id === tileId);
-    if (idx === -1) return { ok: false, error: 'CARD_NOT_FOUND' };
+    const picked: TileItem[] = [];
+    for (const id of uniqueIds) {
+      const tile = rack.find((t) => t.id === id);
+      if (!tile) return { ok: false, error: 'CARD_NOT_FOUND' };
+      picked.push(tile);
+    }
+
     const meld = this.melds.find((m) => m.id === meldId);
     if (!meld) return { ok: false, error: 'INVALID_MOVE' };
 
-    const [tile] = rack.splice(idx, 1);
+    const pickedSet = new Set(uniqueIds);
+    this.racks[pid] = rack.filter((t) => !pickedSet.has(t.id));
     if (position === 'start') {
-      meld.tiles.unshift(tile!);
+      meld.tiles.unshift(...picked);
     } else {
-      meld.tiles.push(tile!);
+      meld.tiles.push(...picked);
     }
+    this.pruneAndArchiveMelds();
     this.hasActedThisTurn = true;
     return { ok: true };
   }
@@ -262,7 +349,7 @@ export class TileRummyEngine {
     } else {
       toMeld.tiles.push(tile!);
     }
-    this.melds = this.melds.filter((m) => m.tiles.length > 0);
+    this.pruneAndArchiveMelds();
     this.hasActedThisTurn = true;
     return { ok: true };
   }
@@ -282,7 +369,7 @@ export class TileRummyEngine {
 
     const [tile] = fromMeld.tiles.splice(tileIdx, 1);
     this.racks[pid]!.push(tile!);
-    this.melds = this.melds.filter((m) => m.tiles.length > 0);
+    this.pruneAndArchiveMelds();
     if (this.winnerPlayerId === pid) {
       this.winnerPlayerId = null;
     }
@@ -301,7 +388,16 @@ export class TileRummyEngine {
     if (!this.turnSnapshot) return { ok: false, error: 'INVALID_MOVE' };
 
     this.winnerPlayerId = null;
+    if (this.turnSnapshot.bag) {
+      this.bag = this.turnSnapshot.bag.map((t) => ({ ...t }));
+    }
+    if (this.turnSnapshot.discardPile) {
+      this.discardPile = this.turnSnapshot.discardPile.map((t) => ({ ...t }));
+    }
     this.melds = cloneMelds(this.turnSnapshot.melds);
+    if (this.turnSnapshot.clearedMelds) {
+      this.clearedMelds = cloneMelds(this.turnSnapshot.clearedMelds);
+    }
     this.racks = cloneRacks(this.turnSnapshot.racks);
     this.hasActedThisTurn = false;
     return { ok: true };
@@ -419,7 +515,9 @@ export class TileRummyEngine {
       playerOrder: [...this.playerOrder],
       turnPlayerId: this.turnPlayerId,
       bagCount: this.bag.length,
+      discardPile: this.discardPile.map((t) => ({ ...t })),
       melds: this.melds.map(projectMeld),
+      clearedMeldsCount: this.clearedMelds.length,
       myRack,
       rackCounts,
       turnSnapshotTileIds,
@@ -436,11 +534,20 @@ export class TileRummyEngine {
       playerOrder: [...this.playerOrder],
       turnPlayerId: this.turnPlayerId,
       bag: this.bag.map((t) => ({ ...t })),
+      discardPile: this.discardPile.map((t) => ({ ...t })),
       melds: cloneMelds(this.melds),
+      clearedMelds: cloneMelds(this.clearedMelds),
       racks: cloneRacks(this.racks),
       turnSnapshot: this.turnSnapshot
         ? {
+            bag: this.turnSnapshot.bag ? this.turnSnapshot.bag.map((t) => ({ ...t })) : undefined,
+            discardPile: this.turnSnapshot.discardPile
+              ? this.turnSnapshot.discardPile.map((t) => ({ ...t }))
+              : undefined,
             melds: cloneMelds(this.turnSnapshot.melds),
+            clearedMelds: this.turnSnapshot.clearedMelds
+              ? cloneMelds(this.turnSnapshot.clearedMelds)
+              : undefined,
             racks: cloneRacks(this.turnSnapshot.racks),
           }
         : null,

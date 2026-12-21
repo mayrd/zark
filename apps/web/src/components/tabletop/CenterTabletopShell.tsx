@@ -111,6 +111,7 @@ export interface CenterTabletopShellProps {
   onRevealWordAgentsCard: (cardId: string) => void;
   onEndWordAgentsTurn: () => void;
   onReturnTileRummyTile: (tileId: string, fromMeldId: string) => void;
+  onDrawTileRummyDiscard?: () => void;
   onNotifyInfo: (msg: string) => void;
   play: (effect: SoundEffectName) => void;
 }
@@ -190,6 +191,7 @@ export function CenterTabletopShell({
   onRevealWordAgentsCard,
   onEndWordAgentsTurn,
   onReturnTileRummyTile,
+  onDrawTileRummyDiscard,
   onNotifyInfo,
   play,
 }: CenterTabletopShellProps) {
@@ -539,6 +541,14 @@ export function CenterTabletopShell({
               markLocalTableAction();
               onReturnTileRummyTile(tileId, fromMeldId);
             }}
+            onDrawDiscard={
+              onDrawTileRummyDiscard
+                ? () => {
+                    markLocalTableAction();
+                    onDrawTileRummyDiscard();
+                  }
+                : undefined
+            }
             onNewRound={() => {
               markLocalTableAction();
               onNewRound();

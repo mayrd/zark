@@ -146,7 +146,6 @@ export function AdaptiveTableCanvas({
     const isDropTarget = highlightedPlayerId === player.id;
     const isTurn = turnPlayerId === player.id;
     const cardCount = handCounts?.[player.id] ?? 0;
-    const isOneCardLeft = handCounts !== undefined && cardCount === 1;
     const playerChips = chipsByPlayer?.[player.id];
     const playerBet = betsByPlayer?.[player.id];
     const playerTricks = tricksByPlayer?.[player.id];
@@ -170,7 +169,6 @@ export function AdaptiveTableCanvas({
     const hasMetrics =
       isAway ||
       (showHandCountBadge && isVerticalRail) ||
-      isOneCardLeft ||
       playerChips !== undefined ||
       (playerBet !== undefined && playerBet > 0) ||
       hasBids ||
@@ -332,15 +330,6 @@ export function AdaptiveTableCanvas({
                       size={handCountBadgeSize}
                       ariaLabel={handCountAriaLabel}
                     />
-                  </span>
-                )}
-
-                {isOneCardLeft && (
-                  <span
-                    data-one-card-left="true"
-                    className="inline-flex items-center rounded-md border border-[var(--zark-danger)] bg-[var(--zark-danger-soft)] px-1.5 py-0.5 text-[11px] font-extrabold leading-none text-[var(--zark-danger)]"
-                  >
-                    {t.ux.oneCardLeft}
                   </span>
                 )}
 

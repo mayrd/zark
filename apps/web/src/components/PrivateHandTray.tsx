@@ -24,7 +24,6 @@ import {
 } from 'lucide-react';
 import {
   getSeatAccent,
-  summarizeCanastaSelection,
   type CardFace,
   type GamePackId,
   type PrivateHandCard,
@@ -1665,38 +1664,6 @@ export function PrivateHandTray({
           <ChevronRight className="pointer-events-none h-3.5 w-3.5 shrink-0 text-[var(--zark-text-muted)]" />
         </div>
       )}
-
-      {/* Non-Blocking Canasta Meld Point Hint (only shown while cards are selected) */}
-      {activeGameId === 'canasta' && validSelectedIds.length > 0 && !privacyShield && (() => {
-        const selectedFaces = hand
-          .filter((c) => validSelectedIds.includes(c.id))
-          .map((c) => c.face);
-        const summary = summarizeCanastaSelection(selectedFaces);
-        return (
-          <div
-            data-canasta-selection-hint="true"
-            className="flex shrink-0 flex-wrap items-center justify-between gap-1.5 border-t border-[var(--zark-border)] bg-[var(--zark-accent-soft)]/80 px-2.5 py-1 text-[11px] font-extrabold text-[var(--zark-text)]"
-          >
-            <span className="font-mono tabular-nums">
-              {summary.meldPoints} {t.ux.scoreShortLabel} · {t.tabletop.canastaOpeningHint}
-            </span>
-            <div className="flex flex-wrap items-center gap-1">
-              {summary.redThreeCount > 0 && (
-                <span className="rounded-md bg-[#be123c] px-1.5 py-0.5 text-[10px] font-black text-white">
-                  {t.tabletop.canastaRedThreeHint} (+{summary.redThreeCount * 100})
-                </span>
-              )}
-              {summary.isCanastaCandidate && (
-                <span className="rounded-md bg-[#047857] px-1.5 py-0.5 text-[10px] font-black text-white">
-                  {summary.isPureCanasta
-                    ? t.tabletop.canastaPureBadge
-                    : t.tabletop.canastaMixedBadge}
-                </span>
-              )}
-            </div>
-          </div>
-        );
-      })()}
 
       {/* Single-Row Contextual Bottom Thumb Bar (Zero Height Shift Between Idle & Selected States) */}
       <HandActionBar

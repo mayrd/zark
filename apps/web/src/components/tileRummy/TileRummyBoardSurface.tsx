@@ -15,6 +15,7 @@ interface TileRummyBoardSurfaceProps {
   passiveTv?: boolean;
   compact?: boolean;
   onReturnTile?: (tileId: string, fromMeldId: string) => void;
+  onDrawDiscard?: () => void;
   onNewRound?: () => void;
 }
 
@@ -24,6 +25,7 @@ export function TileRummyBoardSurface({
   passiveTv = false,
   compact = false,
   onReturnTile,
+  onDrawDiscard,
   onNewRound,
 }: TileRummyBoardSurfaceProps) {
   const { t } = useI18n();
@@ -36,6 +38,9 @@ export function TileRummyBoardSurface({
     ? getPlayerLabel(tileRummy.winnerPlayerId)
     : '';
   const returnableIds = new Set(tileRummy.turnSnapshotTileIds);
+  const discardPile = tileRummy.discardPile ?? [];
+  const topDiscard = discardPile.length > 0 ? discardPile[discardPile.length - 1] : null;
+  const clearedMeldsCount = tileRummy.clearedMeldsCount ?? 0;
 
   return (
     <div
@@ -72,14 +77,57 @@ export function TileRummyBoardSurface({
         </div>
       )}
 
-      {/* Top Status Strip: Bag Count + Player Rack Counts */}
+      {/* Top Status Strip: Bag Count + Discard Pile + Cleared 4-Sets + Player Rack Counts */}
       <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border-2 border-[var(--zark-border)] bg-[var(--zark-panel-alt)] px-3.5 py-2.5">
-        <div className="inline-flex items-center gap-2 rounded-2xl border border-[var(--zark-border-strong)] bg-[var(--zark-panel-solid)] px-3 py-1.5 font-mono text-sm font-black text-[var(--zark-text)]">
-          <Layers className="h-4 w-4 shrink-0 text-[var(--zark-accent)]" aria-hidden="true" />
-          <span>{t.tileRummy.bagLabel}:</span>
-          <span data-tile-bag-count="true" className="text-[var(--zark-accent)] tabular-nums">
-            {tileRummy.bagCount}
-          </span>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex items-center gap-2 rounded-2xl border border-[var(--zark-border-strong)] bg-[var(--zark-panel-solid)] px-3 py-1.5 font-mono text-sm font-black text-[var(--zark-text)]">
+            <Layers className="h-4 w-4 shrink-0 text-[var(--zark-accent)]" aria-hidden="true" />
+            <span>{t.tileRummy.bagLabel}:</span>
+            <span data-tile-bag-count="true" className="text-[var(--zark-accent)] tabular-nums">
+              {tileRummy.bagCount}
+            </span>
+          </div>
+
+          <div
+            data-tile-board-discard="true"
+            className="inline-flex items-center gap-2 rounded-2xl border border-[var(--zark-border-strong)] bg-[var(--zark-panel-solid)] px-2.5 py-1 text-xs font-extrabold text-[var(--zark-text)] sm:text-sm"
+          >
+            <span className="text-[var(--zark-text-muted)]">{t.tileRummy.discardPile}:</span>
+            {topDiscard ? (
+              <div className="inline-flex items-center gap-1.5">
+                <TileChip
+                  tile={topDiscard}
+                  size="sm"
+                  onClick={
+                    !passiveTv && onDrawDiscard
+                      ? () => {
+                          play('card');
+                          onDrawDiscard();
+                        }
+                      : undefined
+                  }
+                />
+                {discardPile.length > 1 && (
+                  <span className="rounded-lg bg-black/15 px-1.5 py-0.5 font-mono text-xs font-black tabular-nums text-[var(--zark-text)]">
+                    {discardPile.length}
+                  </span>
+                )}
+              </div>
+            ) : (
+              <span className="font-mono text-[var(--zark-text-muted)]">—</span>
+            )}
+          </div>
+
+          {clearedMeldsCount > 0 && (
+            <div
+              data-tile-cleared-count="true"
+              className="inline-flex items-center gap-1.5 rounded-2xl border border-[var(--zark-border)] bg-[var(--zark-panel-solid)] px-3 py-1.5 text-xs font-extrabold text-[var(--zark-text)] sm:text-sm"
+            >
+              <CheckCircle2 className="h-4 w-4 shrink-0 text-[var(--zark-secondary)]" aria-hidden="true" />
+              <span>{t.tileRummy.clearedSetsLabel}:</span>
+              <span className="font-mono font-black tabular-nums">{clearedMeldsCount}</span>
+            </div>
+          )}
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -135,39 +183,18 @@ export function TileRummyBoardSurface({
           </div>
         ) : (
           <div className="flex flex-wrap content-start gap-2.5 overflow-y-auto pb-1">
-            {tileRummy.melds.map((meld, idx) => {
-              const badgeLabel = meld.valid
-                ? meld.kind === 'run'
-                  ? t.tileRummy.validRun
-                  : t.tileRummy.validGroup
-                : t.tileRummy.customMeld;
-              return (
-                <div
-                  key={meld.id}
-                  data-tile-meld={meld.id}
-                  data-tile-meld-valid={meld.valid ? 'true' : 'false'}
-                  className={`flex max-w-full flex-col gap-1.5 rounded-2xl border-2 p-2 shadow-md ${
-                    meld.valid
-                      ? 'border-[var(--zark-secondary)] bg-[var(--zark-panel-solid)]'
-                      : 'border-amber-500/80 bg-[var(--zark-panel-solid)]'
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-2 px-1">
-                    <span className="font-mono text-[11px] font-bold text-[var(--zark-text-muted)]">
-                      {t.tileRummy.meldPrefix} #{idx + 1}
-                    </span>
-                    <span
-                      className={`inline-flex items-center gap-1 rounded-lg px-2 py-0.5 text-[11px] font-extrabold ${
-                        meld.valid
-                          ? 'bg-[var(--zark-secondary-soft)] text-[var(--zark-text)]'
-                          : 'bg-amber-500/20 text-amber-500'
-                      }`}
-                    >
-                      {meld.valid && <CheckCircle2 className="h-3 w-3" aria-hidden="true" />}
-                      <span>{badgeLabel}</span>
-                    </span>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-1">
+            {tileRummy.melds.map((meld, idx) => (
+              <div
+                key={meld.id}
+                data-tile-meld={meld.id}
+                className="flex max-w-full flex-col gap-1.5 rounded-2xl border-2 border-[var(--zark-border-strong)] bg-[var(--zark-panel-solid)] p-2 shadow-md"
+              >
+                <div className="flex items-center justify-between gap-2 px-1">
+                  <span className="font-mono text-[11px] font-bold text-[var(--zark-text-muted)]">
+                    {t.tileRummy.meldPrefix} #{idx + 1}
+                  </span>
+                </div>
+                <div className="flex flex-wrap items-center gap-1">
                     {meld.tiles.map((tile) => {
                       const canReturn = !passiveTv && Boolean(onReturnTile);
                       return (
@@ -187,10 +214,9 @@ export function TileRummyBoardSurface({
                         />
                       );
                     })}
-                  </div>
                 </div>
-              );
-            })}
+              </div>
+            ))}
           </div>
         )}
       </div>

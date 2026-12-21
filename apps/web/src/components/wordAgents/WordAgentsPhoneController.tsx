@@ -52,7 +52,6 @@ export function WordAgentsPhoneController({
   const myRole: WordAgentsPlayerRole =
     (currentPlayerId && wordAgents.roles[currentPlayerId]) || 'operative';
   const isSpymaster = wordAgents.viewerIsSpymaster || myRole === 'spymaster';
-  const isMyTeamTurn = myTeam === wordAgents.activeTeam && !wordAgents.winnerTeam;
 
   const [shieldActive, setShieldActive] = useState(false);
   const [clueWord, setClueWord] = useState('');
@@ -272,12 +271,7 @@ export function WordAgentsPhoneController({
             {t.wordAgents.spymasterHint}
           </p>
 
-          {/* Give Clue Form (always unlocked with gentle turn hint) */}
-          {!isMyTeamTurn && (
-            <p className="text-center text-xs font-bold text-amber-500">
-              {t.wordAgents.outOfTurnClueHint}
-            </p>
-          )}
+          {/* Give Clue Form (always unlocked) */}
           <form onSubmit={handleClueSubmit} className="flex flex-wrap items-center gap-2">
             <input
               type="text"

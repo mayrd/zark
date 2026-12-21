@@ -779,11 +779,13 @@ class TestTier4RealWorldScenarios(ZarkE2ETestCase):
         launch_game(p1.page, "tile-rummy")
         tv.page.locator('[data-tile-rummy-board="true"]').wait_for(state="visible", timeout=8_000)
 
-        # Zero-trust check: TV socket receives empty myRack
+        # Zero-trust check: TV socket receives empty myRack & Passive TV renders 0 buttons
         obs = self.open_socket()
         self.assertTrue(obs.emit("room:join", {"code": code, "role": "table"})["ok"])
         tv_ts = obs.wait_for_event("tabletop:state", predicate=lambda s: bool(s.get("tileRummy")))
         self.assertEqual(tv_ts["tileRummy"]["myRack"], [])
+        self.assertEqual(tv.page.locator('[data-tile-rummy-board="true"] button').count(), 0)
+        initial_bag_count = tv_ts["tileRummy"]["bagCount"]
 
         # Determine active phone player
         active_pid = tv_ts["tileRummy"]["turnPlayerId"]
@@ -812,9 +814,34 @@ class TestTier4RealWorldScenarios(ZarkE2ETestCase):
         p1.page.locator('[data-tile-sort="color"]').click()
         time.sleep(0.25)
 
-        # Play 3 tiles as a meld from active phone -> verify meld appears on TV -> Undo Turn restores 14 tiles
+        # Verify 360px bottom thumb bar touch targets >= 48px and no clipping in EN & DE
+        for locale in ("en", "de"):
+            switch_language(p1.page, locale)
+            time.sleep(0.15)
+            bar_buttons = p1.page.locator('[data-tile-thumb-bar="true"] button:visible')
+            self.assertEqual(bar_buttons.count(), 3)
+            for idx in range(bar_buttons.count()):
+                box = bar_buttons.nth(idx).bounding_box()
+                self.assertIsNotNone(box)
+                self.assertGreaterEqual(box["width"], 47.5, f"{locale} button {idx} width < 48px: {box}")
+                self.assertGreaterEqual(box["height"], 47.5, f"{locale} button {idx} height < 48px: {box}")
+                self.assertLessEqual(box["x"] + box["width"], 360.5, f"{locale} button {idx} clips 360px: {box}")
+            assert_no_horizontal_overflow(p1.page, label=f"s14 Tile Rummy 360px {locale}")
+        switch_language(p1.page, "en")
+
+        # Draw tile adds 1 tile (14 -> 15) WITHOUT changing turnPlayerId
         act_chips = active_page.locator('[data-tile-rack-scroll="true"] [data-tile-chip]')
         expect(act_chips).to_have_count(14, timeout=5_000)
+        active_page.locator('[data-tile-draw="true"]').click()
+        expect(act_chips).to_have_count(15, timeout=5_000)
+        ts_after_draw = obs.wait_for_event(
+            "tabletop:state",
+            predicate=lambda s: (s.get("tileRummy") or {}).get("bagCount") == initial_bag_count - 1,
+            timeout=5.0,
+        )
+        self.assertEqual(ts_after_draw["tileRummy"]["turnPlayerId"], active_pid)
+
+        # Play 3 tiles as a meld -> select 2 more -> tap visual meld carousel directly (5 tiles on TV!)
         tile_ids = [act_chips.nth(i).get_attribute("data-tile-chip") for i in range(3)]
         for tid in tile_ids:
             active_page.locator(f'[data-tile-rack-scroll="true"] [data-tile-chip="{tid}"]').click()
@@ -823,11 +850,56 @@ class TestTier4RealWorldScenarios(ZarkE2ETestCase):
         ).to_have_count(3, timeout=5_000)
         active_page.locator('[data-tile-play-meld="true"]').click()
         tv.page.locator('[data-tile-meld]').first.wait_for(state="visible", timeout=5_000)
-        expect(act_chips).to_have_count(11, timeout=5_000)
+        expect(act_chips).to_have_count(12, timeout=5_000)
 
+        add_ids = [act_chips.nth(i).get_attribute("data-tile-chip") for i in range(2)]
+        for tid in add_ids:
+            active_page.locator(f'[data-tile-rack-scroll="true"] [data-tile-chip="{tid}"]').click()
+        expect(
+            active_page.locator('[data-tile-rack-scroll="true"] [data-tile-chip][aria-pressed="true"]'),
+        ).to_have_count(2, timeout=5_000)
+        carousel_target = active_page.locator('[data-tile-melds-carousel="true"] [data-tile-add-to-meld]').first
+        carousel_target.wait_for(state="visible", timeout=5_000)
+        carousel_target.click()
+        expect(act_chips).to_have_count(10, timeout=5_000)
+        expect(tv.page.locator('[data-tile-meld]').first.locator('[data-tile-chip]')).to_have_count(
+            5,
+            timeout=5_000,
+        )
+
+        # Undo restores 14 tiles, 0 melds, and original bagCount
         active_page.locator('[data-tile-undo="true"]').click()
         expect(tv.page.locator('[data-tile-meld]')).to_have_count(0, timeout=5_000)
         expect(act_chips).to_have_count(14, timeout=5_000)
+        self.assertEqual(
+            tv.page.locator('[data-tile-bag-count="true"]').inner_text().strip(),
+            str(initial_bag_count),
+        )
+
+        # Discard 1 tile -> visible on TV & phone discard pile -> tap discard pile to take it back
+        discard_id = act_chips.first.get_attribute("data-tile-chip")
+        active_page.locator(f'[data-tile-rack-scroll="true"] [data-tile-chip="{discard_id}"]').click()
+        active_page.locator('[data-tile-discard="true"]').click()
+        expect(act_chips).to_have_count(13, timeout=5_000)
+        expect(tv.page.locator('[data-tile-board-discard="true"] [data-tile-chip]')).to_have_count(
+            1,
+            timeout=5_000,
+        )
+        active_page.locator('[data-tile-discard-pile="true"]').click()
+        expect(act_chips).to_have_count(14, timeout=5_000)
+        expect(tv.page.locator('[data-tile-board-discard="true"] [data-tile-chip]')).to_have_count(
+            0,
+            timeout=5_000,
+        )
+
+        # Explicit End Turn advances turnPlayerId to the other player
+        active_page.locator('[data-tile-end-turn="true"]').click()
+        ts_after_end = obs.wait_for_event(
+            "tabletop:state",
+            predicate=lambda s: (s.get("tileRummy") or {}).get("turnPlayerId") != active_pid,
+            timeout=5.0,
+        )
+        self.assertNotEqual(ts_after_end["tileRummy"]["turnPlayerId"], active_pid)
         assert_no_horizontal_overflow(p1.page, label="s14 Tile Rummy 360px phone")
         assert_no_horizontal_overflow(tv.page, label="s14 Tile Rummy passive TV")
 
@@ -871,14 +943,13 @@ class TestTier4RealWorldScenarios(ZarkE2ETestCase):
         p1.page.locator('[data-hand-take-discard="true"]').click()
         expect(p1.page.locator('[data-hand-card-id]')).to_have_count(16, timeout=5_000)
 
-        # Select 3 cards on p1 (tap exposed left index strip of each fanned card) -> hint pill -> Send Up
+        # Select 3 cards on p1 (tap exposed left index strip of each fanned card) -> NO auto hint pill -> Send Up
         p1_cards = p1.page.locator('[data-hand-card-id]')
         p1_cards.first.evaluate("el => { const sc = el.closest('.overflow-x-auto'); if (sc) sc.scrollLeft = 0; }")
         for idx in range(3):
             p1_cards.nth(idx).click(position={"x": 14, "y": 36})
             time.sleep(0.1)
-        hint_pill = p1.page.locator('[data-canasta-selection-hint="true"]')
-        hint_pill.wait_for(state="visible", timeout=5_000)
+        expect(p1.page.locator('[data-canasta-selection-hint="true"]')).to_have_count(0, timeout=2_000)
         p1.page.get_by_role("button", name=re.compile(r"send up", re.I)).first.click()
         expect(p1.page.locator('[data-hand-card-id]')).to_have_count(13, timeout=5_000)
         expect(tv.page.locator('[data-tv-passive-badge="true"]')).to_have_count(1, timeout=5_000)
@@ -926,7 +997,7 @@ class TestTier4RealWorldScenarios(ZarkE2ETestCase):
         tv_overlay.wait_for(state="hidden", timeout=5_000)
         close_active_modal(p1.page, via_escape=True)
 
-        # Switch to Yahtzee -> verify non-active player can roll/lock freely & 4+ rolls keep working
+        # Switch to Yahtzee -> verify unguided '—' boxes (no live +N previews) & free rolls
         return_to_lobby(p1.page)
         launch_game(p1.page, "yahtzee")
         tv.page.locator('[data-yahtzee-board="true"]').wait_for(state="visible", timeout=8_000)
@@ -939,6 +1010,8 @@ class TestTier4RealWorldScenarios(ZarkE2ETestCase):
         for _ in range(4):
             off_roll.click()
             time.sleep(0.2)
+        self.assertIn("—", off_page.locator('[data-yahtzee-cat="chance"]').inner_text())
+        self.assertNotIn("+", off_page.locator('[data-yahtzee-cat="chance"]').inner_text())
         first_die = off_page.locator('[data-yahtzee-die]').first
         first_die.click()
         expect(first_die).to_have_attribute("aria-pressed", "true", timeout=5_000)
@@ -948,5 +1021,14 @@ class TestTier4RealWorldScenarios(ZarkE2ETestCase):
             timeout=5.0,
         )
         self.assertGreaterEqual(ts_after["yahtzee"]["rollsUsed"], 4)
+
+        # Switch to Ludo -> roll -> verify ZERO pulsing target wells or glowing pawn-ready hints
+        return_to_lobby(p1.page)
+        launch_game(p1.page, "ludo")
+        tv.page.locator('[data-ludo-board="true"]').wait_for(state="visible", timeout=8_000)
+        p1.page.get_by_role("button", name=re.compile(r"roll die", re.I)).first.click()
+        time.sleep(0.3)
+        expect(tv.page.locator('[data-ludo-board="true"] .animate-pulse')).to_have_count(0, timeout=3_000)
+        expect(tv.page.locator('[data-ludo-board="true"] .pawn-ready')).to_have_count(0, timeout=3_000)
 
 

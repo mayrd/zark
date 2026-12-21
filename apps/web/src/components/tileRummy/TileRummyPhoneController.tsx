@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowDownUp,
+  ArrowUpToLine,
   CheckCircle2,
   Download,
-  Layers,
   LayoutGrid,
   Plus,
   Rows3,
@@ -11,23 +11,23 @@ import {
   Sparkles,
   Trophy,
   Undo2,
+  X,
 } from 'lucide-react';
-import {
-  validateTileMeld,
-  type RoomPlayer,
-  type TileRummyState,
-} from '@zark/shared';
+import type { RoomPlayer, TileRummyState } from '@zark/shared';
 import { useSound } from '../../hooks/useSound';
 import { useI18n } from '../../i18n';
-import { TileChip } from './TileChip';
+import { TILE_INK, TILE_SYMBOL, TileChip } from './TileChip';
 
 interface TileRummyPhoneControllerProps {
   tileRummy: TileRummyState;
   currentPlayerId: string | null;
   players: RoomPlayer[];
+  compact?: boolean;
   onDrawTile: () => void;
+  onDiscardTile: (tileId: string) => void;
+  onDrawDiscard: () => void;
   onPlayMeld: (tileIds: string[]) => void;
-  onAddToMeld: (tileId: string, meldId: string, position?: 'start' | 'end') => void;
+  onAddToMeld: (tileIds: string[], meldId: string) => void;
   onReturnTile: (tileId: string, fromMeldId: string) => void;
   onSortRack: (mode: 'color' | 'number') => void;
   onUndoTurn: () => void;
@@ -39,7 +39,10 @@ export function TileRummyPhoneController({
   tileRummy,
   currentPlayerId,
   players,
+  compact = false,
   onDrawTile,
+  onDiscardTile,
+  onDrawDiscard,
   onPlayMeld,
   onAddToMeld,
   onReturnTile,
@@ -64,7 +67,7 @@ export function TileRummyPhoneController({
     [tileRummy.myRack],
   );
 
-  // Drop stale selections whenever the rack changes (draw/undo/meld)
+  // Drop stale selections whenever the rack changes (draw/undo/meld/discard)
   useEffect(() => {
     setSelectedIds((prev) => {
       const next = prev.filter((id) => rackById.has(id));
@@ -73,11 +76,13 @@ export function TileRummyPhoneController({
   }, [rackById]);
 
   const activeSelectedIds = selectedIds.filter((id) => rackById.has(id));
-  const selectedTiles = activeSelectedIds.map((id) => rackById.get(id)!);
-  const meldPreview = useMemo(
-    () => (selectedTiles.length > 0 ? validateTileMeld(selectedTiles) : null),
-    [selectedTiles],
-  );
+  const hasSelection = activeSelectedIds.length > 0;
+  const canDiscardSelected = activeSelectedIds.length === 1;
+
+  const discardPile = tileRummy.discardPile ?? [];
+  const topDiscard = discardPile.length > 0 ? discardPile[discardPile.length - 1] : null;
+  const clearedMeldsCount = tileRummy.clearedMeldsCount ?? 0;
+  const canDrawFromBag = tileRummy.bagCount > 0 || discardPile.length > 1;
 
   const playerMap = new Map(players.map((p) => [p.id, p]));
   const getPlayerLabel = (pid: string | null) => {
@@ -105,33 +110,46 @@ export function TileRummyPhoneController({
   };
 
   const handleAddToMeld = (meldId: string) => {
-    if (activeSelectedIds.length !== 1) return;
+    if (activeSelectedIds.length === 0) return;
     play('card');
-    onAddToMeld(activeSelectedIds[0]!, meldId, 'end');
+    onAddToMeld(activeSelectedIds, meldId);
     setSelectedIds([]);
   };
 
+  const handleDiscardSelected = () => {
+    if (activeSelectedIds.length !== 1) return;
+    play('card');
+    onDiscardTile(activeSelectedIds[0]!);
+    setSelectedIds([]);
+  };
+
+  const handleDiscardChipClick = () => {
+    if (canDiscardSelected) {
+      handleDiscardSelected();
+      return;
+    }
+    if (topDiscard) {
+      play('card');
+      setSelectedIds([]);
+      onDrawDiscard();
+    }
+  };
+
   const canFinish = tileRummy.myRack.length === 0;
-  const previewLabel = meldPreview
-    ? meldPreview.valid
-      ? meldPreview.kind === 'run'
-        ? t.tileRummy.validRun
-        : t.tileRummy.validGroup
-      : t.tileRummy.customMeld
-    : '';
+  const showMeldsCarousel = !(compact && tileRummy.melds.length === 0);
 
   return (
     <div
       data-tile-rummy-phone="true"
-      className="zark-panel flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto rounded-3xl border-2 p-3 backdrop-blur-md"
+      className="zark-panel flex min-h-0 flex-1 flex-col gap-2 overflow-hidden rounded-3xl border-2 p-2.5 backdrop-blur-md"
     >
       {/* Winner Banner */}
       {tileRummy.winnerPlayerId && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border-2 border-[var(--zark-accent)] bg-[var(--zark-accent-soft)] px-3.5 py-2.5">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-2xl border-2 border-[var(--zark-accent)] bg-[var(--zark-accent-soft)] px-3 py-2">
           <div className="flex min-w-0 items-center gap-2">
             <Trophy className="h-5 w-5 shrink-0 text-[var(--zark-accent)]" aria-hidden="true" />
             <div className="min-w-0">
-              <p className="font-display text-base font-bold text-[var(--zark-text)]">
+              <p className="font-display text-sm font-bold text-[var(--zark-text)]">
                 {t.tileRummy.winnerBanner}
               </p>
               <p className="truncate text-xs font-extrabold text-[var(--zark-text)]">
@@ -153,11 +171,11 @@ export function TileRummyPhoneController({
         </div>
       )}
 
-      {/* Turn / Bag Header + Sort & Layout Controls */}
-      <div className="flex flex-wrap items-center justify-between gap-1.5">
-        <div className="flex min-w-0 items-center gap-2">
+      {/* Zone 1: Slim Top Status & Discard Pile Bar */}
+      <div className="flex shrink-0 flex-nowrap items-center justify-between gap-1.5">
+        <div className="flex min-w-0 flex-1 items-center gap-1.5">
           <span
-            className={`rounded-xl px-2.5 py-1 text-xs font-extrabold ${
+            className={`truncate rounded-xl px-2.5 py-1.5 text-xs font-extrabold ${
               isMyTurn
                 ? 'bg-[var(--zark-secondary-soft)] text-[var(--zark-text)] ring-1 ring-[var(--zark-secondary)]'
                 : 'bg-[var(--zark-panel-alt)] text-[var(--zark-text-muted)]'
@@ -167,244 +185,351 @@ export function TileRummyPhoneController({
               ? t.ux.yourTurn
               : `${t.ux.playerTurn}: ${getPlayerLabel(tileRummy.turnPlayerId)}`}
           </span>
-          <span className="inline-flex items-center gap-1 rounded-xl border border-[var(--zark-border)] bg-[var(--zark-panel-alt)] px-2 py-1 font-mono text-xs font-black text-[var(--zark-text)]">
-            <Layers className="h-3.5 w-3.5 text-[var(--zark-accent)]" aria-hidden="true" />
-            <span>{tileRummy.bagCount}</span>
-          </span>
+
+          {clearedMeldsCount > 0 && (
+            <span
+              data-tile-cleared-count="true"
+              aria-label={`${t.tileRummy.clearedSetsLabel}: ${clearedMeldsCount}`}
+              className="inline-flex shrink-0 items-center gap-1 rounded-xl border border-[var(--zark-border)] bg-[var(--zark-panel-alt)] px-2 py-1 font-mono text-xs font-black text-[var(--zark-text)] tabular-nums"
+            >
+              <CheckCircle2
+                className="h-3.5 w-3.5 shrink-0 text-[var(--zark-secondary)]"
+                aria-hidden="true"
+              />
+              <span>{clearedMeldsCount}</span>
+            </span>
+          )}
         </div>
 
-        <div className="flex shrink-0 items-center gap-1">
-          <button
-            type="button"
-            data-tile-sort="color"
-            onClick={() => {
-              play('tap');
-              onSortRack('color');
-            }}
-            className="btn-tactile btn-tactile-surface inline-flex min-h-[48px] items-center gap-1 rounded-xl px-2.5 text-xs font-extrabold"
-          >
-            <ArrowDownUp className="h-3.5 w-3.5 text-[var(--zark-accent)]" aria-hidden="true" />
-            <span>{t.tileRummy.sortColor}</span>
-          </button>
-          <button
-            type="button"
-            data-tile-sort="number"
-            onClick={() => {
-              play('tap');
-              onSortRack('number');
-            }}
-            className="btn-tactile btn-tactile-surface inline-flex min-h-[48px] items-center gap-1 rounded-xl px-2.5 text-xs font-extrabold"
-          >
-            <ArrowDownUp className="h-3.5 w-3.5 text-[var(--zark-secondary)]" aria-hidden="true" />
-            <span>{t.tileRummy.sortNumber}</span>
-          </button>
-          <button
-            type="button"
-            data-tile-layout-toggle="true"
-            aria-label={rackLayout === 'rows' ? t.tileRummy.rackStrip : t.tileRummy.rackRows}
-            onClick={() => {
-              play('tap');
-              setRackLayout((prev) => (prev === 'rows' ? 'strip' : 'rows'));
-            }}
-            className="btn-tactile btn-tactile-surface inline-flex min-h-[48px] min-w-[48px] items-center justify-center rounded-xl px-2 text-xs font-extrabold"
-          >
-            {rackLayout === 'rows' ? (
-              <Rows3 className="h-4 w-4 text-[var(--zark-accent)]" aria-hidden="true" />
-            ) : (
-              <LayoutGrid className="h-4 w-4 text-[var(--zark-accent)]" aria-hidden="true" />
-            )}
-          </button>
-        </div>
+        <button
+          type="button"
+          data-tile-discard-pile="true"
+          disabled={!canDiscardSelected && !topDiscard}
+          onClick={handleDiscardChipClick}
+          aria-label={
+            canDiscardSelected
+              ? t.tileRummy.discardTile
+              : topDiscard
+                ? `${t.tileRummy.takeDiscard} (${topDiscard.isJoker ? '★' : topDiscard.value})`
+                : t.tileRummy.emptyDiscard
+          }
+          className={`btn-tactile inline-flex min-h-[48px] shrink-0 items-center gap-1.5 rounded-xl px-2.5 text-xs font-extrabold disabled:opacity-55 ${
+            canDiscardSelected ? 'btn-tactile-sky' : 'btn-tactile-surface'
+          }`}
+        >
+          {canDiscardSelected ? (
+            <>
+              <ArrowUpToLine className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span className="whitespace-nowrap">+ {t.tileRummy.discardPile}</span>
+            </>
+          ) : topDiscard ? (
+            <>
+              <span className="whitespace-nowrap text-[var(--zark-text-muted)]">
+                {t.tileRummy.discardPile}
+              </span>
+              <span
+                className="inline-flex min-w-[30px] items-center justify-center gap-0.5 rounded-lg border border-[#c7b69d] bg-[#fffaf0] px-1.5 py-0.5 font-mono text-sm font-black leading-none shadow-sm"
+                style={{ color: TILE_INK[topDiscard.color] ?? TILE_INK.black }}
+              >
+                <span className="tabular-nums">
+                  {topDiscard.isJoker ? '★' : topDiscard.value}
+                </span>
+                {!topDiscard.isJoker && (
+                  <span aria-hidden="true" className="text-[9px]">
+                    {TILE_SYMBOL[topDiscard.color] ?? TILE_SYMBOL.black}
+                  </span>
+                )}
+              </span>
+              {discardPile.length > 1 && (
+                <span className="rounded-md bg-black/15 px-1 py-0.5 font-mono text-[10px] font-black tabular-nums">
+                  {discardPile.length}
+                </span>
+              )}
+            </>
+          ) : (
+            <span className="whitespace-nowrap text-[var(--zark-text-muted)]">
+              {t.tileRummy.emptyDiscard}
+            </span>
+          )}
+        </button>
       </div>
 
-      {/* Scrollable Private Rack (overflow-x-auto + justify-start + inner w-max mx-auto prevents clipping at 360px!) */}
-      <div className="space-y-1">
-        <div className="flex items-center justify-between px-1 text-xs font-extrabold text-[var(--zark-text-muted)]">
-          <span>
-            {t.tileRummy.yourRack} ({tileRummy.myRack.length})
-          </span>
-          {activeSelectedIds.length === 0 && (
-            <span className="truncate pl-2 font-semibold">{t.tileRummy.selectTilesHint}</span>
+      {/* Zone 2: Visual Table Melds Carousel (Direct Tap-to-Add when tiles are selected!) */}
+      {showMeldsCarousel && (
+        <div
+          data-tile-melds-carousel="true"
+          className="flex min-h-0 flex-1 flex-col gap-1.5 rounded-2xl border border-[var(--zark-border)] bg-[var(--zark-panel-alt)]/65 p-2"
+        >
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-1 px-0.5">
+            <span className="text-xs font-extrabold text-[var(--zark-text-muted)]">
+              {t.tileRummy.tableMelds} ({tileRummy.melds.length})
+            </span>
+            {tileRummy.melds.length > 0 && (
+              <span
+                className={`truncate text-[11px] font-bold ${
+                  hasSelection ? 'text-[var(--zark-accent)]' : 'text-[var(--zark-text-muted)]'
+                }`}
+              >
+                {hasSelection ? t.tileRummy.tapMeldToAdd : t.tileRummy.tapTileToReturn}
+              </span>
+            )}
+          </div>
+
+          {tileRummy.melds.length === 0 ? (
+            <div className="flex min-h-[58px] flex-1 items-center justify-center rounded-xl border-2 border-dashed border-[var(--zark-border-strong)] px-3 py-2 text-center text-xs font-bold text-[var(--zark-text-muted)]">
+              {t.tileRummy.noMeldsYet}
+            </div>
+          ) : (
+            <div className="flex min-h-0 flex-1 w-full items-center justify-start overflow-x-auto overflow-y-hidden pb-1">
+              <div className="flex w-max flex-nowrap items-stretch gap-2">
+                {tileRummy.melds.map((meld, idx) =>
+                  hasSelection ? (
+                    <button
+                      key={meld.id}
+                      type="button"
+                      data-tile-add-to-meld={meld.id}
+                      aria-label={`${t.tileRummy.meldPrefix} #${idx + 1}: ${t.tileRummy.addHereBadge}`}
+                      onClick={() => handleAddToMeld(meld.id)}
+                      className="btn-tactile flex shrink-0 flex-col gap-1.5 rounded-2xl border-2 border-[var(--zark-accent)] bg-[var(--zark-panel-solid)] p-2 text-left shadow-md ring-2 ring-[var(--zark-accent)]/35 hover:bg-[var(--zark-accent-soft)]"
+                    >
+                      <div className="flex w-full items-center justify-between gap-2 px-0.5">
+                        <span className="font-mono text-[11px] font-bold text-[var(--zark-text-muted)]">
+                          #{idx + 1}
+                        </span>
+                        <span className="inline-flex items-center gap-0.5 rounded-lg bg-[var(--zark-accent)] px-1.5 py-0.5 text-[10px] font-black text-[#1f1305]">
+                          <Plus className="h-3 w-3 shrink-0" aria-hidden="true" />
+                          <span>{t.tileRummy.addHereBadge}</span>
+                        </span>
+                      </div>
+                      <div className="pointer-events-none flex flex-nowrap gap-1">
+                        {meld.tiles.map((tile) => (
+                          <TileChip key={tile.id} tile={tile} size="sm" />
+                        ))}
+                      </div>
+                    </button>
+                  ) : (
+                    <div
+                      key={meld.id}
+                      data-tile-carousel-meld={meld.id}
+                      className="flex shrink-0 flex-col gap-1.5 rounded-2xl border border-[var(--zark-border-strong)] bg-[var(--zark-panel-solid)] p-2 shadow-sm"
+                    >
+                      <span className="px-0.5 font-mono text-[11px] font-bold text-[var(--zark-text-muted)]">
+                        #{idx + 1}
+                      </span>
+                      <div className="flex flex-nowrap gap-1">
+                        {meld.tiles.map((tile) => (
+                          <TileChip
+                            key={tile.id}
+                            tile={tile}
+                            size="sm"
+                            returnable={returnableIds.has(tile.id)}
+                            onClick={() => {
+                              play('tap');
+                              onReturnTile(tile.id, meld.id);
+                            }}
+                          />
+                        ))}
+                      </div>
+                    </div>
+                  ),
+                )}
+              </div>
+            </div>
           )}
+        </div>
+      )}
+
+      {/* Zone 3: Private Tile Rack (lower thumb zone) */}
+      <div className="mt-auto flex shrink-0 flex-col gap-1.5">
+        <div className="flex flex-wrap items-center justify-between gap-1">
+          <div className="min-w-0 px-0.5">
+            {hasSelection ? (
+              <span className="inline-flex items-center rounded-xl border border-[var(--zark-accent)] bg-[var(--zark-accent-soft)] px-2.5 py-1 text-xs font-extrabold text-[var(--zark-text)]">
+                {activeSelectedIds.length} {t.tabletop.selectedCount}
+              </span>
+            ) : (
+              <span className="text-xs font-extrabold text-[var(--zark-text-muted)]">
+                {t.tileRummy.yourRack} ({tileRummy.myRack.length})
+              </span>
+            )}
+          </div>
+
+          <div className="flex shrink-0 items-center gap-1">
+            <button
+              type="button"
+              data-tile-sort="color"
+              onClick={() => {
+                play('tap');
+                onSortRack('color');
+              }}
+              className="btn-tactile btn-tactile-surface inline-flex min-h-[48px] items-center gap-1 rounded-xl px-2.5 text-xs font-extrabold"
+            >
+              <ArrowDownUp className="h-3.5 w-3.5 text-[var(--zark-accent)]" aria-hidden="true" />
+              <span>{t.tileRummy.sortColor}</span>
+            </button>
+            <button
+              type="button"
+              data-tile-sort="number"
+              onClick={() => {
+                play('tap');
+                onSortRack('number');
+              }}
+              className="btn-tactile btn-tactile-surface inline-flex min-h-[48px] items-center gap-1 rounded-xl px-2.5 text-xs font-extrabold"
+            >
+              <ArrowDownUp
+                className="h-3.5 w-3.5 text-[var(--zark-secondary)]"
+                aria-hidden="true"
+              />
+              <span>{t.tileRummy.sortNumber}</span>
+            </button>
+            <button
+              type="button"
+              data-tile-layout-toggle="true"
+              aria-label={rackLayout === 'rows' ? t.tileRummy.rackStrip : t.tileRummy.rackRows}
+              onClick={() => {
+                play('tap');
+                setRackLayout((prev) => (prev === 'rows' ? 'strip' : 'rows'));
+              }}
+              className="btn-tactile btn-tactile-surface inline-flex min-h-[48px] min-w-[48px] items-center justify-center rounded-xl px-2 text-xs font-extrabold"
+            >
+              {rackLayout === 'rows' ? (
+                <Rows3 className="h-4 w-4 text-[var(--zark-accent)]" aria-hidden="true" />
+              ) : (
+                <LayoutGrid className="h-4 w-4 text-[var(--zark-accent)]" aria-hidden="true" />
+              )}
+            </button>
+          </div>
         </div>
 
         <div
           data-tile-rack-scroll="true"
-          className="w-full overflow-x-auto overflow-y-hidden rounded-2xl border-2 border-[var(--zark-border-strong)] bg-[var(--zark-panel-solid)]/90 px-2.5 py-3 flex justify-start"
+          className="flex w-full justify-start overflow-x-auto overflow-y-hidden rounded-2xl border-2 border-[var(--zark-border-strong)] bg-[var(--zark-panel-solid)]/90 px-2.5 py-2.5"
         >
-          <div
-            className={
-              rackLayout === 'rows'
-                ? 'mx-auto grid w-max grid-flow-col grid-rows-2 gap-1.5'
-                : 'mx-auto flex w-max flex-nowrap gap-1.5'
-            }
-          >
-            {tileRummy.myRack.map((tile) => (
-              <TileChip
-                key={tile.id}
-                tile={tile}
-                size="md"
-                selected={activeSelectedIds.includes(tile.id)}
-                onClick={() => toggleSelect(tile.id)}
-              />
-            ))}
-          </div>
-        </div>
-      </div>
-
-      {/* Live Meld Preview & Play/Add Actions */}
-      {activeSelectedIds.length > 0 && (
-        <div className="flex flex-col gap-2 rounded-2xl border-2 border-[var(--zark-border)] bg-[var(--zark-panel-alt)] p-2.5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span
-              className={`inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1 text-xs font-extrabold ${
-                meldPreview?.valid
-                  ? 'bg-[var(--zark-secondary-soft)] text-[var(--zark-text)]'
-                  : 'bg-amber-500/20 text-amber-500'
-              }`}
-            >
-              {meldPreview?.valid && <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />}
-              <span>
-                {activeSelectedIds.length} · {previewLabel}
-              </span>
-            </span>
-
-            <div className="flex flex-wrap items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => setSelectedIds([])}
-                className="btn-tactile btn-tactile-surface min-h-[48px] rounded-xl px-3 text-xs font-extrabold"
-              >
-                {t.tabletop.clearSelection}
-              </button>
-              <button
-                type="button"
-                data-tile-play-meld="true"
-                onClick={handlePlayMeld}
-                className={`btn-tactile inline-flex min-h-[48px] items-center gap-1.5 rounded-xl px-3.5 text-xs font-extrabold ${
-                  meldPreview?.valid ? 'btn-tactile-emerald' : 'btn-tactile-gold'
-                }`}
-              >
-                <Send className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>{t.tileRummy.playMeld}</span>
-              </button>
+          {tileRummy.myRack.length === 0 ? (
+            <div className="mx-auto flex min-h-[54px] items-center justify-center gap-2 px-4 text-sm font-extrabold text-[var(--zark-accent)]">
+              <Trophy className="h-5 w-5 shrink-0" aria-hidden="true" />
+              <span>{t.tileRummy.finishWin}</span>
             </div>
-          </div>
-
-          {activeSelectedIds.length === 1 && tileRummy.melds.length > 0 && (
-            <div className="flex flex-wrap items-center gap-1.5 border-t border-[var(--zark-border)] pt-2">
-              <span className="text-xs font-bold text-[var(--zark-text-muted)]">
-                {t.tileRummy.addToMeld}:
-              </span>
-              {tileRummy.melds.map((meld, idx) => (
-                <button
-                  key={meld.id}
-                  type="button"
-                  data-tile-add-to-meld={meld.id}
-                  onClick={() => handleAddToMeld(meld.id)}
-                  className="btn-tactile btn-tactile-sky inline-flex min-h-[48px] items-center gap-1 rounded-xl px-3 text-xs font-extrabold"
-                >
-                  <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>
-                    {t.tileRummy.meldPrefix} #{idx + 1}
-                  </span>
-                </button>
+          ) : (
+            <div
+              className={
+                rackLayout === 'rows'
+                  ? 'mx-auto grid w-max grid-flow-col grid-rows-2 gap-1.5'
+                  : 'mx-auto flex w-max flex-nowrap gap-1.5'
+              }
+            >
+              {tileRummy.myRack.map((tile) => (
+                <TileChip
+                  key={tile.id}
+                  tile={tile}
+                  size="md"
+                  selected={activeSelectedIds.includes(tile.id)}
+                  onClick={() => toggleSelect(tile.id)}
+                />
               ))}
             </div>
           )}
         </div>
-      )}
+      </div>
 
-      {/* Compact Table Melds Return Strip when in hand-only mode & melds exist */}
-      {tileRummy.melds.length > 0 && (
-        <div className="flex w-full justify-start overflow-x-auto overflow-y-hidden rounded-2xl border border-[var(--zark-border)] bg-[var(--zark-panel-alt)]/60 p-2">
-          <div className="flex w-max flex-nowrap gap-2">
-            {tileRummy.melds.map((meld, idx) => (
-              <div
-                key={meld.id}
-                className={`flex shrink-0 flex-col gap-1 rounded-xl border p-1.5 ${
-                  meld.valid
-                    ? 'border-[var(--zark-secondary)] bg-[var(--zark-panel-solid)]'
-                    : 'border-amber-500/80 bg-[var(--zark-panel-solid)]'
-                }`}
-              >
-                <span className="px-1 font-mono text-[10px] font-bold text-[var(--zark-text-muted)]">
-                  #{idx + 1} ·{' '}
-                  {meld.valid
-                    ? meld.kind === 'run'
-                      ? t.tileRummy.validRun
-                      : t.tileRummy.validGroup
-                    : t.tileRummy.customMeld}
-                </span>
-                <div className="flex flex-nowrap gap-1">
-                  {meld.tiles.map((tile) => (
-                    <TileChip
-                      key={tile.id}
-                      tile={tile}
-                      size="sm"
-                      returnable={returnableIds.has(tile.id)}
-                      onClick={() => {
-                        play('tap');
-                        onReturnTile(tile.id, meld.id);
-                      }}
-                    />
-                  ))}
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
+      {/* Zone 4: Fixed-Height Bottom Sticky Thumb Action Bar */}
+      <div
+        data-tile-thumb-bar="true"
+        className="flex shrink-0 flex-nowrap items-stretch gap-1.5 border-t border-[var(--zark-border)] pt-2"
+      >
+        {hasSelection ? (
+          <>
+            <button
+              type="button"
+              data-tile-play-meld="true"
+              onClick={handlePlayMeld}
+              className="btn-tactile btn-tactile-gold inline-flex min-h-[56px] min-w-0 flex-1 items-center justify-center gap-1.5 rounded-2xl px-2.5 text-xs font-extrabold leading-tight sm:text-sm"
+            >
+              <Send className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span className="truncate">
+                {t.tileRummy.playMeld} ({activeSelectedIds.length})
+              </span>
+            </button>
 
-      {/* Primary Turn Action Row (always unlocked for free-table play) */}
-      <div className="mt-auto grid grid-cols-3 gap-1.5 pt-1">
-        <button
-          type="button"
-          data-tile-draw="true"
-          disabled={tileRummy.bagCount === 0}
-          onClick={() => {
-            play('card');
-            setSelectedIds([]);
-            onDrawTile();
-          }}
-          className="btn-tactile btn-tactile-surface inline-flex min-h-[48px] items-center justify-center gap-1 rounded-2xl px-2 text-xs font-extrabold disabled:opacity-40"
-        >
-          <Download className="h-4 w-4 shrink-0 text-[var(--zark-accent)]" aria-hidden="true" />
-          <span className="truncate">{t.tileRummy.drawTile}</span>
-        </button>
+            <button
+              type="button"
+              data-tile-discard="true"
+              disabled={!canDiscardSelected}
+              onClick={handleDiscardSelected}
+              className="btn-tactile btn-tactile-sky inline-flex min-h-[56px] min-w-[84px] shrink-0 items-center justify-center gap-1 rounded-2xl px-2.5 text-xs font-extrabold leading-tight disabled:opacity-40"
+            >
+              <ArrowUpToLine className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span className="whitespace-nowrap">{t.tileRummy.discardTile}</span>
+            </button>
 
-        <button
-          type="button"
-          data-tile-undo="true"
-          disabled={!tileRummy.canUndoTurn}
-          onClick={() => {
-            play('undo');
-            setSelectedIds([]);
-            onUndoTurn();
-          }}
-          className="btn-tactile btn-tactile-surface inline-flex min-h-[48px] items-center justify-center gap-1 rounded-2xl px-2 text-xs font-extrabold disabled:opacity-40"
-        >
-          <Undo2 className="h-4 w-4 shrink-0 text-[var(--zark-accent)]" aria-hidden="true" />
-          <span className="truncate">{t.tileRummy.undoTurn}</span>
-        </button>
+            <button
+              type="button"
+              aria-label={t.tabletop.clearSelection}
+              title={t.tabletop.clearSelection}
+              onClick={() => {
+                play('tap');
+                setSelectedIds([]);
+              }}
+              className="btn-tactile btn-tactile-surface flex min-h-[56px] min-w-[48px] shrink-0 items-center justify-center rounded-2xl px-2"
+            >
+              <X className="h-5 w-5 shrink-0" aria-hidden="true" />
+            </button>
+          </>
+        ) : (
+          <>
+            <button
+              type="button"
+              data-tile-draw="true"
+              disabled={!canDrawFromBag}
+              onClick={() => {
+                play('card');
+                setSelectedIds([]);
+                onDrawTile();
+              }}
+              className="btn-tactile btn-tactile-gold inline-flex min-h-[56px] min-w-0 flex-1 items-center justify-center gap-1 rounded-2xl px-2 text-xs font-extrabold leading-tight disabled:opacity-40 sm:text-sm"
+            >
+              <Download className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span className="truncate">
+                {t.tileRummy.drawShort} ({tileRummy.bagCount})
+              </span>
+            </button>
 
-        <button
-          type="button"
-          data-tile-end-turn="true"
-          onClick={() => {
-            play(canFinish ? 'win' : 'turn');
-            setSelectedIds([]);
-            onEndTurn();
-          }}
-          className={`btn-tactile inline-flex min-h-[48px] items-center justify-center gap-1 rounded-2xl px-2 text-xs font-extrabold ${
-            canFinish ? 'btn-tactile-gold' : 'btn-tactile-emerald'
-          }`}
-        >
-          {canFinish && <Trophy className="h-4 w-4 shrink-0" aria-hidden="true" />}
-          <span className="truncate">
-            {canFinish ? t.tileRummy.finishWin : t.tileRummy.endTurn}
-          </span>
-        </button>
+            <button
+              type="button"
+              data-tile-undo="true"
+              disabled={!tileRummy.canUndoTurn}
+              aria-label={t.tileRummy.undoTurn}
+              title={t.tileRummy.undoTurn}
+              onClick={() => {
+                play('undo');
+                setSelectedIds([]);
+                onUndoTurn();
+              }}
+              className="btn-tactile btn-tactile-surface inline-flex min-h-[56px] min-w-[56px] shrink-0 flex-col items-center justify-center gap-0.5 rounded-2xl px-2 text-[10px] font-extrabold leading-none disabled:opacity-40"
+            >
+              <Undo2 className="h-4 w-4 shrink-0 text-[var(--zark-accent)]" aria-hidden="true" />
+              <span className="whitespace-nowrap">{t.tileRummy.undoShort}</span>
+            </button>
+
+            <button
+              type="button"
+              data-tile-end-turn="true"
+              onClick={() => {
+                play(canFinish ? 'win' : 'turn');
+                setSelectedIds([]);
+                onEndTurn();
+              }}
+              className={`btn-tactile inline-flex min-h-[56px] min-w-0 flex-1 items-center justify-center gap-1 rounded-2xl px-2 text-xs font-extrabold leading-tight sm:text-sm ${
+                canFinish ? 'btn-tactile-gold' : 'btn-tactile-emerald'
+              }`}
+            >
+              {canFinish && <Trophy className="h-4 w-4 shrink-0" aria-hidden="true" />}
+              <span className="truncate">
+                {canFinish ? t.tileRummy.finishWin : t.tileRummy.endTurnShort}
+              </span>
+            </button>
+          </>
+        )}
       </div>
     </div>
   );

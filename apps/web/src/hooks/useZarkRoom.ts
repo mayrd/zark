@@ -1136,6 +1136,17 @@ export function useZarkRoom() {
     socketRef.current?.emit('tile_rummy:draw_tile', handleTabletopAck);
   }, [handleTabletopAck]);
 
+  const discardTileRummyTile = useCallback(
+    (tileId: string) => {
+      socketRef.current?.emit('tile_rummy:discard_tile', { tileId }, handleTabletopAck);
+    },
+    [handleTabletopAck],
+  );
+
+  const drawTileRummyDiscard = useCallback(() => {
+    socketRef.current?.emit('tile_rummy:draw_discard', handleTabletopAck);
+  }, [handleTabletopAck]);
+
   const playTileRummyMeld = useCallback(
     (tileIds: string[]) => {
       socketRef.current?.emit('tile_rummy:play_meld', { tileIds }, handleTabletopAck);
@@ -1144,10 +1155,11 @@ export function useZarkRoom() {
   );
 
   const addTileRummyToMeld = useCallback(
-    (tileId: string, meldId: string, position?: 'start' | 'end') => {
+    (tileIds: string | string[], meldId: string, position?: 'start' | 'end') => {
+      const normalizedIds = Array.isArray(tileIds) ? tileIds : [tileIds];
       socketRef.current?.emit(
         'tile_rummy:add_to_meld',
-        { tileId, meldId, position },
+        { tileIds: normalizedIds, tileId: normalizedIds[0], meldId, position },
         handleTabletopAck,
       );
     },
@@ -1387,6 +1399,8 @@ export function useZarkRoom() {
     revealWordAgentsCard,
     endWordAgentsTurn,
     drawTileRummyTile,
+    discardTileRummyTile,
+    drawTileRummyDiscard,
     playTileRummyMeld,
     addTileRummyToMeld,
     moveTileRummyTile,

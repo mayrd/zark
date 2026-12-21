@@ -233,10 +233,6 @@ export function LudoBoardSurface({
   const [activeDrag, setActiveDrag] = useState<PawnDragState | null>(null);
 
   const playerMap = useMemo(() => new Map(players.map((p) => [p.id, p])), [players]);
-  const validMoveByPawn = useMemo(
-    () => new Map(ludo.validMoves.map((m) => [m.pawnId, m])),
-    [ludo.validMoves],
-  );
 
   // Active corner & turn resolution (works identically for 0-player Center-Screen & seated matches)
   const resolvedActiveCorner: LudoCorner =
@@ -279,25 +275,6 @@ export function LudoBoardSurface({
     prevWinnerKeyRef.current = winnerKey;
   }, [winnerKey, play]);
 
-  // Bonus Roll callout (suppresses false positives on auto-skipped 0-move rolls)
-  const prevRollNonceRef = useRef<number>(dice.rollNonce);
-  const [autoSkippedRollNonce, setAutoSkippedRollNonce] = useState<number | null>(null);
-
-  useEffect(() => {
-    if (dice.rollNonce !== prevRollNonceRef.current) {
-      prevRollNonceRef.current = dice.rollNonce;
-      setAutoSkippedRollNonce(dice.rollUsed ? dice.rollNonce : null);
-    }
-  }, [dice.rollNonce, dice.rollUsed]);
-
-  const isNewAutoSkippedRoll = dice.rollNonce !== prevRollNonceRef.current && dice.rollUsed;
-  const showBonusRoll =
-    !hasWinner &&
-    dice.activeRollValue === 6 &&
-    !isNewAutoSkippedRoll &&
-    autoSkippedRollNonce !== dice.rollNonce &&
-    (dice.rollUsed || ludo.validMoves.length > 0);
-
   // Captured! callout (strictly compares server timestamp; immune to clock skew & mount replays)
   const lastSeenCaptureAtRef = useRef<number | null>(ludo.lastCapture?.at ?? null);
   const captureTimerRef = useRef<number | null>(null);
@@ -324,6 +301,7 @@ export function LudoBoardSurface({
     }
     if (captureAt !== lastSeenCaptureAtRef.current) {
       lastSeenCaptureAtRef.current = captureAt;
+      play('capture');
       setShowCapturedBanner(true);
       if (captureTimerRef.current !== null) {
         window.clearTimeout(captureTimerRef.current);
@@ -333,11 +311,10 @@ export function LudoBoardSurface({
         setShowCapturedBanner(false);
       }, 3500);
     }
-  }, [ludo.lastCapture?.at]);
+  }, [ludo.lastCapture?.at, play]);
 
   // Monotonic pawn & proportional center-die scaling across full 75%..200% range
   const dieValue = dice.dice[0]?.value ?? 1;
-  const activeRoll = dice.rollUsed ? null : dice.activeRollValue;
   const clampedItemScale = Math.max(0.75, Math.min(2.0, itemScale));
   const pawnScale = Number((0.35 + 0.65 * clampedItemScale).toFixed(3));
   const centerDieCqw = Number(
@@ -423,8 +400,7 @@ export function LudoBoardSurface({
     if (cancelled) return;
 
     if (!drag.moved) {
-      const move = validMoveByPawn.get(drag.pawn.id);
-      play(move?.willCapture ? 'capture' : 'pawn');
+      play('pawn');
       if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
         navigator.vibrate?.(16);
       }
@@ -438,23 +414,6 @@ export function LudoBoardSurface({
         navigator.vibrate?.(14);
       }
       onDragPawn(drag.pawn.id, drag.nearestSlot);
-    }
-  };
-
-  const handleTargetSlotTap = (targetPos: LudoPosition, corner?: LudoCorner) => {
-    const matching = ludo.validMoves.find((m) => {
-      if (!ludoPositionsEqual(m.target, targetPos)) return false;
-      if (corner !== undefined) {
-        return ludo.pawns.find((p) => p.id === m.pawnId)?.corner === corner;
-      }
-      return true;
-    });
-    if (matching) {
-      play(matching.willCapture ? 'capture' : 'pawn');
-      if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
-        navigator.vibrate?.(16);
-      }
-      onMovePawn(matching.pawnId);
     }
   };
 
@@ -509,12 +468,6 @@ export function LudoBoardSurface({
                 <span>
                   {t.assisted.turn}: {activeTurnLabel}
                 </span>
-              </span>
-            )}
-
-            {activeRoll !== null && ludo.validMoves.length === 0 && !hasWinner && (
-              <span className="rounded-2xl border-2 border-[var(--zark-accent)] bg-[var(--zark-accent-soft)] px-3.5 py-2 text-sm font-bold text-[var(--zark-text)]">
-                {t.board.noValidMoves}
               </span>
             )}
           </div>
@@ -587,12 +540,6 @@ export function LudoBoardSurface({
               {t.assisted.turn}: {activeTurnLabel}
             </span>
           </span>
-
-          {activeRoll !== null && ludo.validMoves.length === 0 && (
-            <span className="rounded-full border-2 border-[var(--zark-accent)] bg-[var(--zark-panel-solid)] px-3.5 py-1.5 text-sm font-bold text-[var(--zark-text)] shadow-md">
-              {t.board.noValidMoves}
-            </span>
-          )}
         </div>
       )}
 
@@ -657,31 +604,20 @@ export function LudoBoardSurface({
             : 'relative flex min-h-0 flex-1 flex-col items-center justify-center p-2 sm:p-3'
         }
       >
-        {/* Non-Blocking Expressive Callouts (Captured! / Rolled 6! Bonus Roll!) */}
-        {!hideControls && (showCapturedBanner || showBonusRoll) && (
+        {/* Non-Blocking Post-Capture Callout */}
+        {!hideControls && showCapturedBanner && (
           <div
             role="status"
             aria-live="polite"
             className="pointer-events-none absolute left-1/2 top-2 z-40 flex -translate-x-1/2 flex-wrap items-center justify-center gap-2"
           >
-            {showCapturedBanner && (
-              <span
-                data-ludo-callout="captured"
-                className="inline-flex items-center gap-1.5 rounded-full border-2 border-[#fda4af] bg-[#be123c] px-4 py-1.5 text-[clamp(0.8rem,1.3vw,1rem)] font-extrabold text-white shadow-xl"
-              >
-                <Swords className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>{t.ux.capturedBanner}</span>
-              </span>
-            )}
-            {showBonusRoll && (
-              <span
-                data-ludo-callout="bonus"
-                className="inline-flex items-center gap-1.5 rounded-full border-2 border-[#6ee7b7] bg-[#047857] px-4 py-1.5 text-[clamp(0.8rem,1.3vw,1rem)] font-extrabold text-white shadow-xl"
-              >
-                <Sparkles className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>{t.ux.bonusRollBanner}</span>
-              </span>
-            )}
+            <span
+              data-ludo-callout="captured"
+              className="inline-flex items-center gap-1.5 rounded-full border-2 border-[#fda4af] bg-[#be123c] px-4 py-1.5 text-[clamp(0.8rem,1.3vw,1rem)] font-extrabold text-white shadow-xl"
+            >
+              <Swords className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>{t.ux.capturedBanner}</span>
+            </span>
           </div>
         )}
 
@@ -792,9 +728,6 @@ export function LudoBoardSurface({
               const startMeta = LUDO_CORNER_META.find((m) => m.startTrackIndex === index);
               const startColors = startMeta ? LUDO_CORNER_STYLE[startMeta.corner] : null;
               const targetPos: LudoPosition = { kind: 'track', index };
-              const isValidTarget = ludo.validMoves.some((m) =>
-                ludoPositionsEqual(m.target, targetPos),
-              );
               const isDragTarget = Boolean(
                 activeDrag?.nearestSlot && ludoPositionsEqual(activeDrag.nearestSlot, targetPos),
               );
@@ -802,22 +735,19 @@ export function LudoBoardSurface({
               const wellStyle = {
                 left: `${x}%`,
                 top: `${y}%`,
-                borderColor:
-                  isDragTarget || isValidTarget
-                    ? activeCornerColors.fill
-                    : startColors
-                      ? startColors.border
-                      : 'var(--zark-board-well-border)',
-                backgroundColor:
-                  isDragTarget || isValidTarget
-                    ? `${activeCornerColors.fill}44`
-                    : startColors
-                      ? startColors.pillBg
-                      : 'var(--zark-board-well)',
-                boxShadow:
-                  isDragTarget || isValidTarget
-                    ? `0 0 18px ${activeCornerColors.glow}, inset 0 1px 3px rgba(255,255,255,0.5)`
-                    : 'inset 0 2px 4px rgba(0,0,0,0.16)',
+                borderColor: isDragTarget
+                  ? activeCornerColors.fill
+                  : startColors
+                    ? startColors.border
+                    : 'var(--zark-board-well-border)',
+                backgroundColor: isDragTarget
+                  ? `${activeCornerColors.fill}44`
+                  : startColors
+                    ? startColors.pillBg
+                    : 'var(--zark-board-well)',
+                boxShadow: isDragTarget
+                  ? `0 0 18px ${activeCornerColors.glow}, inset 0 1px 3px rgba(255,255,255,0.5)`
+                  : 'inset 0 2px 4px rgba(0,0,0,0.16)',
               };
 
               const arrowContent = startMeta ? (
@@ -834,28 +764,11 @@ export function LudoBoardSurface({
                 </span>
               ) : null;
 
-              if (isValidTarget && !hideControls) {
-                return (
-                  <button
-                    key={`track_${index}`}
-                    type="button"
-                    aria-label={`${t.board.statusTrack} #${index + 1}`}
-                    onClick={() => handleTargetSlotTap(targetPos)}
-                    className="absolute flex h-[6.8%] w-[6.8%] -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border-2 animate-pulse transition-all"
-                    style={wellStyle}
-                  >
-                    {arrowContent}
-                  </button>
-                );
-              }
-
               return (
                 <div
                   key={`track_${index}`}
                   aria-hidden="true"
-                  className={`pointer-events-none absolute flex h-[6.8%] w-[6.8%] -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 transition-all ${
-                    isValidTarget ? 'animate-pulse' : ''
-                  }`}
+                  className="pointer-events-none absolute flex h-[6.8%] w-[6.8%] -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 transition-all"
                   style={wellStyle}
                 >
                   {arrowContent}
@@ -896,11 +809,6 @@ export function LudoBoardSurface({
               return LUDO_FINISH_COORDS[meta.corner].map((coord, slot) => {
                 const { x, y } = cellCenterPct(coord.col, coord.row);
                 const targetPos: LudoPosition = { kind: 'finish', slot };
-                const isValidTarget = ludo.validMoves.some(
-                  (m) =>
-                    ludoPositionsEqual(m.target, targetPos) &&
-                    ludo.pawns.find((p) => p.id === m.pawnId)?.corner === meta.corner,
-                );
                 const isDragTarget = Boolean(
                   activeDrag?.pawn.corner === meta.corner &&
                     activeDrag.nearestSlot &&
@@ -910,35 +818,18 @@ export function LudoBoardSurface({
                 const finishStyle = {
                   left: `${x}%`,
                   top: `${y}%`,
-                  borderColor: isDragTarget || isValidTarget ? '#ffffff' : cStyle.border,
+                  borderColor: isDragTarget ? '#ffffff' : cStyle.border,
                   backgroundColor: cStyle.pillBg,
                   color: cStyle.pillText,
                   fontSize: 'clamp(9px, 2.1cqw, 16px)',
-                  boxShadow: isValidTarget ? `0 0 18px ${cStyle.glow}` : undefined,
+                  boxShadow: isDragTarget ? `0 0 18px ${cStyle.glow}` : undefined,
                 };
-
-                if (isValidTarget && !hideControls) {
-                  return (
-                    <button
-                      key={`finish_${meta.corner}_${slot}`}
-                      type="button"
-                      aria-label={`${getLudoCornerLabel(meta.corner, t)} ${t.board.statusFinish} #${slot + 1}`}
-                      onClick={() => handleTargetSlotTap(targetPos, meta.corner)}
-                      className="font-display absolute flex h-[6.5%] w-[6.5%] -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border-2 font-black animate-pulse transition-all"
-                      style={finishStyle}
-                    >
-                      {slot + 1}
-                    </button>
-                  );
-                }
 
                 return (
                   <div
                     key={`finish_${meta.corner}_${slot}`}
                     aria-hidden="true"
-                    className={`font-display pointer-events-none absolute flex h-[6.5%] w-[6.5%] -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 font-black transition-all ${
-                      isValidTarget ? 'animate-pulse' : ''
-                    }`}
+                    className="font-display pointer-events-none absolute flex h-[6.5%] w-[6.5%] -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 font-black transition-all"
                     style={finishStyle}
                   >
                     {slot + 1}
@@ -967,7 +858,6 @@ export function LudoBoardSurface({
             {ludo.pawns.map((pawn) => {
               const cStyle = LUDO_CORNER_STYLE[pawn.corner];
               const isDraggingThis = activeDrag?.pawn.id === pawn.id && activeDrag.moved;
-              const validMove = validMoveByPawn.get(pawn.id);
 
               const coord = getLudoCoord(pawn.corner, pawn.pos);
               const posPct = isDraggingThis
@@ -975,11 +865,7 @@ export function LudoBoardSurface({
                 : cellCenterPct(coord.col, coord.row);
 
               const pawnClassName = `font-display absolute flex h-[7.6%] w-[7.6%] touch-none items-center justify-center rounded-full border-2 font-black ${
-                isDraggingThis
-                  ? 'z-50 cursor-grabbing'
-                  : validMove
-                    ? 'pawn-ready z-30 cursor-pointer'
-                    : 'z-20 cursor-grab'
+                isDraggingThis ? 'z-50 cursor-grabbing' : 'z-20 cursor-grab'
               }`;
               const pawnStyle = {
                 left: `${posPct.x}%`,
@@ -987,14 +873,11 @@ export function LudoBoardSurface({
                 background: cStyle.pawnGradient,
                 color: cStyle.pawnText,
                 fontSize: `clamp(10px, ${(2.25 * pawnScale).toFixed(2)}cqw, 24px)`,
-                borderColor: validMove || isDraggingThis ? '#fffbeb' : '#1c140f',
-                boxShadow:
-                  validMove || isDraggingThis
-                    ? `0 6px 14px rgba(0,0,0,0.45), 0 0 0 3px ${cStyle.light}, 0 0 20px ${cStyle.glow}`
-                    : '0 5px 9px rgba(0,0,0,0.45), inset 0 2px 3px rgba(255,255,255,0.45)',
-                transform: `translate(-50%, -50%) scale(${
-                  (isDraggingThis ? 1.18 : validMove ? 1.1 : 1) * pawnScale
-                })`,
+                borderColor: isDraggingThis ? '#fffbeb' : '#1c140f',
+                boxShadow: isDraggingThis
+                  ? `0 6px 14px rgba(0,0,0,0.45), 0 0 0 3px ${cStyle.light}, 0 0 20px ${cStyle.glow}`
+                  : '0 5px 9px rgba(0,0,0,0.45), inset 0 2px 3px rgba(255,255,255,0.45)',
+                transform: `translate(-50%, -50%) scale(${(isDraggingThis ? 1.18 : 1) * pawnScale})`,
                 transition: isDraggingThis
                   ? 'none'
                   : 'left 240ms cubic-bezier(0.22, 1, 0.36, 1), top 240ms cubic-bezier(0.22, 1, 0.36, 1), transform 180ms ease-out',
@@ -1042,9 +925,9 @@ export function LudoBoardSurface({
                   onPointerUp={(e) => finishPawnPointer(e, false)}
                   onPointerCancel={(e) => finishPawnPointer(e, true)}
                   onKeyDown={(e: KeyboardEvent<HTMLButtonElement>) => {
-                    if ((e.key === 'Enter' || e.key === ' ') && validMove) {
+                    if (e.key === 'Enter' || e.key === ' ') {
                       e.preventDefault();
-                      play(validMove.willCapture ? 'capture' : 'pawn');
+                      play('pawn');
                       if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
                         navigator.vibrate?.(16);
                       }

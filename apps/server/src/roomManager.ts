@@ -1076,6 +1076,33 @@ export class RoomManager {
     return { code: ctx.room.code, result };
   }
 
+  discardTileRummyTile(
+    socketId: string,
+    tileId: string,
+  ): { code?: string; result: TabletopActionResponse } {
+    const ctx = this.resolveRoom(socketId);
+    if (!ctx) return { result: { ok: false, error: 'NOT_IN_ROOM' } };
+
+    const result = ctx.room.tabletop.discardTileRummyTile(ctx.binding.playerId ?? null, tileId);
+    if (result.ok) {
+      ctx.room.updatedAt = Date.now();
+      this.persistRoom(ctx.room);
+    }
+    return { code: ctx.room.code, result };
+  }
+
+  drawTileRummyDiscard(socketId: string): { code?: string; result: TabletopActionResponse } {
+    const ctx = this.resolveRoom(socketId);
+    if (!ctx) return { result: { ok: false, error: 'NOT_IN_ROOM' } };
+
+    const result = ctx.room.tabletop.drawTileRummyDiscard(ctx.binding.playerId ?? null);
+    if (result.ok) {
+      ctx.room.updatedAt = Date.now();
+      this.persistRoom(ctx.room);
+    }
+    return { code: ctx.room.code, result };
+  }
+
   playTileRummyMeld(
     socketId: string,
     tileIds: string[],
@@ -1093,7 +1120,7 @@ export class RoomManager {
 
   addTileRummyToMeld(
     socketId: string,
-    tileId: string,
+    tileIds: string | string[],
     meldId: string,
     position?: 'start' | 'end',
   ): { code?: string; result: TabletopActionResponse } {
@@ -1102,7 +1129,7 @@ export class RoomManager {
 
     const result = ctx.room.tabletop.addTileRummyToMeld(
       ctx.binding.playerId ?? null,
-      tileId,
+      tileIds,
       meldId,
       position,
     );
