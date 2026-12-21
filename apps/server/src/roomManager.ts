@@ -1230,6 +1230,113 @@ export class RoomManager {
     return { code: ctx.room.code, result, roomChanged };
   }
 
+  skyjoFlipCard(
+    socketId: string,
+    slotIndex: number,
+  ): { code?: string; result: TabletopActionResponse; roomChanged?: boolean } {
+    const ctx = this.resolveRoom(socketId);
+    if (!ctx) return { result: { ok: false, error: 'NOT_IN_ROOM' } };
+
+    const wasFinished = Boolean(ctx.room.tabletop.getSkyjoWinnerInfo()?.finished);
+    const result = ctx.room.tabletop.skyjoFlipCard(ctx.binding.playerId ?? null, slotIndex);
+    let roomChanged = false;
+    if (result.ok) {
+      if (!wasFinished) {
+        roomChanged = this.maybeAutoRecordSkyjoWinner(ctx.room);
+      }
+      ctx.room.updatedAt = Date.now();
+      this.persistRoom(ctx.room);
+    }
+    return { code: ctx.room.code, result, roomChanged };
+  }
+
+  skyjoDrawPile(socketId: string): { code?: string; result: TabletopActionResponse } {
+    const ctx = this.resolveRoom(socketId);
+    if (!ctx) return { result: { ok: false, error: 'NOT_IN_ROOM' } };
+
+    const result = ctx.room.tabletop.skyjoDrawPile(ctx.binding.playerId ?? null);
+    if (result.ok) {
+      ctx.room.updatedAt = Date.now();
+      this.persistRoom(ctx.room);
+    }
+    return { code: ctx.room.code, result };
+  }
+
+  skyjoTakeDiscard(socketId: string): { code?: string; result: TabletopActionResponse } {
+    const ctx = this.resolveRoom(socketId);
+    if (!ctx) return { result: { ok: false, error: 'NOT_IN_ROOM' } };
+
+    const result = ctx.room.tabletop.skyjoTakeDiscard(ctx.binding.playerId ?? null);
+    if (result.ok) {
+      ctx.room.updatedAt = Date.now();
+      this.persistRoom(ctx.room);
+    }
+    return { code: ctx.room.code, result };
+  }
+
+  skyjoSwapSlot(
+    socketId: string,
+    slotIndex: number,
+  ): { code?: string; result: TabletopActionResponse; roomChanged?: boolean } {
+    const ctx = this.resolveRoom(socketId);
+    if (!ctx) return { result: { ok: false, error: 'NOT_IN_ROOM' } };
+
+    const wasFinished = Boolean(ctx.room.tabletop.getSkyjoWinnerInfo()?.finished);
+    const result = ctx.room.tabletop.skyjoSwapSlot(ctx.binding.playerId ?? null, slotIndex);
+    let roomChanged = false;
+    if (result.ok) {
+      if (!wasFinished) {
+        roomChanged = this.maybeAutoRecordSkyjoWinner(ctx.room);
+      }
+      ctx.room.updatedAt = Date.now();
+      this.persistRoom(ctx.room);
+    }
+    return { code: ctx.room.code, result, roomChanged };
+  }
+
+  skyjoDiscardHeld(
+    socketId: string,
+  ): { code?: string; result: TabletopActionResponse; roomChanged?: boolean } {
+    const ctx = this.resolveRoom(socketId);
+    if (!ctx) return { result: { ok: false, error: 'NOT_IN_ROOM' } };
+
+    const wasFinished = Boolean(ctx.room.tabletop.getSkyjoWinnerInfo()?.finished);
+    const result = ctx.room.tabletop.skyjoDiscardHeld(ctx.binding.playerId ?? null);
+    let roomChanged = false;
+    if (result.ok) {
+      if (!wasFinished) {
+        roomChanged = this.maybeAutoRecordSkyjoWinner(ctx.room);
+      }
+      ctx.room.updatedAt = Date.now();
+      this.persistRoom(ctx.room);
+    }
+    return { code: ctx.room.code, result, roomChanged };
+  }
+
+  skyjoCancelHeld(socketId: string): { code?: string; result: TabletopActionResponse } {
+    const ctx = this.resolveRoom(socketId);
+    if (!ctx) return { result: { ok: false, error: 'NOT_IN_ROOM' } };
+
+    const result = ctx.room.tabletop.skyjoCancelHeld(ctx.binding.playerId ?? null);
+    if (result.ok) {
+      ctx.room.updatedAt = Date.now();
+      this.persistRoom(ctx.room);
+    }
+    return { code: ctx.room.code, result };
+  }
+
+  skyjoNextRound(socketId: string): { code?: string; result: TabletopActionResponse } {
+    const ctx = this.resolveRoom(socketId);
+    if (!ctx) return { result: { ok: false, error: 'NOT_IN_ROOM' } };
+
+    const result = ctx.room.tabletop.skyjoNextRound();
+    if (result.ok) {
+      ctx.room.updatedAt = Date.now();
+      this.persistRoom(ctx.room);
+    }
+    return { code: ctx.room.code, result };
+  }
+
   shuffleDeck(socketId: string): { code?: string; result: TabletopActionResponse } {
     const ctx = this.resolveRoom(socketId);
     if (!ctx) return { result: { ok: false, error: 'NOT_IN_ROOM' } };
@@ -1909,6 +2016,34 @@ export class RoomManager {
       .sort((a, b) => b.score - a.score);
 
     this.appendRoomHistoryEntry(room, winnerPlayer?.name ?? null, standings);
+    return true;
+  }
+
+  private maybeAutoRecordSkyjoWinner(room: InternalRoom): boolean {
+    const info = room.tabletop.getSkyjoWinnerInfo();
+    if (!info || !info.finished || info.winnerPlayerIds.length === 0) return false;
+    const outcomeKey = `skyjo:${room.tabletop.getRoundNumber()}:${info.winnerPlayerIds.join(',')}`;
+    if (room.lastRecordedOutcomeKey === outcomeKey) return false;
+    room.lastRecordedOutcomeKey = outcomeKey;
+
+    const order = Object.keys(info.totalScores);
+    const standings: SessionStanding[] = order
+      .map((pid) => {
+        const player = room.players.get(pid);
+        return {
+          playerId: player?.id ?? null,
+          name: player?.name ?? (pid === 'solo' ? 'Solo' : pid),
+          score: info.totalScores[pid] ?? 0,
+          accentId: player?.accentId,
+        };
+      })
+      .sort((a, b) => a.score - b.score);
+
+    const winnerName = info.winnerPlayerIds
+      .map((pid) => room.players.get(pid)?.name ?? (pid === 'solo' ? 'Solo' : pid))
+      .join(' & ');
+
+    this.appendRoomHistoryEntry(room, winnerName || null, standings);
     return true;
   }
 

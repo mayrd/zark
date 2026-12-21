@@ -748,6 +748,72 @@ export async function createZarkApp(config: ServerConfig): Promise<ZarkApp> {
       ack?.(result);
     });
 
+    socket.on('skyjo:flip_card', (payload, ack) => {
+      const { code, result, roomChanged } = roomManager.skyjoFlipCard(
+        socket.id,
+        payload.slotIndex,
+      );
+      if (result.ok && code) {
+        if (roomChanged) {
+          const room = roomManager.getPublicState(code);
+          if (room) io.to(code).emit('room:state', room);
+        }
+        broadcastTabletop(code);
+      }
+      ack?.(result);
+    });
+
+    socket.on('skyjo:draw_pile', (ack) => {
+      const { code, result } = roomManager.skyjoDrawPile(socket.id);
+      if (result.ok && code) broadcastTabletop(code);
+      ack?.(result);
+    });
+
+    socket.on('skyjo:take_discard', (ack) => {
+      const { code, result } = roomManager.skyjoTakeDiscard(socket.id);
+      if (result.ok && code) broadcastTabletop(code);
+      ack?.(result);
+    });
+
+    socket.on('skyjo:swap_slot', (payload, ack) => {
+      const { code, result, roomChanged } = roomManager.skyjoSwapSlot(
+        socket.id,
+        payload.slotIndex,
+      );
+      if (result.ok && code) {
+        if (roomChanged) {
+          const room = roomManager.getPublicState(code);
+          if (room) io.to(code).emit('room:state', room);
+        }
+        broadcastTabletop(code);
+      }
+      ack?.(result);
+    });
+
+    socket.on('skyjo:discard_held', (ack) => {
+      const { code, result, roomChanged } = roomManager.skyjoDiscardHeld(socket.id);
+      if (result.ok && code) {
+        if (roomChanged) {
+          const room = roomManager.getPublicState(code);
+          if (room) io.to(code).emit('room:state', room);
+        }
+        broadcastTabletop(code);
+      }
+      ack?.(result);
+    });
+
+    socket.on('skyjo:cancel_held', (ack) => {
+      const { code, result } = roomManager.skyjoCancelHeld(socket.id);
+      if (result.ok && code) broadcastTabletop(code);
+      ack?.(result);
+    });
+
+    socket.on('skyjo:next_round', (ack) => {
+      const { code, result } = roomManager.skyjoNextRound(socket.id);
+      if (result.ok && code) broadcastTabletop(code);
+      ack?.(result);
+    });
+
     socket.on('disconnect', () => {
       clearSocketAim(socket.id);
       const detached = roomManager.detachSocket(socket.id);

@@ -1203,6 +1203,40 @@ export function useZarkRoom() {
     socketRef.current?.emit('tile_rummy:end_turn', handleTabletopAck);
   }, [handleTabletopAck]);
 
+  const skyjoFlipCard = useCallback(
+    (slotIndex: number) => {
+      socketRef.current?.emit('skyjo:flip_card', { slotIndex }, handleTabletopAck);
+    },
+    [handleTabletopAck],
+  );
+
+  const skyjoDrawPile = useCallback(() => {
+    socketRef.current?.emit('skyjo:draw_pile', handleTabletopAck);
+  }, [handleTabletopAck]);
+
+  const skyjoTakeDiscard = useCallback(() => {
+    socketRef.current?.emit('skyjo:take_discard', handleTabletopAck);
+  }, [handleTabletopAck]);
+
+  const skyjoSwapSlot = useCallback(
+    (slotIndex: number) => {
+      socketRef.current?.emit('skyjo:swap_slot', { slotIndex }, handleTabletopAck);
+    },
+    [handleTabletopAck],
+  );
+
+  const skyjoDiscardHeld = useCallback(() => {
+    socketRef.current?.emit('skyjo:discard_held', handleTabletopAck);
+  }, [handleTabletopAck]);
+
+  const skyjoCancelHeld = useCallback(() => {
+    socketRef.current?.emit('skyjo:cancel_held', handleTabletopAck);
+  }, [handleTabletopAck]);
+
+  const skyjoNextRound = useCallback(() => {
+    socketRef.current?.emit('skyjo:next_round', handleTabletopAck);
+  }, [handleTabletopAck]);
+
   // --- Phase 3 Saved Games & Game-Night History Actions ---
 
   const saveGame = useCallback((label: string): Promise<boolean> => {
@@ -1309,6 +1343,7 @@ export function useZarkRoom() {
         tabletop.yahtzee !== null ||
         tabletop.wordAgents !== null ||
         tabletop.tileRummy !== null ||
+        tabletop.skyjo !== null ||
         tabletop.communityCards.length > 0 ||
         tabletop.drawPileCount > 0 ||
         tabletop.myHand.length > 0 ||
@@ -1408,6 +1443,13 @@ export function useZarkRoom() {
     sortTileRummyRack,
     undoTileRummyTurn,
     endTileRummyTurn,
+    skyjoFlipCard,
+    skyjoDrawPile,
+    skyjoTakeDiscard,
+    skyjoSwapSlot,
+    skyjoDiscardHeld,
+    skyjoCancelHeld,
+    skyjoNextRound,
     getJoinUrl,
   };
 }

@@ -276,6 +276,28 @@ export interface TranslationDict {
     drawShort: string;
     endTurnShort: string;
   };
+  skyjo: {
+    phaseSetup: string;
+    phaseFinalTurns: string;
+    phaseRoundOver: string;
+    phaseMatchOver: string;
+    setupProgress: string;
+    setupFlipHint: string;
+    waitingOthersSetup: string;
+    drawPile: string;
+    discardPile: string;
+    takeCard: string;
+    holdingBadge: string;
+    swapPrompt: string;
+    discardAndFlip: string;
+    putBack: string;
+    flipAfterDiscardPrompt: string;
+    roundEnderBadge: string;
+    doubledBadge: string;
+    matchWinnerBanner: string;
+    nextRound: string;
+    newMatch: string;
+  };
   zones: Record<
     'draw' | 'discard' | 'flop' | 'turn' | 'river' | 'pot' | 'blind' | 'trump' | 'trick' | 'melds',
     string

@@ -207,6 +207,11 @@ export const en: TranslationDict = {
       description:
         '106 colorful numbered tiles + Jokers with scrollable rack, meld badges & Turn Undo.',
     },
+    skyjo: {
+      title: 'Skyjo',
+      description:
+        '150-card 4×3 grid classic (-2 to 12): swap cards, clear matching columns & chase the lowest score.',
+    },
     'color-match': {
       title: 'Color Match',
       description: '108-card UNO-style deck with Skip, Reverse, +2, Wild & +4 action cards.',
@@ -349,6 +354,28 @@ export const en: TranslationDict = {
     undoShort: 'Undo',
     drawShort: 'Draw',
     endTurnShort: 'End Turn',
+  },
+  skyjo: {
+    phaseSetup: 'Flip 2 cards to start',
+    phaseFinalTurns: 'Final Turn!',
+    phaseRoundOver: 'Round Complete',
+    phaseMatchOver: 'Match Over!',
+    setupProgress: 'Flipped',
+    setupFlipHint: 'Tap any 2 face-down cards on your grid to begin.',
+    waitingOthersSetup: '2/2 flipped — waiting for others…',
+    drawPile: 'Draw Pile',
+    discardPile: 'Discard',
+    takeCard: 'Take',
+    holdingBadge: 'holding',
+    swapPrompt: 'Tap any card on your grid to swap:',
+    discardAndFlip: 'Discard & Flip',
+    putBack: 'Put Back',
+    flipAfterDiscardPrompt: 'Now tap any face-down card on your grid to flip it.',
+    roundEnderBadge: 'Out',
+    doubledBadge: '×2',
+    matchWinnerBanner: 'Skyjo Winner!',
+    nextRound: 'Next Round',
+    newMatch: 'New Match',
   },
   zones: {
     draw: 'Draw',

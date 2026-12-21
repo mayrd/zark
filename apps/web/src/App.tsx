@@ -96,7 +96,8 @@ export function App() {
     activeGameId === 'ludo' ||
     activeGameId === 'yahtzee' ||
     activeGameId === 'word-agents' ||
-    activeGameId === 'tile-rummy';
+    activeGameId === 'tile-rummy' ||
+    activeGameId === 'skyjo';
   const viewKey = !zark.room ? 'start' : `${zark.room.code}:${zark.room.phase}`;
 
   // Apply room-synced TV Display settings onto Center Screen / Passive TV clients
@@ -676,6 +677,13 @@ export function App() {
                 onSortTileRummyRack={zark.sortTileRummyRack}
                 onUndoTileRummyTurn={zark.undoTileRummyTurn}
                 onEndTileRummyTurn={zark.endTileRummyTurn}
+                onSkyjoFlipCard={zark.skyjoFlipCard}
+                onSkyjoDrawPile={zark.skyjoDrawPile}
+                onSkyjoTakeDiscard={zark.skyjoTakeDiscard}
+                onSkyjoSwapSlot={zark.skyjoSwapSlot}
+                onSkyjoDiscardHeld={zark.skyjoDiscardHeld}
+                onSkyjoCancelHeld={zark.skyjoCancelHeld}
+                onSkyjoNextRound={zark.skyjoNextRound}
               />
             )}
           </main>

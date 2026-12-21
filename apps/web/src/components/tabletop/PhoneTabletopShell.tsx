@@ -25,6 +25,8 @@ import { PhoneTvDealerSheet } from '../PhoneTvDealerSheet';
 import { PokerChipTray } from '../PokerChipTray';
 import { PrivateHandTray } from '../PrivateHandTray';
 import { ScoreboardDrawer } from '../ScoreboardDrawer';
+import { SkyjoBoardSurface } from '../skyjo/SkyjoBoardSurface';
+import { SkyjoPhoneController } from '../skyjo/SkyjoPhoneController';
 import { TileRummyBoardSurface } from '../tileRummy/TileRummyBoardSurface';
 import { TileRummyPhoneController } from '../tileRummy/TileRummyPhoneController';
 import { WordAgentsBoardSurface } from '../wordAgents/WordAgentsBoardSurface';
@@ -47,6 +49,7 @@ export interface PhoneTabletopShellProps {
   isYahtzeeMode: boolean;
   isWordAgentsMode: boolean;
   isTileRummyMode: boolean;
+  isSkyjoMode: boolean;
   isPhonesOnly: boolean;
   isCompactLandscape: boolean;
   phoneViewMode: PhoneViewMode;
@@ -139,6 +142,13 @@ export interface PhoneTabletopShellProps {
   onSortTileRummyRack: (mode: 'color' | 'number') => void;
   onUndoTileRummyTurn: () => void;
   onEndTileRummyTurn: () => void;
+  onSkyjoFlipCard: (slotIndex: number) => void;
+  onSkyjoDrawPile: () => void;
+  onSkyjoTakeDiscard: () => void;
+  onSkyjoSwapSlot: (slotIndex: number) => void;
+  onSkyjoDiscardHeld: () => void;
+  onSkyjoCancelHeld: () => void;
+  onSkyjoNextRound: () => void;
   onNotifyInfo: (msg: string) => void;
   play: (effect: SoundEffectName) => void;
 }
@@ -155,6 +165,7 @@ export function PhoneTabletopShell({
   isYahtzeeMode,
   isWordAgentsMode,
   isTileRummyMode,
+  isSkyjoMode,
   isPhonesOnly,
   isCompactLandscape,
   phoneViewMode,
@@ -237,12 +248,20 @@ export function PhoneTabletopShell({
   onSortTileRummyRack,
   onUndoTileRummyTurn,
   onEndTileRummyTurn,
+  onSkyjoFlipCard,
+  onSkyjoDrawPile,
+  onSkyjoTakeDiscard,
+  onSkyjoSwapSlot,
+  onSkyjoDiscardHeld,
+  onSkyjoCancelHeld,
+  onSkyjoNextRound,
   onNotifyInfo,
   play,
 }: PhoneTabletopShellProps) {
   const { t } = useI18n();
   const [localThrowAim, setLocalThrowAim] = useState<LocalThrowAim | null>(null);
-  const isSpecialMode = isLudoMode || isYahtzeeMode || isWordAgentsMode || isTileRummyMode;
+  const isSpecialMode =
+    isLudoMode || isYahtzeeMode || isWordAgentsMode || isTileRummyMode || isSkyjoMode;
 
   useEffect(() => {
     setLocalThrowAim(null);
@@ -589,6 +608,13 @@ export function PhoneTabletopShell({
                 onDrawDiscard={onDrawTileRummyDiscard}
                 onNewRound={onNewRound}
               />
+            ) : isSkyjoMode && tabletop?.skyjo ? (
+              <SkyjoBoardSurface
+                skyjo={tabletop.skyjo}
+                players={room.players}
+                compact={true}
+                onNextRound={onSkyjoNextRound}
+              />
             ) : (
               <AdaptiveTableCanvas
                 room={room}
@@ -717,6 +743,20 @@ export function PhoneTabletopShell({
                 onUndoTurn={onUndoTileRummyTurn}
                 onEndTurn={onEndTileRummyTurn}
                 onNewRound={onNewRound}
+              />
+            ) : isSkyjoMode && tabletop?.skyjo ? (
+              <SkyjoPhoneController
+                skyjo={tabletop.skyjo}
+                currentPlayerId={currentPlayerId}
+                players={room.players}
+                compact={isSplitLayout || isCompactLandscape}
+                onFlipCard={onSkyjoFlipCard}
+                onDrawPile={onSkyjoDrawPile}
+                onTakeDiscard={onSkyjoTakeDiscard}
+                onSwapSlot={onSkyjoSwapSlot}
+                onDiscardHeld={onSkyjoDiscardHeld}
+                onCancelHeld={onSkyjoCancelHeld}
+                onNextRound={onSkyjoNextRound}
               />
             ) : (
               (() => {

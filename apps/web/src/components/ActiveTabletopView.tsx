@@ -98,6 +98,13 @@ export interface ActiveTabletopViewProps {
   onSortTileRummyRack: (mode: 'color' | 'number') => void;
   onUndoTileRummyTurn: () => void;
   onEndTileRummyTurn: () => void;
+  onSkyjoFlipCard: (slotIndex: number) => void;
+  onSkyjoDrawPile: () => void;
+  onSkyjoTakeDiscard: () => void;
+  onSkyjoSwapSlot: (slotIndex: number) => void;
+  onSkyjoDiscardHeld: () => void;
+  onSkyjoCancelHeld: () => void;
+  onSkyjoNextRound: () => void;
 }
 
 interface LastSentBatch {
@@ -203,6 +210,13 @@ export function ActiveTabletopView({
   onSortTileRummyRack,
   onUndoTileRummyTurn,
   onEndTileRummyTurn,
+  onSkyjoFlipCard,
+  onSkyjoDrawPile,
+  onSkyjoTakeDiscard,
+  onSkyjoSwapSlot,
+  onSkyjoDiscardHeld,
+  onSkyjoCancelHeld,
+  onSkyjoNextRound,
 }: ActiveTabletopViewProps) {
   const { t, locale } = useI18n();
   const appActions = useAppActions();
@@ -223,6 +237,7 @@ export function ActiveTabletopView({
   const isYahtzeeMode = mode === 'yahtzee' && Boolean(tabletop?.yahtzee);
   const isWordAgentsMode = mode === 'word-agents' && Boolean(tabletop?.wordAgents);
   const isTileRummyMode = mode === 'tile-rummy' && Boolean(tabletop?.tileRummy);
+  const isSkyjoMode = mode === 'skyjo' && Boolean(tabletop?.skyjo);
   const gameCopy = getGameMeta(t, locale, activePack.id, appActions.customPacks);
 
   // Mobile 3-way view mode: auto-expand to Split when no Center Screen is connected (REQ-001)
@@ -668,6 +683,7 @@ export function ActiveTabletopView({
         isYahtzeeMode={isYahtzeeMode}
         isWordAgentsMode={isWordAgentsMode}
         isTileRummyMode={isTileRummyMode}
+        isSkyjoMode={isSkyjoMode}
         isPassiveTv={isPassiveTv}
         wakeLockActive={wakeLockActive}
         textScale={textScale}
@@ -735,6 +751,7 @@ export function ActiveTabletopView({
         onEndWordAgentsTurn={onEndWordAgentsTurn}
         onReturnTileRummyTile={onReturnTileRummyTile}
         onDrawTileRummyDiscard={onDrawTileRummyDiscard}
+        onSkyjoNextRound={onSkyjoNextRound}
         onNotifyInfo={notifyInfo}
         play={play}
       />
@@ -755,6 +772,7 @@ export function ActiveTabletopView({
       isYahtzeeMode={isYahtzeeMode}
       isWordAgentsMode={isWordAgentsMode}
       isTileRummyMode={isTileRummyMode}
+      isSkyjoMode={isSkyjoMode}
       isPhonesOnly={isPhonesOnly}
       isCompactLandscape={isCompactLandscape}
       phoneViewMode={phoneViewMode}
@@ -837,6 +855,13 @@ export function ActiveTabletopView({
       onSortTileRummyRack={onSortTileRummyRack}
       onUndoTileRummyTurn={onUndoTileRummyTurn}
       onEndTileRummyTurn={onEndTileRummyTurn}
+      onSkyjoFlipCard={onSkyjoFlipCard}
+      onSkyjoDrawPile={onSkyjoDrawPile}
+      onSkyjoTakeDiscard={onSkyjoTakeDiscard}
+      onSkyjoSwapSlot={onSkyjoSwapSlot}
+      onSkyjoDiscardHeld={onSkyjoDiscardHeld}
+      onSkyjoCancelHeld={onSkyjoCancelHeld}
+      onSkyjoNextRound={onSkyjoNextRound}
       onNotifyInfo={notifyInfo}
       play={play}
     />

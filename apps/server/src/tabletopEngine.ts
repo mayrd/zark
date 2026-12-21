@@ -33,6 +33,7 @@ import {
   type InternalCard,
   type PersistedTabletopState,
 } from './engines/tabletopProjection.js';
+import { SkyjoEngine } from './engines/skyjoEngine.js';
 import { TileRummyEngine } from './engines/tileRummyEngine.js';
 import { WordAgentsEngine } from './engines/wordAgentsEngine.js';
 import { YahtzeeEngine } from './engines/yahtzeeEngine.js';
@@ -64,6 +65,7 @@ export class TabletopEngine {
   private yahtzeeEngine: YahtzeeEngine | null = null;
   private wordAgentsEngine: WordAgentsEngine | null = null;
   private tileRummyEngine: TileRummyEngine | null = null;
+  private skyjoEngine: SkyjoEngine | null = null;
   private nextZIndex = 1;
   private updatedAt = Date.now();
   private cards = new Map<string, InternalCard>();
@@ -100,6 +102,7 @@ export class TabletopEngine {
         ? new WordAgentsEngine(persisted.wordAgents)
         : null;
       this.tileRummyEngine = persisted.tileRummy ? new TileRummyEngine(persisted.tileRummy) : null;
+      this.skyjoEngine = persisted.skyjo ? new SkyjoEngine(persisted.skyjo) : null;
       this.nextZIndex = persisted.nextZIndex;
       this.updatedAt = persisted.updatedAt;
       for (const card of persisted.cards) {
@@ -118,7 +121,8 @@ export class TabletopEngine {
         this.ludoEngine ||
         this.yahtzeeEngine ||
         this.wordAgentsEngine ||
-        this.tileRummyEngine,
+        this.tileRummyEngine ||
+        this.skyjoEngine,
     );
   }
 
@@ -155,6 +159,10 @@ export class TabletopEngine {
 
   getTileRummyWinnerInfo() {
     return this.tileRummyEngine?.getWinnerInfo() ?? null;
+  }
+
+  getSkyjoWinnerInfo() {
+    return this.skyjoEngine?.getWinnerInfo() ?? null;
   }
 
   private getDrawAnchor(): { x: number; y: number } {
@@ -220,6 +228,7 @@ export class TabletopEngine {
     this.yahtzeeEngine = null;
     this.wordAgentsEngine = null;
     this.tileRummyEngine = null;
+    this.skyjoEngine = null;
 
     // Ludo / Mensch ärgere dich nicht board setup
     if (pack.modules.mode === 'ludo') {
@@ -266,6 +275,17 @@ export class TabletopEngine {
       this.diceEngine.clearActiveRoll();
       const proj = this.tileRummyEngine.projectForClient('table');
       this.turnPlayerId = proj.turnPlayerId;
+      this.updatedAt = Date.now();
+      return;
+    }
+
+    // Skyjo 4×3 card grid game setup
+    if (pack.modules.mode === 'skyjo') {
+      this.cards.clear();
+      this.skyjoEngine = new SkyjoEngine();
+      this.skyjoEngine.setup(seatedPlayerIds);
+      this.diceEngine.clearActiveRoll();
+      this.turnPlayerId = this.skyjoEngine.getTurnPlayerId();
       this.updatedAt = Date.now();
       return;
     }
@@ -356,6 +376,13 @@ export class TabletopEngine {
   }
 
   newRound(seatedPlayerIds: string[], locale?: SupportedLocale): void {
+    if (this.skyjoEngine) {
+      this.skyjoEngine.startNextRound();
+      this.roundNumber = this.skyjoEngine.getRoundNumber();
+      this.turnPlayerId = this.skyjoEngine.getTurnPlayerId();
+      this.updatedAt = Date.now();
+      return;
+    }
     this.roundNumber += 1;
     // Rotate starting turn to the next seated player for the new round
     if (seatedPlayerIds.length > 0 && this.turnPlayerId) {
@@ -397,6 +424,10 @@ export class TabletopEngine {
     if (this.tileRummyEngine) {
       this.tileRummyEngine.ensurePlayer(playerId);
       this.turnPlayerId = this.tileRummyEngine.projectForClient('table').turnPlayerId;
+    }
+    if (this.skyjoEngine) {
+      this.skyjoEngine.ensurePlayer(playerId);
+      this.turnPlayerId = this.skyjoEngine.getTurnPlayerId();
     }
   }
 
@@ -542,6 +573,14 @@ export class TabletopEngine {
   }
 
   advanceTurn(seatedPlayerIds: string[], explicitPlayerId?: string): TabletopActionResponse {
+    if (this.skyjoEngine) {
+      this.skyjoEngine.advanceTurn();
+      this.turnPlayerId = this.skyjoEngine.getTurnPlayerId();
+      this.diceEngine.clearActiveRoll();
+      this.updatedAt = Date.now();
+      return { ok: true };
+    }
+
     if (this.yahtzeeEngine) {
       this.yahtzeeEngine.advanceTurn();
       const curr = this.diceEngine.serialize();
@@ -652,6 +691,11 @@ export class TabletopEngine {
     if (this.tileRummyEngine) {
       this.tileRummyEngine.handlePlayerRemoved(departingPlayerId);
       this.turnPlayerId = this.tileRummyEngine.projectForClient('table').turnPlayerId;
+      changed = true;
+    }
+    if (this.skyjoEngine) {
+      this.skyjoEngine.handlePlayerRemoved(departingPlayerId);
+      this.turnPlayerId = this.skyjoEngine.getTurnPlayerId();
       changed = true;
     }
 
@@ -1454,6 +1498,66 @@ export class TabletopEngine {
     return res;
   }
 
+  skyjoFlipCard(actorPlayerId: string | null, slotIndex: number): TabletopActionResponse {
+    if (!this.skyjoEngine) return { ok: false, error: 'INVALID_MOVE' };
+    const res = this.skyjoEngine.flipCard(actorPlayerId, slotIndex);
+    if (res.ok) {
+      this.turnPlayerId = this.skyjoEngine.getTurnPlayerId();
+      this.updatedAt = Date.now();
+    }
+    return res;
+  }
+
+  skyjoDrawPile(actorPlayerId: string | null): TabletopActionResponse {
+    if (!this.skyjoEngine) return { ok: false, error: 'INVALID_MOVE' };
+    const res = this.skyjoEngine.drawFromPile(actorPlayerId);
+    if (res.ok) this.updatedAt = Date.now();
+    return res;
+  }
+
+  skyjoTakeDiscard(actorPlayerId: string | null): TabletopActionResponse {
+    if (!this.skyjoEngine) return { ok: false, error: 'INVALID_MOVE' };
+    const res = this.skyjoEngine.takeFromDiscard(actorPlayerId);
+    if (res.ok) this.updatedAt = Date.now();
+    return res;
+  }
+
+  skyjoSwapSlot(actorPlayerId: string | null, slotIndex: number): TabletopActionResponse {
+    if (!this.skyjoEngine) return { ok: false, error: 'INVALID_MOVE' };
+    const res = this.skyjoEngine.swapWithSlot(actorPlayerId, slotIndex);
+    if (res.ok) {
+      this.turnPlayerId = this.skyjoEngine.getTurnPlayerId();
+      this.updatedAt = Date.now();
+    }
+    return res;
+  }
+
+  skyjoDiscardHeld(actorPlayerId: string | null): TabletopActionResponse {
+    if (!this.skyjoEngine) return { ok: false, error: 'INVALID_MOVE' };
+    const res = this.skyjoEngine.discardHeldCard(actorPlayerId);
+    if (res.ok) {
+      this.turnPlayerId = this.skyjoEngine.getTurnPlayerId();
+      this.updatedAt = Date.now();
+    }
+    return res;
+  }
+
+  skyjoCancelHeld(actorPlayerId: string | null): TabletopActionResponse {
+    if (!this.skyjoEngine) return { ok: false, error: 'INVALID_MOVE' };
+    const res = this.skyjoEngine.cancelHeldCard(actorPlayerId);
+    if (res.ok) this.updatedAt = Date.now();
+    return res;
+  }
+
+  skyjoNextRound(): TabletopActionResponse {
+    if (!this.skyjoEngine) return { ok: false, error: 'INVALID_MOVE' };
+    this.skyjoEngine.startNextRound();
+    this.roundNumber = this.skyjoEngine.getRoundNumber();
+    this.turnPlayerId = this.skyjoEngine.getTurnPlayerId();
+    this.updatedAt = Date.now();
+    return { ok: true };
+  }
+
   moveLudoPawn(pawnId: string, seatedPlayerIds: string[]): TabletopActionResponse {
     if (!this.ludoEngine) return { ok: false, error: 'INVALID_MOVE' };
     const activeRoll = this.diceEngine.getActiveRollValue();
@@ -1517,6 +1621,9 @@ export class TabletopEngine {
         tileRummy: this.tileRummyEngine
           ? this.tileRummyEngine.projectForClient(role, viewerPlayerId)
           : null,
+        skyjo: this.skyjoEngine
+          ? this.skyjoEngine.projectForClient(role, viewerPlayerId)
+          : null,
         nextZIndex: this.nextZIndex,
         updatedAt: this.updatedAt,
         cards: this.cards.values(),
@@ -1549,6 +1656,7 @@ export class TabletopEngine {
       yahtzee: this.yahtzeeEngine ? this.yahtzeeEngine.serialize() : null,
       wordAgents: this.wordAgentsEngine ? this.wordAgentsEngine.serialize() : null,
       tileRummy: this.tileRummyEngine ? this.tileRummyEngine.serialize() : null,
+      skyjo: this.skyjoEngine ? this.skyjoEngine.serialize() : null,
       nextZIndex: this.nextZIndex,
       updatedAt: this.updatedAt,
       cards: this.cards.values(),

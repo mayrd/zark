@@ -6,6 +6,7 @@ export type BuiltInGamePackId =
   | 'yahtzee'
   | 'word-agents'
   | 'tile-rummy'
+  | 'skyjo'
   | 'color-match'
   | 'texas-holdem'
   | 'mau-mau'
@@ -54,7 +55,7 @@ export interface TableZoneDef {
 }
 
 export interface GamePackModules {
-  mode?: 'cards' | 'ludo' | 'yahtzee' | 'word-agents' | 'tile-rummy';
+  mode?: 'cards' | 'ludo' | 'yahtzee' | 'word-agents' | 'tile-rummy' | 'skyjo';
   turnTracker?: boolean;
   reverseDirection?: boolean;
   chipsPot?: boolean;
@@ -158,6 +159,21 @@ export const GAME_PACKS: readonly GamePackDef[] = [
     zones: [],
     modules: {
       mode: 'tile-rummy',
+      turnTracker: true,
+    },
+  },
+  {
+    id: 'skyjo',
+    category: 'classic',
+    accentId: 'sky',
+    minPlayers: 2,
+    maxPlayers: 8,
+    durationMinutes: '20–30',
+    deckPreset: 'standard-52',
+    initialDealCount: 0,
+    zones: [],
+    modules: {
+      mode: 'skyjo',
       turnTracker: true,
     },
   },

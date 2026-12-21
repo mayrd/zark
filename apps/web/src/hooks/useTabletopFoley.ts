@@ -23,6 +23,9 @@ interface FoleySnapshot {
   wordAgentsWinnerTeam: string | null;
   tileRummyMeldTiles: number;
   tileRummyWinnerId: string | null;
+  skyjoRevealedCount: number;
+  skyjoClearedCols: number;
+  skyjoPhase: string | null;
 }
 
 function buildFoleySnapshot(tabletop: TabletopClientState): FoleySnapshot {
@@ -66,6 +69,19 @@ function buildFoleySnapshot(tabletop: TabletopClientState): FoleySnapshot {
     ? tabletop.tileRummy.melds.reduce((sum, meld) => sum + meld.tiles.length, 0)
     : 0;
 
+  let skyjoRevealedCount = 0;
+  let skyjoClearedCols = 0;
+  if (tabletop.skyjo) {
+    for (const grid of Object.values(tabletop.skyjo.grids)) {
+      for (const slot of grid) {
+        if (slot && slot.faceUp) skyjoRevealedCount += 1;
+      }
+    }
+    for (const count of Object.values(tabletop.skyjo.clearedColumns)) {
+      skyjoClearedCols += count;
+    }
+  }
+
   return {
     gameId: tabletop.activeGameId,
     roundNumber: tabletop.roundNumber,
@@ -87,6 +103,9 @@ function buildFoleySnapshot(tabletop: TabletopClientState): FoleySnapshot {
     wordAgentsWinnerTeam: tabletop.wordAgents?.winnerTeam ?? null,
     tileRummyMeldTiles,
     tileRummyWinnerId: tabletop.tileRummy?.winnerPlayerId ?? null,
+    skyjoRevealedCount,
+    skyjoClearedCols,
+    skyjoPhase: tabletop.skyjo?.phase ?? null,
   };
 }
 
@@ -125,13 +144,24 @@ export function useTabletopFoley(
     // Suppress duplicate echo right after a TV-initiated local interaction
     if (Date.now() - lastLocalTableActionAtRef.current < 350) return;
 
-    // Priority 0: Yahtzee / Word Agents / Tile Rummy wins & actions
+    // Priority 0: Yahtzee / Word Agents / Tile Rummy / Skyjo wins & actions
     if (
       (!prev.yahtzeeFinished && snap.yahtzeeFinished) ||
       (!prev.wordAgentsWinnerTeam && snap.wordAgentsWinnerTeam) ||
-      (!prev.tileRummyWinnerId && snap.tileRummyWinnerId)
+      (!prev.tileRummyWinnerId && snap.tileRummyWinnerId) ||
+      (prev.skyjoPhase !== 'round-over' &&
+        prev.skyjoPhase !== 'match-over' &&
+        (snap.skyjoPhase === 'round-over' || snap.skyjoPhase === 'match-over'))
     ) {
       play('win');
+      return;
+    }
+    if (snap.skyjoClearedCols > prev.skyjoClearedCols) {
+      play('chip');
+      return;
+    }
+    if (snap.skyjoRevealedCount > prev.skyjoRevealedCount) {
+      play('flip');
       return;
     }
     if (snap.yahtzeeFilledCount > prev.yahtzeeFilledCount) {

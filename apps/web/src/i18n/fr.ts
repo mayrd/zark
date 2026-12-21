@@ -208,6 +208,11 @@ export const fr: TranslationDict = {
       description:
         '106 tuiles colorées + Jokers avec chevalet défilant, aide aux combinaisons et Annuler.',
     },
+    skyjo: {
+      title: 'Skyjo',
+      description:
+        'Classique de 150 cartes en grille 4×3 (-2 à 12) : échangez, éliminez des colonnes et visez le plus petit score.',
+    },
     'color-match': {
       title: 'Color Match (style UNO)',
       description: 'Jeu de 108 cartes avec Passer, Inversion, +2, Joker et +4.',
@@ -350,6 +355,28 @@ export const fr: TranslationDict = {
     undoShort: 'Annuler',
     drawShort: 'Piocher',
     endTurnShort: 'Fin tour',
+  },
+  skyjo: {
+    phaseSetup: 'Départ : 2 cartes à retourner',
+    phaseFinalTurns: 'Dernier tour !',
+    phaseRoundOver: 'Manche terminée',
+    phaseMatchOver: 'Fin de partie !',
+    setupProgress: 'Retournées',
+    setupFlipHint: 'Touchez 2 cartes face cachée dans votre grille pour commencer.',
+    waitingOthersSetup: '2/2 prêtes — en attente des autres…',
+    drawPile: 'Pioche',
+    discardPile: 'Défausse',
+    takeCard: 'Prendre',
+    holdingBadge: 'en main',
+    swapPrompt: 'Touchez une case de votre grille pour échanger :',
+    discardAndFlip: 'Défausser & retourner',
+    putBack: 'Reposer',
+    flipAfterDiscardPrompt: 'Touchez maintenant une carte face cachée à retourner.',
+    roundEnderBadge: 'Fini',
+    doubledBadge: '×2',
+    matchWinnerBanner: 'Gagnant Skyjo !',
+    nextRound: 'Manche suivante',
+    newMatch: 'Nouvelle partie',
   },
   zones: {
     draw: 'Pioche',

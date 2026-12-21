@@ -144,6 +144,7 @@ export function DealerControlsTab({
   const isYahtzeeMode = mode === 'yahtzee';
   const isWordAgentsMode = mode === 'word-agents';
   const isTileRummyMode = mode === 'tile-rummy';
+  const isSkyjoMode = mode === 'skyjo';
 
   return (
     <div className="mt-4 flex flex-col gap-4">
@@ -216,7 +217,7 @@ export function DealerControlsTab({
           </button>
         )}
 
-        {(isLudoMode || isYahtzeeMode) && onAdvanceTurn && (
+        {(isLudoMode || isYahtzeeMode || isSkyjoMode) && onAdvanceTurn && (
           <button
             type="button"
             data-dealer-action="advance_turn"

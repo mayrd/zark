@@ -208,6 +208,11 @@ export const es: TranslationDict = {
       description:
         '106 fichas de colores + comodines con atril desplazable, validación y Deshacer turno.',
     },
+    skyjo: {
+      title: 'Skyjo',
+      description:
+        'Clásico de 150 cartas en cuadrícula 4×3 (-2 a 12): cambia cartas, limpia columnas y busca la menor puntuación.',
+    },
     'color-match': {
       title: 'Color Match (estilo UNO)',
       description: 'Baraja de 108 cartas con Salto, Reversa, +2, Comodín y +4.',
@@ -350,6 +355,28 @@ export const es: TranslationDict = {
     undoShort: 'Deshacer',
     drawShort: 'Robar',
     endTurnShort: 'Fin turno',
+  },
+  skyjo: {
+    phaseSetup: 'Inicio: voltea 2 cartas',
+    phaseFinalTurns: '¡Último turno!',
+    phaseRoundOver: 'Ronda terminada',
+    phaseMatchOver: '¡Fin de la partida!',
+    setupProgress: 'Volteadas',
+    setupFlipHint: 'Toca 2 cartas boca abajo en tu cuadrícula para empezar.',
+    waitingOthersSetup: '2/2 listas — esperando a los demás…',
+    drawPile: 'Mazo',
+    discardPile: 'Descarte',
+    takeCard: 'Tomar',
+    holdingBadge: 'con carta',
+    swapPrompt: 'Toca una carta de tu cuadrícula para cambiar:',
+    discardAndFlip: 'Descartar y voltear',
+    putBack: 'Devolver',
+    flipAfterDiscardPrompt: 'Ahora toca una carta boca abajo de tu cuadrícula.',
+    roundEnderBadge: 'Cerró',
+    doubledBadge: '×2',
+    matchWinnerBanner: '¡Ganador de Skyjo!',
+    nextRound: 'Siguiente ronda',
+    newMatch: 'Nueva partida',
   },
   zones: {
     draw: 'Mazo',

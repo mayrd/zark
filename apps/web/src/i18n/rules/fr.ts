@@ -50,6 +50,19 @@ export const rulesFr: Record<BuiltInGamePackId, GameRulesCopy> = {
     controlsTable: 'Affiche les combinaisons triées, le sac, la défausse et les carrés retirés comme sur une vraie table.',
     controlsTv: 'La TV affiche séries, défausse et carrés tandis que les chevalets restent secrets.',
   },
+  skyjo: {
+    summary: 'Retournez, piochez et échangez des cartes dans votre grille 4×3 (150 cartes, valeurs −2 à 12) pour viser le score le plus bas.',
+    steps: [
+      'Chacun commence avec 12 cartes face cachée. Retournez-en 2 : la plus forte somme commence.',
+      'À votre tour, prenez la défausse (échange) ou piochez (échange, ou défausse + retourner 1 carte cachée).',
+      'Trois cartes identiques visibles dans une même colonne sont immédiatement défaussées !',
+      'Dès qu’un joueur révèle sa dernière carte, les autres jouent 1 dernier tour. Si le finisseur n’a pas strictement le plus petit score positif, ses points sont doublés (×2).',
+      'La partie s’arrête à 100 points : le plus petit total l’emporte !',
+    ],
+    controlsPhone: 'Retournez 2 cartes au départ, touchez Pioche ou Défausse puis une case de votre grille 4×3.',
+    controlsTable: 'Affiche pioche, défausse et toutes les grilles 4×3 en direct.',
+    controlsTv: 'La TV affiche les grilles et totaux ; les cartes cachées et piochées restent strictement secrètes.',
+  },
   'color-match': {
     summary: 'Videz votre main en premier en jouant une carte de même couleur, chiffre ou symbole.',
     steps: [

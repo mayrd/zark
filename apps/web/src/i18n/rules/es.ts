@@ -50,6 +50,19 @@ export const rulesEs: Record<BuiltInGamePackId, GameRulesCopy> = {
     controlsTable: 'Muestra jugadas ordenadas, bolsa, descarte y cuartetos retirados como en una mesa real.',
     controlsTv: 'La TV muestra jugadas, descarte y cuartetos en grande mientras los atriles siguen secretos.',
   },
+  skyjo: {
+    summary: 'Voltea, roba y cambia cartas en tu cuadrícula 4×3 (150 cartas, valores −2 a 12) para lograr la menor puntuación.',
+    steps: [
+      'Cada jugador empieza con 12 cartas boca abajo. Voltea 2 para empezar: la suma más alta abre el turno.',
+      'En tu turno toma el descarte superior (cámbialo) o roba del mazo (cámbialo o descártalo y voltea 1 carta boca abajo).',
+      '¡Tres cartas iguales boca arriba en una misma columna se descartan de inmediato!',
+      'Cuando alguien descubre su última carta, los demás juegan 1 último turno. Si quien cerró no tiene estrictamente la suma positiva más baja, sus puntos se duplican (×2).',
+      'Al llegar a 100 puntos termina la partida: ¡gana el total más bajo!',
+    ],
+    controlsPhone: 'Voltea 2 cartas para iniciar, toca Mazo o Descarte y luego una casilla de tu cuadrícula 4×3.',
+    controlsTable: 'Muestra el mazo, descarte y todas las cuadrículas 4×3 en vivo.',
+    controlsTv: 'La TV muestra todas las cuadrículas y totales; las cartas ocultas y recién robadas permanecen secretas.',
+  },
   'color-match': {
     summary: 'Sé el primero en quedarte sin cartas coincidiendo en color, número o símbolo.',
     steps: [

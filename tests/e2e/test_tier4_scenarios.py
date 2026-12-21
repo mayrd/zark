@@ -1031,4 +1031,94 @@ class TestTier4RealWorldScenarios(ZarkE2ETestCase):
         expect(tv.page.locator('[data-ludo-board="true"] .animate-pulse')).to_have_count(0, timeout=3_000)
         expect(tv.page.locator('[data-ludo-board="true"] .pawn-ready')).to_have_count(0, timeout=3_000)
 
+    def test_s16_skyjo_setup_zero_trust_play_and_passive_tv(self) -> None:
+        """S16: Skyjo How-to-Play EN/DE/ES/FR, passive TV 0 buttons, zero-trust draw/grid, setup flips, draw/swap/discard, and 360px DE targets."""
+        tv = self.open_device("tv_fhd", path="/tv", label="s16-tv")
+        tv.page.locator('[data-tv-passive-lobby="true"]').wait_for(state="visible", timeout=10_000)
+        code = tv.page.locator('[data-tv-room-code="true"]').inner_text().strip()
 
+        p1 = self.open_device("phone_small", label="s16-p1-360-de")
+        p2 = self.open_device("phone_portrait", label="s16-p2-en")
+        join_room_via_url(p1.page, self.base_url, code, "Oma")
+        join_room_via_url(p2.page, self.base_url, code, "Leo")
+        time.sleep(0.3)
+
+        # Verify How-to-Play modal for Skyjo across all 4 locales at 360px
+        for locale in ("en", "de", "es", "fr"):
+            switch_language(p1.page, locale)
+            p1.page.locator('[data-rules-game="skyjo"]').click()
+            dlg = p1.page.locator('[data-how-to-play-modal="true"]')
+            dlg.wait_for(state="visible", timeout=5_000)
+            self.assertEqual(dlg.get_attribute("data-how-to-play-game"), "skyjo")
+            assert_no_horizontal_overflow(p1.page, label=f"s16 Skyjo HowToPlay 360px {locale}")
+            close_active_modal(p1.page, via_escape=True)
+            dlg.wait_for(state="hidden", timeout=5_000)
+
+        switch_language(p1.page, "de")
+        launch_game(p1.page, "skyjo")
+        tv.page.locator('[data-skyjo-board="true"]').wait_for(state="visible", timeout=8_000)
+        p1.page.locator('[data-skyjo-my-grid="true"]').wait_for(state="visible", timeout=8_000)
+        p2.page.locator('[data-skyjo-my-grid="true"]').wait_for(state="visible", timeout=8_000)
+
+        # Passive TV invariant: ZERO buttons inside SkyjoBoardSurface
+        self.assertEqual(tv.page.locator('[data-skyjo-board="true"] button').count(), 0)
+
+        # Zero-trust check via raw Socket.IO: all face-down slots have value None
+        obs = self.open_socket()
+        self.assertTrue(obs.emit("room:join", {"code": code, "role": "table"})["ok"])
+        tv_ts = obs.wait_for_event("tabletop:state", predicate=lambda s: bool(s.get("skyjo")))
+        for pid, grid in tv_ts["skyjo"]["grids"].items():
+            self.assertEqual(len(grid), 12, f"Expected 12 slots for {pid}")
+            for slot in grid:
+                self.assertIsNone(slot["value"])
+
+        # Verify 360px DE grid buttons >= 48px and zero horizontal overflow
+        assert_no_horizontal_overflow(p1.page, label="s16 Skyjo 360px DE setup")
+        assert_no_horizontal_overflow(tv.page, label="s16 Skyjo passive TV")
+        p1_slots = p1.page.locator('[data-skyjo-my-grid="true"] button[data-skyjo-slot]')
+        self.assertEqual(p1_slots.count(), 12)
+        for idx in (0, 3, 11):
+            box = p1_slots.nth(idx).bounding_box()
+            self.assertIsNotNone(box)
+            self.assertGreaterEqual(box["width"], 47.5, f"Slot {idx} width < 48px: {box}")
+            self.assertGreaterEqual(box["height"], 47.5, f"Slot {idx} height < 48px: {box}")
+
+        # Both players flip 2 cards to finish setup -> transitions to 'playing'
+        p1_slots.nth(0).click()
+        p1_slots.nth(1).click()
+        p2_slots = p2.page.locator('[data-skyjo-my-grid="true"] button[data-skyjo-slot]')
+        p2_slots.nth(0).click()
+        p2_slots.nth(1).click()
+
+        playing_ts = obs.wait_for_event(
+            "tabletop:state",
+            predicate=lambda s: (s.get("skyjo") or {}).get("phase") == "playing",
+            timeout=5.0,
+        )
+        active_pid = playing_ts["skyjo"]["turnPlayerId"]
+        rm = obs.wait_for_event("room:state", predicate=lambda r: len(r.get("players", [])) == 2)
+        active_name = next(p["name"] for p in rm["players"] if p["id"] == active_pid)
+        active_page = p1.page if active_name == "Oma" else p2.page
+
+        # Active player draws from pile -> TV sees heldCard.value === None (Strict Zero-Trust!)
+        active_page.locator('[data-skyjo-draw="true"]').click()
+        active_page.locator('[data-skyjo-card="held"]').wait_for(state="visible", timeout=5_000)
+        held_tv = obs.wait_for_event(
+            "tabletop:state",
+            predicate=lambda s: bool((s.get("skyjo") or {}).get("heldCard")),
+            timeout=5.0,
+        )
+        self.assertIsNone(held_tv["skyjo"]["heldCard"]["value"])
+        self.assertEqual(held_tv["skyjo"]["heldCard"]["source"], "draw")
+
+        # Swap drawn card into slot 2 -> turn advances cleanly to the other player
+        active_page.locator('[data-skyjo-my-grid="true"] [data-skyjo-slot="2"]').click()
+        after_swap = obs.wait_for_event(
+            "tabletop:state",
+            predicate=lambda s: (s.get("skyjo") or {}).get("turnPlayerId") != active_pid,
+            timeout=5.0,
+        )
+        self.assertNotEqual(after_swap["skyjo"]["turnPlayerId"], active_pid)
+        self.assertEqual(tv.page.locator('[data-skyjo-board="true"] button').count(), 0)
+        assert_no_horizontal_overflow(p1.page, label="s16 Skyjo 360px DE playing")
+        assert_no_horizontal_overflow(tv.page, label="s16 Skyjo passive TV playing")

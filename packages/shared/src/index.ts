@@ -11,6 +11,9 @@ export * from './canasta.js';
 export * from './yahtzee.js';
 export * from './wordAgents.js';
 export * from './tileRummy.js';
+export * from './skyjo.js';
+
+import type { SkyjoSlotPayload } from './skyjo.js';
 
 import type {
   DragLudoPawnPayload,
@@ -360,4 +363,17 @@ export interface ClientToServerEvents {
   ) => void;
   'tile_rummy:undo_turn': (ack?: (response: TabletopActionResponse) => void) => void;
   'tile_rummy:end_turn': (ack?: (response: TabletopActionResponse) => void) => void;
+  'skyjo:flip_card': (
+    payload: SkyjoSlotPayload,
+    ack?: (response: TabletopActionResponse) => void,
+  ) => void;
+  'skyjo:draw_pile': (ack?: (response: TabletopActionResponse) => void) => void;
+  'skyjo:take_discard': (ack?: (response: TabletopActionResponse) => void) => void;
+  'skyjo:swap_slot': (
+    payload: SkyjoSlotPayload,
+    ack?: (response: TabletopActionResponse) => void,
+  ) => void;
+  'skyjo:discard_held': (ack?: (response: TabletopActionResponse) => void) => void;
+  'skyjo:cancel_held': (ack?: (response: TabletopActionResponse) => void) => void;
+  'skyjo:next_round': (ack?: (response: TabletopActionResponse) => void) => void;
 }

@@ -32,6 +32,7 @@ import { AdaptiveTableCanvas } from '../AdaptiveTableCanvas';
 import { CommunityTableSurface } from '../CommunityTableSurface';
 import { LudoBoardSurface } from '../LudoBoardSurface';
 import { ScoreboardDrawer } from '../ScoreboardDrawer';
+import { SkyjoBoardSurface } from '../skyjo/SkyjoBoardSurface';
 import { TileRummyBoardSurface } from '../tileRummy/TileRummyBoardSurface';
 import { WordAgentsBoardSurface } from '../wordAgents/WordAgentsBoardSurface';
 import { YahtzeeBoardSurface } from '../yahtzee/YahtzeeBoardSurface';
@@ -45,6 +46,7 @@ export interface CenterTabletopShellProps {
   isYahtzeeMode: boolean;
   isWordAgentsMode: boolean;
   isTileRummyMode: boolean;
+  isSkyjoMode: boolean;
   isPassiveTv: boolean;
   wakeLockActive: boolean;
   textScale: number;
@@ -112,6 +114,7 @@ export interface CenterTabletopShellProps {
   onEndWordAgentsTurn: () => void;
   onReturnTileRummyTile: (tileId: string, fromMeldId: string) => void;
   onDrawTileRummyDiscard?: () => void;
+  onSkyjoNextRound?: () => void;
   onNotifyInfo: (msg: string) => void;
   play: (effect: SoundEffectName) => void;
 }
@@ -125,6 +128,7 @@ export function CenterTabletopShell({
   isYahtzeeMode,
   isWordAgentsMode,
   isTileRummyMode,
+  isSkyjoMode,
   isPassiveTv,
   wakeLockActive,
   textScale,
@@ -192,6 +196,7 @@ export function CenterTabletopShell({
   onEndWordAgentsTurn,
   onReturnTileRummyTile,
   onDrawTileRummyDiscard,
+  onSkyjoNextRound,
   onNotifyInfo,
   play,
 }: CenterTabletopShellProps) {
@@ -553,6 +558,26 @@ export function CenterTabletopShell({
               markLocalTableAction();
               onNewRound();
             }}
+          />
+        </div>
+      ) : isSkyjoMode && tabletop?.skyjo ? (
+        <div
+          className={`relative flex min-h-0 w-full flex-1 flex-col overflow-hidden ${
+            zenMode && isPassiveTv ? 'pt-11' : ''
+          }`}
+        >
+          <SkyjoBoardSurface
+            skyjo={tabletop.skyjo}
+            players={room.players}
+            passiveTv={isPassiveTv}
+            onNextRound={
+              onSkyjoNextRound
+                ? () => {
+                    markLocalTableAction();
+                    onSkyjoNextRound();
+                  }
+                : undefined
+            }
           />
         </div>
       ) : (

@@ -208,6 +208,11 @@ export const de: TranslationDict = {
       description:
         '106 bunte Zahlensteine + Joker mit scrollbarem Bänkchen, Auslage-Hilfe & Rückgängig.',
     },
+    skyjo: {
+      title: 'Skyjo',
+      description:
+        '150-Karten-Klassiker im 4×3-Raster (-2 bis 12): tauschen, Drilling-Spalten räumen & wenigste Punkte sammeln.',
+    },
     'color-match': {
       title: 'Farbmatch (UNO-Stil)',
       description: '108-Karten-Aktionsdeck mit Aussetzen, Richtungswechsel, +2, Wunsch & +4.',
@@ -350,6 +355,28 @@ export const de: TranslationDict = {
     undoShort: 'Zurück',
     drawShort: 'Ziehen',
     endTurnShort: 'Zug Ende',
+  },
+  skyjo: {
+    phaseSetup: 'Start: 2 Karten aufdecken',
+    phaseFinalTurns: 'Letzte Runde!',
+    phaseRoundOver: 'Runde beendet',
+    phaseMatchOver: 'Spielende!',
+    setupProgress: 'Aufgedeckt',
+    setupFlipHint: 'Tippe 2 verdeckte Karten auf deinem Feld an, um zu starten.',
+    waitingOthersSetup: '2/2 aufgedeckt – warte auf andere…',
+    drawPile: 'Stapel',
+    discardPile: 'Ablage',
+    takeCard: 'Nehmen',
+    holdingBadge: 'hält Karte',
+    swapPrompt: 'Tippe eine Karte auf deinem Feld zum Tauschen:',
+    discardAndFlip: 'Ablegen & Aufdecken',
+    putBack: 'Zurücklegen',
+    flipAfterDiscardPrompt: 'Tippe jetzt eine verdeckte Karte auf deinem Feld zum Aufdecken.',
+    roundEnderBadge: 'Beendet',
+    doubledBadge: '×2',
+    matchWinnerBanner: 'Skyjo-Sieger!',
+    nextRound: 'Nächste Runde',
+    newMatch: 'Neues Spiel',
   },
   zones: {
     draw: 'Stapel',

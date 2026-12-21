@@ -57,6 +57,19 @@ export const rulesEn: Record<BuiltInGamePackId, GameRulesCopy> = {
     controlsTable: 'Shows auto-sorted table melds, bag count, discard pile, and cleared 4-sets for open tabletop play.',
     controlsTv: 'TV displays all melds, discard pile, and cleared 4-sets cleanly—private player racks stay strictly secret on each phone.',
   },
+  skyjo: {
+    summary: 'Flip, draw, and swap cards in your 4×3 grid (150-card deck, values −2 to 12) to finish with the lowest score.',
+    steps: [
+      'Each player starts with 12 face-down cards. Flip any 2 cards to start—the highest revealed sum goes first.',
+      'On your turn, take the top Discard card (swap with any grid card) or draw from the Draw pile (swap, or discard it and flip 1 face-down card).',
+      'Three identical face-up cards in one vertical column clear out immediately to the discard pile!',
+      'When someone flips their last card, everyone else gets 1 final turn. If the round ender does not have the strictly lowest positive sum, their round points are doubled (×2).',
+      'Play rounds until any player reaches 100 points—the player with the lowest total wins!',
+    ],
+    controlsPhone: 'Tap 2 cards to start, tap Draw or Discard, then tap any slot on your 4×3 grid to swap (or Discard & Flip).',
+    controlsTable: 'Shows the shared Draw & Discard piles and every player’s 4×3 grid live.',
+    controlsTv: 'TV displays all grids and totals clearly; face-down cards and drawn cards stay strictly secret until placed.',
+  },
   'color-match': {
     summary: 'Be the first player to empty your hand by matching the top card by color, number, or action symbol.',
     steps: [

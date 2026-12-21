@@ -50,6 +50,19 @@ export const rulesDe: Record<BuiltInGamePackId, GameRulesCopy> = {
     controlsTable: 'Zeigt automatisch sortierte Tisch-Auslagen, Beutel, Ablage und abgeräumte 4er-Sets wie am echten Tisch.',
     controlsTv: 'Der TV zeigt alle Auslagen, Ablage und 4er-Sets groß an – private Bänkchen bleiben geheim auf jedem Handy.',
   },
+  skyjo: {
+    summary: 'Decke Karten in deinem 4×3-Raster auf (150 Karten, Werte −2 bis 12) und sammle möglichst wenige Punkte.',
+    steps: [
+      'Jeder erhält 12 verdeckte Karten. Deckt zu Beginn je 2 Karten auf – die höchste Summe beginnt.',
+      'Am Zug nimmst du entweder die offene Ablagekarte (tauschen) oder ziehst vom Stapel (tauschen oder ablegen & 1 verdeckte Karte aufdecken).',
+      'Drei gleiche offene Karten in einer senkrechten Spalte werden sofort auf die Ablage abgeräumt!',
+      'Deckt jemand seine letzte Karte auf, haben alle anderen noch 1 letzten Zug. Hat der Beender nicht allein die niedrigste positive Summe, verdoppeln sich seine Rundenpunkte (×2).',
+      'Sobald jemand 100 Punkte erreicht, endet das Spiel – die niedrigste Gesamtpunktzahl gewinnt!',
+    ],
+    controlsPhone: 'Starte mit 2 Karten, tippe Stapel oder Ablage an und dann ein Feld in deinem 4×3-Raster zum Tauschen oder Ablegen & Aufdecken.',
+    controlsTable: 'Zeigt Stapel, Ablage und alle 4×3-Felder live für den ganzen Tisch.',
+    controlsTv: 'Der TV zeigt alle Raster und Gesamtpunkte groß an – verdeckte und frisch gezogene Karten bleiben streng geheim.',
+  },
   'color-match': {
     summary: 'Spiele als Erster alle Handkarten leer – passend nach Farbe, Zahl oder Aktionssymbol.',
     steps: [

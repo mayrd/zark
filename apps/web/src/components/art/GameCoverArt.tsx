@@ -164,6 +164,36 @@ export function GameCoverArt({ gameId, className = 'h-32 w-full' }: GameCoverArt
         </svg>
       );
 
+    case 'skyjo':
+      return (
+        <svg viewBox="0 0 320 140" className={className} aria-hidden="true" preserveAspectRatio="xMidYMid slice">
+          <defs>
+            <linearGradient id="skyjoBg" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stopColor="#1e3a8a" />
+              <stop offset="52%" stopColor="#0284c7" />
+              <stop offset="100%" stopColor="#0f766e" />
+            </linearGradient>
+          </defs>
+          <rect width="320" height="140" fill="url(#skyjoBg)" />
+          <circle cx="52" cy="24" r="56" fill="rgba(255,255,255,0.1)" />
+          <circle cx="272" cy="118" r="64" fill="rgba(255,255,255,0.08)" />
+          {[
+            { x: 54, y: 26, rot: -10, bg: '#4f46e5', stroke: '#312e81', txt: '-2', color: '#ffffff' },
+            { x: 108, y: 18, rot: -3, bg: '#06b6d4', stroke: '#155e75', txt: '0', color: '#ffffff' },
+            { x: 162, y: 18, rot: 4, bg: '#f59e0b', stroke: '#92400e', txt: '5', color: '#1c1917' },
+            { x: 214, y: 26, rot: 11, bg: '#e11d48', stroke: '#881337', txt: '12', color: '#ffffff' },
+          ].map((c, idx) => (
+            <g key={idx} transform={`translate(${c.x}, ${c.y}) rotate(${c.rot})`}>
+              <rect width="54" height="84" rx="10" fill={c.bg} stroke={c.stroke} strokeWidth="3" />
+              <rect x="6" y="6" width="42" height="72" rx="6" fill="none" stroke="rgba(255,255,255,0.35)" strokeWidth="1.5" />
+              <text x="27" y="51" textAnchor="middle" fill={c.color} fontSize="26" fontWeight="900" fontFamily="Fredoka, sans-serif">
+                {c.txt}
+              </text>
+            </g>
+          ))}
+        </svg>
+      );
+
     case 'color-match':
       return (
         <svg viewBox="0 0 320 140" className={className} aria-hidden="true" preserveAspectRatio="xMidYMid slice">

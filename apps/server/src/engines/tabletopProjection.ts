@@ -10,6 +10,7 @@ import type {
   PrivateHandCard,
   PublicCommunityCard,
   ScoreRoundEntry,
+  SkyjoState,
   TableEdge,
   TabletopClientState,
   TeamId,
@@ -17,6 +18,7 @@ import type {
   WordAgentsState,
   YahtzeeState,
 } from '@zark/shared';
+import type { PersistedSkyjoState } from './skyjoEngine.js';
 import type { PersistedTileRummyState } from './tileRummyEngine.js';
 import type { PersistedWordAgentsState } from './wordAgentsEngine.js';
 import type { PersistedYahtzeeState } from './yahtzeeEngine.js';
@@ -60,6 +62,7 @@ export interface PersistedTabletopState {
   yahtzee?: PersistedYahtzeeState | null;
   wordAgents?: PersistedWordAgentsState | null;
   tileRummy?: PersistedTileRummyState | null;
+  skyjo?: PersistedSkyjoState | null;
   nextZIndex: number;
   updatedAt: number;
   cards: Array<Omit<InternalCard, 'lockedBySocketId' | 'lockedByPlayerId' | 'lockedByAccentId'>>;
@@ -86,6 +89,7 @@ export interface TabletopProjectionInput {
   yahtzee: YahtzeeState | null;
   wordAgents: WordAgentsState | null;
   tileRummy: TileRummyState | null;
+  skyjo: SkyjoState | null;
   nextZIndex: number;
   updatedAt: number;
   cards: Iterable<InternalCard>;
@@ -173,6 +177,7 @@ export function projectTabletopForClient(
     yahtzee: state.yahtzee,
     wordAgents: state.wordAgents,
     tileRummy: state.tileRummy,
+    skyjo: state.skyjo,
     updatedAt: state.updatedAt,
   };
 }
@@ -198,6 +203,7 @@ export interface TabletopSerializeInput {
   yahtzee: PersistedYahtzeeState | null;
   wordAgents: PersistedWordAgentsState | null;
   tileRummy: PersistedTileRummyState | null;
+  skyjo: PersistedSkyjoState | null;
   nextZIndex: number;
   updatedAt: number;
   cards: Iterable<InternalCard>;
@@ -225,6 +231,7 @@ export function serializeTabletopState(state: TabletopSerializeInput): Persisted
     yahtzee: state.yahtzee,
     wordAgents: state.wordAgents,
     tileRummy: state.tileRummy,
+    skyjo: state.skyjo,
     nextZIndex: state.nextZIndex,
     updatedAt: state.updatedAt,
     cards: Array.from(state.cards).map((c) => ({
