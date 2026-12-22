@@ -190,12 +190,13 @@ class TestTier4RealWorldScenarios(ZarkE2ETestCase):
         select_theme(tv.page, "sunlit")
         apply_scale_preset(tv.page, "tv")
 
-        # Verify Lobby displays exactly the 9 remaining built-in games & hides empty categories
+        # Verify Lobby displays exactly the 10 remaining built-in games & hides empty categories
         all_games = (
             "ludo",
             "yahtzee",
             "tile-rummy",
             "skyjo",
+            "ticket-to-ride",
             "color-match",
             "texas-holdem",
             "mau-mau",
@@ -216,7 +217,7 @@ class TestTier4RealWorldScenarios(ZarkE2ETestCase):
         lobby_text = tv.page.locator("body").inner_text()
         self.assertNotRegex(lobby_text, re.compile(r"\b(party|trick-taking|stichspiele)\b", re.I))
 
-        # Join 4 players via sockets so all 9 games deal full hands
+        # Join 4 players via sockets so all 10 games deal full hands
         for idx in range(1, 5):
             s = self.open_socket()
             self.assertTrue(s.emit("room:join", {"code": code, "role": "player", "playerName": f"Fam{idx}"})["ok"])
@@ -1327,14 +1328,14 @@ class TestTier4RealWorldScenarios(ZarkE2ETestCase):
             timeout=5.0,
         )
 
-        # Draw 1 card from open market (slot 0) and 1 card from draw pile
-        p1.page.locator('[data-ttr-phone-market-slot="0"]').click()
+        # Draw 1 card from open market (slot 0) and 1 card from draw pile (via Split board pane)
+        p1.page.locator('[data-ttr-market-slot="0"]').click()
         obs.wait_for_event(
             "tabletop:state",
             predicate=lambda s: ((s.get("ticketToRide") or {}).get("drawCount") == 96),
             timeout=5.0,
         )
-        p1.page.locator('[data-ttr-phone-draw="true"]').click()
+        p1.page.locator('[data-ttr-board-draw="true"]').click()
         after_draw = obs.wait_for_event(
             "tabletop:state",
             predicate=lambda s: ((s.get("ticketToRide") or {}).get("drawCount") == 95),
@@ -1342,6 +1343,10 @@ class TestTier4RealWorldScenarios(ZarkE2ETestCase):
         )
         self.assertEqual(after_draw["ticketToRide"]["handCounts"][p1_pid], 6)
         self.assertEqual(after_draw["ticketToRide"]["drawnThisTurn"], 2)
+        p1.page.wait_for_function(
+            "() => document.querySelectorAll('[data-ttr-hand-card]').length === 6",
+            timeout=5000,
+        )
         self.assertEqual(p1.page.locator('[data-ttr-hand-card]').count(), 6)
         self.assertEqual(tv.page.locator('[data-ttr-market-slot]').count(), 5)
 
@@ -1367,14 +1372,23 @@ class TestTier4RealWorldScenarios(ZarkE2ETestCase):
             predicate=lambda s: ((s.get("ticketToRide") or {}).get("scores") or {}).get(p1_pid) == 7,
             timeout=5.0,
         )
+        p1.page.wait_for_function(
+            "() => (document.querySelector('[data-ttr-my-score=\"true\"]')?.textContent || '').includes('7')",
+            timeout=5000,
+        )
         self.assertIn("7", p1.page.locator('[data-ttr-my-score="true"]').inner_text())
+        tv.page.wait_for_function(
+            "(pid) => (document.querySelector(`[data-ttr-score=\"${pid}\"]`)?.textContent || '').includes('7')",
+            arg=p1_pid,
+            timeout=5000,
+        )
         self.assertIn("7", tv.page.locator(f'[data-ttr-score="{p1_pid}"]').inner_text())
         tv.page.locator(f'[data-ttr-track-cell="7"] [data-ttr-track-marker="{p1_pid}"]').wait_for(
             state="visible", timeout=5_000
         )
 
-        # Anytime discard-to-draw reshuffle via phone button
-        p1.page.locator('[data-ttr-phone-shuffle-discard="true"]').click()
+        # Anytime discard-to-draw reshuffle via Split board button
+        p1.page.locator('[data-ttr-shuffle-discard="true"]').click()
         after_shuffle = obs.wait_for_event(
             "tabletop:state",
             predicate=lambda s: ((s.get("ticketToRide") or {}).get("discardCount") == 0),
