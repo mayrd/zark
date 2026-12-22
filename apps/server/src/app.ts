@@ -69,9 +69,14 @@ export async function createZarkApp(config: ServerConfig): Promise<ZarkApp> {
   });
 
   const broadcastTabletop = (roomCode: string): void => {
+    const targetIds = new Set<string>(roomManager.getRoomSocketIds(roomCode));
     const roomSockets = io.sockets.adapter.rooms.get(roomCode);
-    if (!roomSockets) return;
-    for (const sockId of roomSockets) {
+    if (roomSockets) {
+      for (const sockId of roomSockets) {
+        targetIds.add(sockId);
+      }
+    }
+    for (const sockId of targetIds) {
       const targetSocket = io.sockets.sockets.get(sockId);
       if (!targetSocket) continue;
       const projected = roomManager.getTabletopStateForSocket(sockId);
@@ -179,8 +184,8 @@ export async function createZarkApp(config: ServerConfig): Promise<ZarkApp> {
 
       if (result.ok) {
         void socket.join(result.room.code);
-        io.to(result.room.code).emit('room:state', result.room);
         emitTabletopToSocket(socket.id);
+        io.to(result.room.code).emit('room:state', result.room);
       }
       ack?.(result);
     });
@@ -206,8 +211,8 @@ export async function createZarkApp(config: ServerConfig): Promise<ZarkApp> {
 
       if (result.ok) {
         void socket.join(result.room.code);
-        io.to(result.room.code).emit('room:state', result.room);
         broadcastTabletop(result.room.code);
+        io.to(result.room.code).emit('room:state', result.room);
       }
       ack?.(result);
     });
@@ -215,10 +220,10 @@ export async function createZarkApp(config: ServerConfig): Promise<ZarkApp> {
     socket.on('room:claim_seat', (payload, ack) => {
       const result = roomManager.claimSeat(socket.id, payload.edge, payload.playerId);
       if (result.ok) {
-        io.to(result.room.code).emit('room:state', result.room);
         if (result.room.phase === 'tabletop') {
           broadcastTabletop(result.room.code);
         }
+        io.to(result.room.code).emit('room:state', result.room);
       }
       ack?.(result);
     });
@@ -270,8 +275,8 @@ export async function createZarkApp(config: ServerConfig): Promise<ZarkApp> {
     socket.on('room:set_phase', (payload, ack) => {
       const result = roomManager.setPhase(socket.id, payload.phase);
       if (result.ok) {
-        io.to(result.room.code).emit('room:state', result.room);
         broadcastTabletop(result.room.code);
+        io.to(result.room.code).emit('room:state', result.room);
       }
       ack?.(result);
     });
@@ -279,8 +284,8 @@ export async function createZarkApp(config: ServerConfig): Promise<ZarkApp> {
     socket.on('room:launch_game', (payload, ack) => {
       const result = roomManager.launchGame(socket.id, payload.gameId);
       if (result.ok) {
-        io.to(result.room.code).emit('room:state', result.room);
         broadcastTabletop(result.room.code);
+        io.to(result.room.code).emit('room:state', result.room);
       }
       ack?.(result);
     });
@@ -325,8 +330,8 @@ export async function createZarkApp(config: ServerConfig): Promise<ZarkApp> {
     socket.on('room:load_saved_game', (payload, ack) => {
       const result = roomManager.loadSavedGame(socket.id, payload?.saveId ?? '');
       if (result.ok) {
-        io.to(result.room.code).emit('room:state', result.room);
         broadcastTabletop(result.room.code);
+        io.to(result.room.code).emit('room:state', result.room);
       }
       ack?.(result);
     });
@@ -361,6 +366,16 @@ export async function createZarkApp(config: ServerConfig): Promise<ZarkApp> {
     });
 
     // --- Milestone 2 & 3 Tabletop Socket.IO Events ---
+
+    socket.on('tabletop:sync', (ack) => {
+      const projected = roomManager.getTabletopStateForSocket(socket.id);
+      if (!projected) {
+        ack?.({ ok: false, error: 'NOT_IN_ROOM' });
+        return;
+      }
+      socket.emit('tabletop:state', projected);
+      ack?.({ ok: true });
+    });
 
     socket.on('tabletop:spawn_deck', (payload, ack) => {
       const { code, result } = roomManager.spawnDeck(socket.id, payload.preset, payload.backStyle);
@@ -624,48 +639,6 @@ export async function createZarkApp(config: ServerConfig): Promise<ZarkApp> {
       ack?.(result);
     });
 
-    socket.on('word_agents:set_role', (payload, ack) => {
-      const { code, result } = roomManager.setWordAgentsRole(
-        socket.id,
-        payload.team,
-        payload.role,
-        payload.playerId,
-      );
-      if (result.ok && code) broadcastTabletop(code);
-      ack?.(result);
-    });
-
-    socket.on('word_agents:give_clue', (payload, ack) => {
-      const { code, result } = roomManager.giveWordAgentsClue(
-        socket.id,
-        payload.word,
-        payload.count,
-      );
-      if (result.ok && code) broadcastTabletop(code);
-      ack?.(result);
-    });
-
-    socket.on('word_agents:reveal_card', (payload, ack) => {
-      const { code, result, roomChanged } = roomManager.revealWordAgentsCard(
-        socket.id,
-        payload.cardId,
-      );
-      if (result.ok && code) {
-        if (roomChanged) {
-          const room = roomManager.getPublicState(code);
-          if (room) io.to(code).emit('room:state', room);
-        }
-        broadcastTabletop(code);
-      }
-      ack?.(result);
-    });
-
-    socket.on('word_agents:end_turn', (ack) => {
-      const { code, result } = roomManager.endWordAgentsTurn(socket.id);
-      if (result.ok && code) broadcastTabletop(code);
-      ack?.(result);
-    });
-
     socket.on('tile_rummy:draw_tile', (ack) => {
       const { code, result } = roomManager.drawTileRummyTile(socket.id);
       if (result.ok && code) broadcastTabletop(code);
@@ -882,10 +855,26 @@ export async function createZarkApp(config: ServerConfig): Promise<ZarkApp> {
 
   const indexHtmlPath = path.join(config.staticDir, 'index.html');
   if (fs.existsSync(indexHtmlPath)) {
+    const noCacheHeader = 'no-cache, no-store, must-revalidate';
     await fastify.register(fastifyStatic, {
       root: config.staticDir,
       prefix: '/',
       wildcard: false,
+      cacheControl: false,
+      setHeaders(res, filePath) {
+        const normalized = filePath.replace(/\\/g, '/');
+        const base = path.posix.basename(normalized);
+        if (
+          base === 'index.html' ||
+          base === 'sw.js' ||
+          base === 'registerSW.js' ||
+          base === 'manifest.webmanifest'
+        ) {
+          res.setHeader('Cache-Control', noCacheHeader);
+        } else if (normalized.includes('/assets/')) {
+          res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+        }
+      },
     });
 
     fastify.setNotFoundHandler((request, reply) => {
@@ -893,6 +882,7 @@ export async function createZarkApp(config: ServerConfig): Promise<ZarkApp> {
         reply.code(404).send({ error: 'Not Found' });
         return;
       }
+      reply.header('Cache-Control', noCacheHeader);
       return reply.sendFile('index.html');
     });
   }

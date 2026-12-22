@@ -9,7 +9,6 @@ export * from './gamePacks.js';
 export * from './tabletop.js';
 export * from './canasta.js';
 export * from './yahtzee.js';
-export * from './wordAgents.js';
 export * from './tileRummy.js';
 export * from './skyjo.js';
 
@@ -75,14 +74,9 @@ import type {
   TileRummyReturnTilePayload,
   TileRummySortRackPayload,
 } from './tileRummy.js';
-import type {
-  WordAgentsGiveCluePayload,
-  WordAgentsRevealCardPayload,
-  WordAgentsSetRolePayload,
-} from './wordAgents.js';
 import type { ScoreYahtzeePayload } from './yahtzee.js';
 
-export const ZARK_VERSION = '0.8.0';
+export const ZARK_VERSION = '0.9.0';
 
 export interface ServerPublicConfig {
   pinRequired: boolean;
@@ -224,6 +218,7 @@ export interface ClientToServerEvents {
     ack?: (response: RoomActionResponse) => void,
   ) => void;
   'room:leave': (ack?: (response: { ok: true }) => void) => void;
+  'tabletop:sync': (ack?: (response: TabletopActionResponse) => void) => void;
   'tabletop:spawn_deck': (
     payload: SpawnDeckPayload,
     ack?: (response: TabletopActionResponse) => void,
@@ -322,19 +317,6 @@ export interface ClientToServerEvents {
     payload: ScoreYahtzeePayload,
     ack?: (response: TabletopActionResponse) => void,
   ) => void;
-  'word_agents:set_role': (
-    payload: WordAgentsSetRolePayload,
-    ack?: (response: TabletopActionResponse) => void,
-  ) => void;
-  'word_agents:give_clue': (
-    payload: WordAgentsGiveCluePayload,
-    ack?: (response: TabletopActionResponse) => void,
-  ) => void;
-  'word_agents:reveal_card': (
-    payload: WordAgentsRevealCardPayload,
-    ack?: (response: TabletopActionResponse) => void,
-  ) => void;
-  'word_agents:end_turn': (ack?: (response: TabletopActionResponse) => void) => void;
   'tile_rummy:draw_tile': (ack?: (response: TabletopActionResponse) => void) => void;
   'tile_rummy:discard_tile': (
     payload: TileRummyDiscardTilePayload,

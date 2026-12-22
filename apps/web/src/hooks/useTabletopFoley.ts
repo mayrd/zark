@@ -19,8 +19,6 @@ interface FoleySnapshot {
   ludoPawnPositions: Record<string, string>;
   yahtzeeFilledCount: number;
   yahtzeeFinished: boolean;
-  wordAgentsRevealedCount: number;
-  wordAgentsWinnerTeam: string | null;
   tileRummyMeldTiles: number;
   tileRummyWinnerId: string | null;
   skyjoRevealedCount: number;
@@ -61,10 +59,6 @@ function buildFoleySnapshot(tabletop: TabletopClientState): FoleySnapshot {
     }
   }
 
-  const wordAgentsRevealedCount = tabletop.wordAgents
-    ? tabletop.wordAgents.cards.filter((c) => c.revealed).length
-    : 0;
-
   const tileRummyMeldTiles = tabletop.tileRummy
     ? tabletop.tileRummy.melds.reduce((sum, meld) => sum + meld.tiles.length, 0)
     : 0;
@@ -99,8 +93,6 @@ function buildFoleySnapshot(tabletop: TabletopClientState): FoleySnapshot {
     ludoPawnPositions,
     yahtzeeFilledCount,
     yahtzeeFinished: Boolean(tabletop.yahtzee?.finished),
-    wordAgentsRevealedCount,
-    wordAgentsWinnerTeam: tabletop.wordAgents?.winnerTeam ?? null,
     tileRummyMeldTiles,
     tileRummyWinnerId: tabletop.tileRummy?.winnerPlayerId ?? null,
     skyjoRevealedCount,
@@ -144,10 +136,9 @@ export function useTabletopFoley(
     // Suppress duplicate echo right after a TV-initiated local interaction
     if (Date.now() - lastLocalTableActionAtRef.current < 350) return;
 
-    // Priority 0: Yahtzee / Word Agents / Tile Rummy / Skyjo wins & actions
+    // Priority 0: Yahtzee / Tile Rummy / Skyjo wins & actions
     if (
       (!prev.yahtzeeFinished && snap.yahtzeeFinished) ||
-      (!prev.wordAgentsWinnerTeam && snap.wordAgentsWinnerTeam) ||
       (!prev.tileRummyWinnerId && snap.tileRummyWinnerId) ||
       (prev.skyjoPhase !== 'round-over' &&
         prev.skyjoPhase !== 'match-over' &&
@@ -166,10 +157,6 @@ export function useTabletopFoley(
     }
     if (snap.yahtzeeFilledCount > prev.yahtzeeFilledCount) {
       play('chip');
-      return;
-    }
-    if (snap.wordAgentsRevealedCount > prev.wordAgentsRevealedCount) {
-      play('flip');
       return;
     }
     if (snap.tileRummyMeldTiles > prev.tileRummyMeldTiles) {

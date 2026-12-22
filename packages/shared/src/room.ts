@@ -290,6 +290,14 @@ export function normalizeRoomCode(raw: string): string {
 }
 
 /**
+ * Returns a hyphen-free normalized room code for separator-insensitive matching
+ * (e.g. "GOLD-FUCHS", "gold fuchs", and "goldfuchs" all yield "GOLDFUCHS").
+ */
+export function compactRoomCode(raw: string): string {
+  return normalizeRoomCode(raw).replace(/-/g, '');
+}
+
+/**
  * Computes crisp 1-2 character uppercase initials from a player nickname.
  */
 export function extractInitials(name: string): string {

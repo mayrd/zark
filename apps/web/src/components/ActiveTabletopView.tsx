@@ -11,8 +11,6 @@ import {
   type TeamId,
   type ThrowAimPreviewPayload,
   type ThrowAimUpdatedEvent,
-  type WordAgentsPlayerRole,
-  type WordAgentsTeam,
   type YahtzeeCategory,
 } from '@zark/shared';
 import { useAppActions } from '../hooks/useAppActions';
@@ -86,10 +84,6 @@ export interface ActiveTabletopViewProps {
   onMoveLudoPawn: (pawnId: string) => void;
   onDragLudoPawn: (pawnId: string, target: LudoPosition) => void;
   onScoreYahtzeeCategory: (category: YahtzeeCategory, targetPlayerId?: string) => void;
-  onSetWordAgentsRole: (team?: WordAgentsTeam, nextRole?: WordAgentsPlayerRole) => void;
-  onGiveWordAgentsClue: (word: string, count: number) => void;
-  onRevealWordAgentsCard: (cardId: string) => void;
-  onEndWordAgentsTurn: () => void;
   onDrawTileRummyTile: () => void;
   onDiscardTileRummyTile: (tileId: string) => void;
   onDrawTileRummyDiscard: () => void;
@@ -120,6 +114,8 @@ const UNDO_PLAY_TIMEOUT_MS = 8000;
 const TURN_PULSE_DURATION_MS = 1600;
 const FLAT_ROTATE_STORAGE_KEY = 'zark.pref.flatTableRotate';
 const COMPACT_LANDSCAPE_QUERY = '(max-height: 460px) and (orientation: landscape)';
+const WIDE_SPLIT_QUERY =
+  '(min-width: 768px) and (orientation: landscape), (min-width: 1180px)';
 
 function loadFlatTableRotatePref(): boolean {
   try {
@@ -130,26 +126,34 @@ function loadFlatTableRotatePref(): boolean {
   }
 }
 
-function useIsCompactLandscape(): boolean {
-  const [compactLandscape, setCompactLandscape] = useState<boolean>(() => {
+function useMediaQuery(query: string): boolean {
+  const [matches, setMatches] = useState<boolean>(() => {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
       return false;
     }
-    return window.matchMedia(COMPACT_LANDSCAPE_QUERY).matches;
+    return window.matchMedia(query).matches;
   });
 
   useEffect(() => {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
       return;
     }
-    const mq = window.matchMedia(COMPACT_LANDSCAPE_QUERY);
-    const onChange = (event: MediaQueryListEvent) => setCompactLandscape(event.matches);
-    setCompactLandscape(mq.matches);
+    const mq = window.matchMedia(query);
+    const onChange = (event: MediaQueryListEvent) => setMatches(event.matches);
+    setMatches(mq.matches);
     mq.addEventListener('change', onChange);
     return () => mq.removeEventListener('change', onChange);
-  }, []);
+  }, [query]);
 
-  return compactLandscape;
+  return matches;
+}
+
+function useIsCompactLandscape(): boolean {
+  return useMediaQuery(COMPACT_LANDSCAPE_QUERY);
+}
+
+function useIsWideSplit(): boolean {
+  return useMediaQuery(WIDE_SPLIT_QUERY);
 }
 
 export function ActiveTabletopView({
@@ -198,10 +202,6 @@ export function ActiveTabletopView({
   onMoveLudoPawn,
   onDragLudoPawn,
   onScoreYahtzeeCategory,
-  onSetWordAgentsRole,
-  onGiveWordAgentsClue,
-  onRevealWordAgentsCard,
-  onEndWordAgentsTurn,
   onDrawTileRummyTile,
   onDiscardTileRummyTile,
   onDrawTileRummyDiscard,
@@ -224,6 +224,7 @@ export function ActiveTabletopView({
   const { textScale, itemScale, stepItemScale } = useDisplayScale();
   const { enabled: soundEnabled, toggleSound, play } = useSound();
   const isCompactLandscape = useIsCompactLandscape();
+  const isWideSplit = useIsWideSplit();
   const isShortViewport = useShortViewport();
 
   const fourColorSuits = appActions.fourColorSuits;
@@ -236,15 +237,12 @@ export function ActiveTabletopView({
   const mode = activePack.modules.mode ?? 'cards';
   const isLudoMode = mode === 'ludo' && Boolean(tabletop?.ludo);
   const isYahtzeeMode = mode === 'yahtzee' && Boolean(tabletop?.yahtzee);
-  const isWordAgentsMode = mode === 'word-agents' && Boolean(tabletop?.wordAgents);
   const isTileRummyMode = mode === 'tile-rummy' && Boolean(tabletop?.tileRummy);
-  const isSkyjoMode = mode === 'skyjo' && Boolean(tabletop?.skyjo);
+  const isSkyjoMode = Boolean(tabletop?.skyjo);
   const gameCopy = getGameMeta(t, locale, activePack.id, appActions.customPacks);
 
-  // Mobile 3-way view mode: auto-expand to Split when no Center Screen is connected (REQ-001)
-  const [phoneViewMode, setPhoneViewMode] = useState<PhoneViewMode>(() =>
-    room.tableScreenCount === 0 ? 'split' : 'hand',
-  );
+  // Mobile & tablet 3-way view mode: default to smart Split view regardless of Center Screen presence
+  const [phoneViewMode, setPhoneViewMode] = useState<PhoneViewMode>('split');
   const phoneViewModeRef = useRef<PhoneViewMode>(phoneViewMode);
   phoneViewModeRef.current = phoneViewMode;
 
@@ -384,7 +382,7 @@ export function ActiveTabletopView({
     if (prevRoomCodeRef.current !== room.code) {
       prevRoomCodeRef.current = room.code;
       prevTableScreenCountRef.current = room.tableScreenCount;
-      setPhoneViewMode(room.tableScreenCount === 0 ? 'split' : 'hand');
+      setPhoneViewMode('split');
       return;
     }
 
@@ -673,6 +671,24 @@ export function ActiveTabletopView({
     [appActions],
   );
 
+  if (!tabletop) {
+    return (
+      <div
+        data-tabletop-syncing="true"
+        role="status"
+        aria-live="polite"
+        className="mx-auto flex h-full min-h-[240px] w-full max-w-md flex-1 items-center justify-center p-6"
+      >
+        <div className="zark-panel flex flex-col items-center gap-3 rounded-3xl border-2 px-6 py-5 text-center shadow-xl">
+          <div className="h-8 w-8 animate-spin rounded-full border-4 border-[var(--zark-border)] border-t-[var(--zark-accent)]" />
+          <p className="text-sm font-extrabold text-[var(--zark-text)]">
+            {t.ux.reconnectingBanner}
+          </p>
+        </div>
+      </div>
+    );
+  }
+
   // --- CENTER TABLE SCREEN VIEW (Full-Viewport Living-Room TV + Zen Mode + Shortcuts) ---
   if (role === 'table') {
     return (
@@ -683,7 +699,6 @@ export function ActiveTabletopView({
         gameTitle={gameCopy.title}
         isLudoMode={isLudoMode}
         isYahtzeeMode={isYahtzeeMode}
-        isWordAgentsMode={isWordAgentsMode}
         isTileRummyMode={isTileRummyMode}
         isSkyjoMode={isSkyjoMode}
         isPassiveTv={isPassiveTv}
@@ -749,8 +764,6 @@ export function ActiveTabletopView({
         onMoveLudoPawn={onMoveLudoPawn}
         onDragLudoPawn={onDragLudoPawn}
         onScoreYahtzeeCategory={onScoreYahtzeeCategory}
-        onRevealWordAgentsCard={onRevealWordAgentsCard}
-        onEndWordAgentsTurn={onEndWordAgentsTurn}
         onReturnTileRummyTile={onReturnTileRummyTile}
         onDrawTileRummyDiscard={onDrawTileRummyDiscard}
         onSkyjoNextRound={onSkyjoNextRound}
@@ -772,11 +785,11 @@ export function ActiveTabletopView({
       activeTurnPlayer={activeTurnPlayer}
       isLudoMode={isLudoMode}
       isYahtzeeMode={isYahtzeeMode}
-      isWordAgentsMode={isWordAgentsMode}
       isTileRummyMode={isTileRummyMode}
       isSkyjoMode={isSkyjoMode}
       isPhonesOnly={isPhonesOnly}
       isCompactLandscape={isCompactLandscape}
+      isWideSplit={isWideSplit}
       phoneViewMode={phoneViewMode}
       setPhoneViewMode={setPhoneViewMode}
       textScale={textScale}
@@ -844,10 +857,6 @@ export function ActiveTabletopView({
       onMoveLudoPawn={onMoveLudoPawn}
       onDragLudoPawn={onDragLudoPawn}
       onScoreYahtzeeCategory={onScoreYahtzeeCategory}
-      onSetWordAgentsRole={onSetWordAgentsRole}
-      onGiveWordAgentsClue={onGiveWordAgentsClue}
-      onRevealWordAgentsCard={onRevealWordAgentsCard}
-      onEndWordAgentsTurn={onEndWordAgentsTurn}
       onDrawTileRummyTile={onDrawTileRummyTile}
       onDiscardTileRummyTile={onDiscardTileRummyTile}
       onDrawTileRummyDiscard={onDrawTileRummyDiscard}

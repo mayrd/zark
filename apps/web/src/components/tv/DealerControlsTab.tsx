@@ -82,7 +82,6 @@ export interface DealerControlsTabProps {
   onRollDice?: () => void;
   onToggleDieLock?: (dieId: string) => void;
   onSetDiceCount?: (count: number) => void;
-  onEndWordAgentsTurn?: () => void;
   onEndTileRummyTurn?: () => void;
   renderConfirmedBtn: (opts: {
     id: DestructiveActionId;
@@ -133,7 +132,6 @@ export function DealerControlsTab({
   onRollDice,
   onToggleDieLock,
   onSetDiceCount,
-  onEndWordAgentsTurn,
   onEndTileRummyTurn,
   renderConfirmedBtn,
   play,
@@ -142,7 +140,6 @@ export function DealerControlsTab({
   const mode = activePack.modules.mode ?? 'cards';
   const isCardMode = !isLudoMode && mode === 'cards';
   const isYahtzeeMode = mode === 'yahtzee';
-  const isWordAgentsMode = mode === 'word-agents';
   const isTileRummyMode = mode === 'tile-rummy';
   const isSkyjoMode = mode === 'skyjo';
 
@@ -228,21 +225,6 @@ export function DealerControlsTab({
             className="btn-tactile btn-tactile-emerald inline-flex min-h-[52px] min-w-[48px] flex-1 items-center justify-center gap-2 rounded-2xl px-4 py-2 text-sm font-extrabold"
           >
             <span>{t.assisted.nextTurn}</span>
-            <ChevronRight className="h-4 w-4 shrink-0" aria-hidden="true" />
-          </button>
-        )}
-
-        {isWordAgentsMode && onEndWordAgentsTurn && (
-          <button
-            type="button"
-            data-dealer-action="end_word_agents_turn"
-            onClick={() => {
-              play('turn');
-              onEndWordAgentsTurn();
-            }}
-            className="btn-tactile btn-tactile-emerald inline-flex min-h-[52px] min-w-[48px] flex-1 items-center justify-center gap-2 rounded-2xl px-4 py-2 text-sm font-extrabold"
-          >
-            <span>{t.wordAgents.endTurn}</span>
             <ChevronRight className="h-4 w-4 shrink-0" aria-hidden="true" />
           </button>
         )}

@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { io as createClient, type Socket } from 'socket.io-client';
 import {
   SUPPORTED_LOCALE_CODES,
+  compactRoomCode,
   normalizeLocale,
   normalizeRoomCode,
   type ClientToServerEvents,
@@ -295,6 +296,108 @@ describe('Zark Milestone 1 — Rooms, Seating, Reconnect & Hybrid Sync', () => {
     expect(normalizeRoomCode('groß_bär')).toBe('GROSS-BAR');
     expect(normalizeRoomCode('renard--bléu')).toBe('RENARD-BLEU');
     expect(normalizeRoomCode(' --zorro azul-- ')).toBe('ZORRO-AZUL');
+
+    expect(compactRoomCode('GOLD-FUCHS')).toBe('GOLDFUCHS');
+    expect(compactRoomCode('  göld  fuchs ')).toBe('GOLDFUCHS');
+    expect(compactRoomCode('goldfuchs')).toBe('GOLDFUCHS');
+    expect(compactRoomCode('groß_bär')).toBe('GROSSBAR');
+    expect(compactRoomCode('renard--bléu')).toBe('RENARDBLEU');
+  });
+
+  it('supports looking up, joining, and reconnecting with hyphenless room codes', async () => {
+    const tableSocket = await connectSocket(baseUrl);
+    const guestSocket = await connectSocket(baseUrl);
+    const reconnectSocket = await connectSocket(baseUrl);
+
+    try {
+      const created = await emitWithAck<RoomSessionResponse>((cb) =>
+        tableSocket.emit('room:create', { role: 'table', locale: 'de' }, cb),
+      );
+      expect(created.ok).toBe(true);
+      if (!created.ok) throw new Error('expected ok');
+
+      const canonicalCode = created.room.code;
+      const hyphenlessLower = canonicalCode.replace('-', '').toLowerCase();
+      const hyphenlessPaddedUpper = `  ${canonicalCode.replace('-', '')}  `;
+
+      const lowerLookupRes = await fetch(
+        `${baseUrl}/api/rooms/${encodeURIComponent(hyphenlessLower)}`,
+      );
+      const lowerLookup = (await lowerLookupRes.json()) as RoomLookupResponse;
+      expect(lowerLookup.exists).toBe(true);
+      expect(lowerLookup.code).toBe(canonicalCode);
+
+      const paddedLookupRes = await fetch(
+        `${baseUrl}/api/rooms/${encodeURIComponent(hyphenlessPaddedUpper)}`,
+      );
+      const paddedLookup = (await paddedLookupRes.json()) as RoomLookupResponse;
+      expect(paddedLookup.exists).toBe(true);
+      expect(paddedLookup.code).toBe(canonicalCode);
+
+      const tableUpdatePromise = new Promise<RoomState>((resolve) => {
+        tableSocket.once('room:state', resolve);
+      });
+
+      const joined = await emitWithAck<RoomSessionResponse>((cb) =>
+        guestSocket.emit(
+          'room:join',
+          { code: hyphenlessLower, role: 'player', playerName: 'Ohne Bindestrich' },
+          cb,
+        ),
+      );
+      expect(joined.ok).toBe(true);
+      if (!joined.ok) throw new Error('expected ok');
+      expect(joined.room.code).toBe(canonicalCode);
+      expect(joined.room.players).toHaveLength(1);
+
+      const tableState = await tableUpdatePromise;
+      expect(tableState.code).toBe(canonicalCode);
+      expect(tableState.players).toHaveLength(1);
+
+      const reconnected = await emitWithAck<RoomSessionResponse>((cb) =>
+        reconnectSocket.emit(
+          'room:join',
+          {
+            code: hyphenlessPaddedUpper,
+            role: 'player',
+            playerToken: joined.playerToken,
+          },
+          cb,
+        ),
+      );
+      expect(reconnected.ok).toBe(true);
+      if (!reconnected.ok) throw new Error('expected ok');
+      expect(reconnected.room.code).toBe(canonicalCode);
+      expect(reconnected.playerId).toBe(joined.playerId);
+      expect(reconnected.room.players).toHaveLength(1);
+
+      for (const badCode of ['a-b', '---']) {
+        const invalidRes = await emitWithAck<RoomSessionResponse>((cb) =>
+          guestSocket.emit('room:join', { code: badCode, role: 'player', playerName: 'Bad' }, cb),
+        );
+        expect(invalidRes.ok).toBe(false);
+        if (!invalidRes.ok) expect(invalidRes.error).toBe('INVALID_CODE');
+      }
+
+      const missingLookupRes = await fetch(`${baseUrl}/api/rooms/nonexistentcode`);
+      const missingLookup = (await missingLookupRes.json()) as RoomLookupResponse;
+      expect(missingLookup.exists).toBe(false);
+      expect(missingLookup.code).toBe('NONEXISTENTCODE');
+
+      const missingJoin = await emitWithAck<RoomSessionResponse>((cb) =>
+        guestSocket.emit(
+          'room:join',
+          { code: 'nonexistentcode', role: 'player', playerName: 'Ghost' },
+          cb,
+        ),
+      );
+      expect(missingJoin.ok).toBe(false);
+      if (!missingJoin.ok) expect(missingJoin.error).toBe('ROOM_NOT_FOUND');
+    } finally {
+      tableSocket.disconnect();
+      guestSocket.disconnect();
+      reconnectSocket.disconnect();
+    }
   });
 
   it('generates room codes in the creator selected language, supports cross-language joins, and persists locale (REQ-002)', async () => {
@@ -713,7 +816,7 @@ describe('Zark Milestone 1 — Rooms, Seating, Reconnect & Hybrid Sync', () => {
       });
 
       // Launching a game automatically clears activeOverlay back to 'none'
-      const launched = manager.launchGame('p1', 'wizard');
+      const launched = manager.launchGame('p1', 'color-match');
       expect(launched.ok).toBe(true);
       if (!launched.ok) return;
       expect(launched.room.tvDisplay.activeOverlay).toBe('none');

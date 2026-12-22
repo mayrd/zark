@@ -148,28 +148,28 @@ class TestTier2ViewportBoundaries(ZarkE2ETestCase):
 
 
 class TestTier2MultiCardHandBoundaries(ZarkE2ETestCase):
-    def test_b06_rummy_13_cards_first_and_last_unclipped_360px_f14(self) -> None:
-        phone = self.open_device("phone_small", label="rummy-13-360")
-        create_phones_only_room(phone.page, "Rummy1")
-        launch_game(phone.page, "rummy")
+    def test_b06_canasta_15_cards_first_and_last_unclipped_360px_f14(self) -> None:
+        phone = self.open_device("phone_small", label="canasta-15-360")
+        create_phones_only_room(phone.page, "Canasta1")
+        launch_game(phone.page, "canasta")
         time.sleep(0.4)
-        assert_no_horizontal_overflow(phone.page, label="360px rummy")
-        info = assert_hand_first_and_last_unclipped(phone.page, 13, label="360px Rummy 13 cards @ 1.0x")
+        assert_no_horizontal_overflow(phone.page, label="360px canasta")
+        info = assert_hand_first_and_last_unclipped(phone.page, 15, label="360px Canasta 15 cards @ 1.0x")
         self.assertNotEqual(
             info["firstTouchAction"],
             "none",
             "Hand cards must not trap horizontal scrolling with touch-action: none (F14)",
         )
 
-    def test_b07_rummy_13_cards_unclipped_at_150pct_item_scale_and_lifted_f14(self) -> None:
-        phone = self.open_device("phone_portrait", label="rummy-13-150")
-        create_phones_only_room(phone.page, "Rummy150")
-        launch_game(phone.page, "rummy")
+    def test_b07_canasta_15_cards_unclipped_at_150pct_item_scale_and_lifted_f14(self) -> None:
+        phone = self.open_device("phone_portrait", label="canasta-15-150")
+        create_phones_only_room(phone.page, "Canasta150")
+        launch_game(phone.page, "canasta")
         set_scale_extremes(phone.page, 100, 150)
         time.sleep(0.3)
 
         # Select card #1 so it lifts upward and verify top clearance is NOT clipped
-        assert_hand_first_and_last_unclipped(phone.page, 13, label="390px Rummy 13 cards @ 1.5x")
+        assert_hand_first_and_last_unclipped(phone.page, 15, label="390px Canasta 15 cards @ 1.5x")
         first_card_xy = phone.page.evaluate(
             """() => {
                 const scrollers = Array.from(document.querySelectorAll('div, section')).filter((el) => {
@@ -183,7 +183,7 @@ class TestTier2MultiCardHandBoundaries(ZarkE2ETestCase):
                         const r = c.getBoundingClientRect();
                         return r.width >= 40 && r.height >= 60;
                     });
-                    if (cards.length >= 13) {
+                    if (cards.length >= 15) {
                         const r = cards[0].getBoundingClientRect();
                         return { x: r.left + Math.min(20, r.width / 2), y: r.top + r.height / 2 };
                     }
@@ -191,45 +191,45 @@ class TestTier2MultiCardHandBoundaries(ZarkE2ETestCase):
                 return null;
             }"""
         )
-        self.assertIsNotNone(first_card_xy, "Could not locate card #1 in 13-card Rummy hand scroller")
+        self.assertIsNotNone(first_card_xy, "Could not locate card #1 in 15-card Canasta hand scroller")
         phone.page.mouse.click(first_card_xy["x"], first_card_xy["y"])
         time.sleep(0.25)
-        assert_hand_first_and_last_unclipped(phone.page, 13, label="390px Rummy 13 cards @ 1.5x lifted")
+        assert_hand_first_and_last_unclipped(phone.page, 15, label="390px Canasta 15 cards @ 1.5x lifted")
 
-    def test_b08_skat_10_cards_unclipped_at_1x_and_150pct_f14(self) -> None:
-        phone = self.open_device("phone_small", label="skat-10")
-        code = create_phones_only_room(phone.page, "Skat1")
+    def test_b08_canasta_3p_13_cards_unclipped_at_1x_and_150pct_f14(self) -> None:
+        phone = self.open_device("phone_small", label="canasta-3p-13")
+        code = create_phones_only_room(phone.page, "Can3p1")
         for idx in (2, 3):
             s = self.open_socket()
-            self.assertTrue(s.emit("room:join", {"code": code, "role": "player", "playerName": f"Skat{idx}"})["ok"])
+            self.assertTrue(s.emit("room:join", {"code": code, "role": "player", "playerName": f"Can3p{idx}"})["ok"])
 
-        launch_game(phone.page, "skat")
+        launch_game(phone.page, "canasta")
         time.sleep(0.4)
-        assert_hand_first_and_last_unclipped(phone.page, 10, label="360px Skat 10 cards @ 1.0x")
+        assert_hand_first_and_last_unclipped(phone.page, 13, label="360px 3p Canasta 13 cards @ 1.0x")
 
         set_scale_extremes(phone.page, 100, 150)
         time.sleep(0.3)
-        assert_hand_first_and_last_unclipped(phone.page, 10, label="360px Skat 10 cards @ 1.5x")
+        assert_hand_first_and_last_unclipped(phone.page, 13, label="360px 3p Canasta 13 cards @ 1.5x")
 
-    def test_b09_doppelkopf_10_cards_unclipped_at_150pct_f14(self) -> None:
-        phone = self.open_device("phone_small", label="doko-10")
-        code = create_phones_only_room(phone.page, "Doko1")
+    def test_b09_canasta_4p_11_cards_unclipped_at_150pct_f14(self) -> None:
+        phone = self.open_device("phone_small", label="canasta-4p-11")
+        code = create_phones_only_room(phone.page, "Can4p1")
         for idx in (2, 3, 4):
             s = self.open_socket()
-            self.assertTrue(s.emit("room:join", {"code": code, "role": "player", "playerName": f"Doko{idx}"})["ok"])
+            self.assertTrue(s.emit("room:join", {"code": code, "role": "player", "playerName": f"Can4p{idx}"})["ok"])
 
-        launch_game(phone.page, "doppelkopf")
+        launch_game(phone.page, "canasta")
         time.sleep(0.4)
         set_scale_extremes(phone.page, 100, 150)
         time.sleep(0.3)
-        assert_hand_first_and_last_unclipped(phone.page, 10, label="360px Doppelkopf 10 cards @ 1.5x")
+        assert_hand_first_and_last_unclipped(phone.page, 11, label="360px 4p Canasta 11 cards @ 1.5x")
 
-    def test_b10_rummy_card1_select_and_send_reduces_hand_count(self) -> None:
-        phone = self.open_device("phone_portrait", label="rummy-send")
+    def test_b10_canasta_card1_select_and_send_reduces_hand_count(self) -> None:
+        phone = self.open_device("phone_portrait", label="canasta-send")
         create_phones_only_room(phone.page, "Sender")
-        launch_game(phone.page, "rummy")
+        launch_game(phone.page, "canasta")
         time.sleep(0.4)
-        assert_hand_first_and_last_unclipped(phone.page, 13, label="rummy before send")
+        assert_hand_first_and_last_unclipped(phone.page, 15, label="canasta before send")
 
         # Click first hand card via its accessible/positioned card container
         clicked = phone.page.evaluate(
@@ -245,7 +245,7 @@ class TestTier2MultiCardHandBoundaries(ZarkE2ETestCase):
                         const r = c.getBoundingClientRect();
                         return r.width >= 40 && r.height >= 60;
                     });
-                    if (cards.length >= 13) {
+                    if (cards.length >= 15) {
                         const r = cards[0].getBoundingClientRect();
                         return { x: r.left + Math.min(20, r.width / 2), y: r.top + r.height / 2 };
                     }
@@ -261,12 +261,12 @@ class TestTier2MultiCardHandBoundaries(ZarkE2ETestCase):
         self.assertTrue(send_btn.is_visible(), "Selecting card #1 should reveal/enable Send Up action")
         send_btn.click()
         time.sleep(0.35)
-        assert_hand_first_and_last_unclipped(phone.page, 12, label="rummy after send (12 cards)")
+        assert_hand_first_and_last_unclipped(phone.page, 14, label="canasta after send (14 cards)")
 
     def test_b10b_mobile_hand_compact_chrome_and_zero_selection_jump(self) -> None:
         phone = self.open_device("phone_portrait", label="hand-chrome-jump")
         create_phones_only_room(phone.page, "ChromeFree")
-        launch_game(phone.page, "rummy")
+        launch_game(phone.page, "canasta")
         phone.page.locator('[data-view-mode="hand"]').click()
         time.sleep(0.3)
 
@@ -334,10 +334,10 @@ class TestTier2MultiCardHandBoundaries(ZarkE2ETestCase):
         assert_no_horizontal_overflow(phone.page, label="mobile Hand selected")
         assert_touch_targets(phone.page, min_size=48.0, label="mobile Hand touch targets")
 
-    def test_b10c_rummy_13_card_scrubber_and_two_row_layout_toggle(self) -> None:
-        phone = self.open_device("phone_portrait", label="rummy-scrubber-2row")
+    def test_b10c_canasta_15_card_scrubber_and_two_row_layout_toggle(self) -> None:
+        phone = self.open_device("phone_portrait", label="canasta-scrubber-2row")
         create_phones_only_room(phone.page, "ScrubPlayer")
-        launch_game(phone.page, "rummy")
+        launch_game(phone.page, "canasta")
         phone.page.locator('[data-view-mode="hand"]').click()
         time.sleep(0.35)
 
@@ -392,7 +392,7 @@ class TestTier2MultiCardHandBoundaries(ZarkE2ETestCase):
                 return { count: cards.length, distinctRowCount: rowYs.length, rowYs };
             }"""
         )
-        self.assertEqual(row_info["count"], 13, f"Expected all 13 cards in 2-Row view: {row_info}")
+        self.assertEqual(row_info["count"], 15, f"Expected all 15 cards in 2-Row view: {row_info}")
         self.assertEqual(row_info["distinctRowCount"], 2, f"Expected 2 distinct card rows: {row_info}")
         assert_no_horizontal_overflow(phone.page, label="rummy 13-card 2 Rows view")
 
@@ -400,12 +400,12 @@ class TestTier2MultiCardHandBoundaries(ZarkE2ETestCase):
         toggle_btn.click()
         time.sleep(0.25)
         self.assertTrue(phone.page.locator('[data-hand-scroller]').is_visible())
-        assert_hand_first_and_last_unclipped(phone.page, 13, label="rummy restored to Strip mode")
+        assert_hand_first_and_last_unclipped(phone.page, 15, label="canasta restored to Strip mode")
 
     def test_b10d_newly_drawn_card_autoscroll_and_highlight(self) -> None:
         phone = self.open_device("phone_portrait", label="draw-autoscroll")
         create_phones_only_room(phone.page, "DrawFox")
-        launch_game(phone.page, "rummy")
+        launch_game(phone.page, "canasta")
         phone.page.locator('[data-view-mode="hand"]').click()
         time.sleep(0.35)
 
@@ -427,7 +427,7 @@ class TestTier2MultiCardHandBoundaries(ZarkE2ETestCase):
             """(minScroll) => {
                 const cards = document.querySelectorAll('[data-hand-card-id]');
                 const sc = document.querySelector('[data-hand-scroller]');
-                return cards.length === 14 && sc && sc.scrollLeft > minScroll;
+                return cards.length === 16 && sc && sc.scrollLeft > minScroll;
             }""",
             arg=pre_scroll["maxScroll"] * 0.5,
             timeout=5000,
@@ -448,9 +448,16 @@ class TestTier2MultiCardHandBoundaries(ZarkE2ETestCase):
         launch_game(tv.page, "color-match")
         time.sleep(0.4)
 
-        # TV paired -> phones default to Hand view with Runway End Turn + Reverse controls
+        # Phones default to Split view even when TV is paired; switch to Hand view to test Runway controls
+        self.assertEqual(
+            p1.page.locator('[data-mobile-view-mode]').get_attribute("data-mobile-view-mode"),
+            "split",
+            "Expected paired phone to default to Split view",
+        )
+        p1.page.locator('[data-view-mode="hand"]').click()
         end_turn_btn = p1.page.locator('[data-hand-end-turn]').first
         reverse_btn = p1.page.locator('[data-hand-reverse-turn]').first
+        end_turn_btn.wait_for(state="visible", timeout=3000)
         self.assertTrue(end_turn_btn.is_visible(), "Paired Hand view should expose End Turn button")
         self.assertTrue(reverse_btn.is_visible(), "Color Match Hand view should expose Reverse button")
         assert_touch_targets(p1.page, min_size=48.0, label="p1 paired hand idle")
@@ -645,7 +652,7 @@ class TestTier2HighScaleAndZIndex(ZarkE2ETestCase):
             self.assertTrue(s.emit("room:join", {"code": code, "role": "player", "playerName": f"Z{idx}"})["ok"])
 
         set_scale_extremes(tv.page, 130, 200)
-        for game_id in ("rummy", "skat", "wizard"):
+        for game_id in ("canasta", "mau-mau", "color-match"):
             launch_game(tv.page, game_id)
             time.sleep(0.35)
             assert_no_horizontal_overflow(tv.page, label=f"tv_hd {game_id} @ 200%")

@@ -748,19 +748,30 @@ export function generateWordPairCode(
   locale?: string | null,
 ): string {
   const list = WORD_LISTS[normalizeLocale(locale)];
+  const existingCompact = new Set<string>();
+  for (const existing of existingCodes) {
+    existingCompact.add(existing.replace(/-/g, '').toUpperCase());
+  }
 
   for (let attempt = 0; attempt < 100; attempt++) {
     const adj = list.adjectives[crypto.randomInt(list.adjectives.length)]!;
     const noun = list.nouns[crypto.randomInt(list.nouns.length)]!;
     const code = formatPair(list, adj, noun);
-    if (!existingCodes.has(code)) {
+    if (!existingCodes.has(code) && !existingCompact.has(code.replace(/-/g, ''))) {
       return code;
     }
   }
 
   // Fallback with numeric suffix if the room table is extraordinarily dense
-  const adj = list.adjectives[crypto.randomInt(list.adjectives.length)]!;
-  const noun = list.nouns[crypto.randomInt(list.nouns.length)]!;
-  const suffix = crypto.randomInt(10, 99);
-  return `${formatPair(list, adj, noun)}-${suffix}`;
+  let candidate = '';
+  for (let attempt = 0; attempt < 50; attempt++) {
+    const adj = list.adjectives[crypto.randomInt(list.adjectives.length)]!;
+    const noun = list.nouns[crypto.randomInt(list.nouns.length)]!;
+    const suffix = crypto.randomInt(10, 99);
+    candidate = `${formatPair(list, adj, noun)}-${suffix}`;
+    if (!existingCodes.has(candidate) && !existingCompact.has(candidate.replace(/-/g, ''))) {
+      return candidate;
+    }
+  }
+  return candidate;
 }

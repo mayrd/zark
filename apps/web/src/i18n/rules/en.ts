@@ -33,18 +33,6 @@ export const rulesEn: Record<BuiltInGamePackId, GameRulesCopy> = {
     controlsTable: 'Tap dice to hold and pick a category on the shared scorecard for pass-and-play or solo runs.',
     controlsTv: 'TV shows jumbo dice and the live scorecard while players roll and score on their phones.',
   },
-  'word-agents': {
-    summary: 'Two teams compete to find all their secret word agents before the other team—without tapping the Assassin!',
-    steps: [
-      'One player on each team is the Spymaster (sees the color keycard on their phone).',
-      'The active Spymaster gives a 1-word clue and a number (e.g. OCEAN · 2).',
-      'Operatives tap matching word tiles on the board (up to Clue + 1 guesses).',
-      'Finding the Assassin ends the game immediately for your team. Neutral/enemy words end your turn.',
-    ],
-    controlsPhone: 'Choose Team & Role. Spymasters toggle Privacy Shield and send clues; Operatives use 2-tap reveal.',
-    controlsTable: 'Interactive tablets show the public 5×5 grid with 2-tap reveal; unrevealed colors stay hidden.',
-    controlsTv: 'TV displays the giant 5×5 word board & live clue while Spymasters read the secret keycard on phones.',
-  },
   'tile-rummy': {
     summary: 'Arrange numbered colored tiles into Runs and Groups and be the first player to empty your rack.',
     steps: [
@@ -104,17 +92,6 @@ export const rulesEn: Record<BuiltInGamePackId, GameRulesCopy> = {
     controlsTable: 'Drag cards freely or toggle Reverse/Next Turn from the table HUD.',
     controlsTv: 'Clean living-room view showing the Discard card and active turn spotlight.',
   },
-  rummy: {
-    summary: 'Build sets and runs from a 110-card double deck with 6 Jokers in the spacious open melds zone.',
-    steps: [
-      'Draw from the Draw pile or take the top Discard card.',
-      'Send sets (3–4 same rank) or runs (3+ same suit) onto the Open Melds area.',
-      'Discard one card at the end of your turn.',
-    ],
-    controlsPhone: 'Sort your 13-card hand, select multiple cards to play a meld together, or toggle 2-Row view.',
-    controlsTable: 'Spacious table surface lets you organize and slide open melds freely.',
-    controlsTv: 'Easy-to-read 10-foot table showing melds and piles while players sort hands privately.',
-  },
   canasta: {
     summary: 'Free-table Canasta (108 cards: 2×52 + 4 Jokers) with secret hands, open table melds, and free team choice.',
     steps: [
@@ -125,39 +102,6 @@ export const rulesEn: Record<BuiltInGamePackId, GameRulesCopy> = {
     controlsPhone: 'Select cards to send up to the open Melds zone, or tap Take Discard to scoop the whole pile.',
     controlsTable: 'Open Melds zone lets everyone lay down sets face-up and rearrange freely alongside Draw and Discard.',
     controlsTv: 'Shows team badges, hand counts, Discard pile, and every open meld clearly from the couch.',
-  },
-  skat: {
-    summary: 'Traditional 32-card German trick-taking game with 10-card hands and a 2-card Skat blind.',
-    steps: [
-      'Players receive 10 cards each; 2 face-down cards stay in the Skat Blind.',
-      'Play one card per turn into the center Trick zone.',
-      'After the trick finishes, tap Claim Trick to sweep cards to the winner.',
-    ],
-    controlsPhone: 'Hold private cards securely, swipe to play into the center trick, and track points in Scoreboard.',
-    controlsTable: 'Shows the Skat Blind, Trick zone, and quick Claim Trick winner picker.',
-    controlsTv: 'Shows the played trick and trick counts clearly from across the couch.',
-  },
-  doppelkopf: {
-    summary: 'Four-player 40-card trick-taking classic using double 10–Ace decks.',
-    steps: [
-      'Each of the 4 seated players receives 10 cards.',
-      'Play into the Center Trick zone following trick-taking rules.',
-      'Sweep each completed trick and log round points in the Scoreboard.',
-    ],
-    controlsPhone: 'Select and play cards from your private hand; use TV & Dealer tab to sweep tricks.',
-    controlsTable: 'Central trick zone with quick Claim Trick and round Scoreboard.',
-    controlsTv: 'Giant crisp view of every card played into the current trick.',
-  },
-  wizard: {
-    summary: 'Predict exactly how many tricks you will win each round with 4 Wizards, 4 Jesters, and a Trump card.',
-    steps: [
-      'Round 1 deals 1 card each, Round 2 deals 2 cards, and so on.',
-      'Before playing, set your exact Trick Bid inside the Scoreboard or hand pill.',
-      'Exact bid earns +20 + 10/trick; missing loses 10 points per trick off.',
-    ],
-    controlsPhone: 'Set your Bid right on the hand pill, swipe cards to play, and track tricks taken.',
-    controlsTable: 'Shows Trump card, center trick, Claim Trick, and automatic Wizard round scoring.',
-    controlsTv: 'Open the live read-only Scoreboard on TV remotely from any phone to check bids & totals.',
   },
   sandbox: {
     summary: 'Open tabletop sandbox with 52/32-card decks, free dragging, scorekeeper, and dice tray.',

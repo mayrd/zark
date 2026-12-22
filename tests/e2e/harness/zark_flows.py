@@ -61,17 +61,12 @@ RE_QR_BUTTON = re.compile(r"qr|invite|einladen|invitar|inviter", re.I)
 GAME_TITLE_REGEXES: dict[str, re.Pattern[str]] = {
     "ludo": re.compile(r"ludo|mensch ärgere|parchís|petits chevaux", re.I),
     "yahtzee": re.compile(r"yahtzee|kniffel|yams|generala", re.I),
-    "word-agents": re.compile(r"word agents|wort-agenten|agentes|agents secrets", re.I),
     "tile-rummy": re.compile(r"tile rummy|zahlen-rommé|rummy de fichas|rami de tuiles", re.I),
     "skyjo": re.compile(r"\bskyjo\b", re.I),
     "color-match": re.compile(r"color match|farbmatch", re.I),
     "texas-holdem": re.compile(r"texas hold'em|hold'em", re.I),
     "mau-mau": re.compile(r"mau-mau|crazy eights|ocho loco|8 américain", re.I),
-    "rummy": re.compile(r"^(?!.*(tile|zahlen|fichas|tuiles)).*(rummy|rommé|rami)", re.I),
     "canasta": re.compile(r"canasta", re.I),
-    "skat": re.compile(r"\bskat\b", re.I),
-    "doppelkopf": re.compile(r"doppelkopf", re.I),
-    "wizard": re.compile(r"wizard", re.I),
     "sandbox": re.compile(r"freeplay|freier kartentisch|mesa libre|table libre", re.I),
 }
 
@@ -365,7 +360,7 @@ def _wait_for_tabletop_active(page: Page, timeout_ms: int = 8000) -> None:
             const text = document.body.innerText || '';
             const hasLobbyLibrary = /game library|spiele-bibliothek|biblioteca de juegos|bibliothèque de jeux/i.test(text);
             if (hasLobbyLibrary) return false;
-            if (document.querySelector('[data-ludo-board], [data-yahtzee-board], [data-word-agents-board], [data-tile-rummy-board], [data-skyjo-board], [data-yahtzee-phone], [data-word-agents-phone], [data-tile-rummy-phone], [data-skyjo-phone]')) return true;
+            if (document.querySelector('[data-mobile-view-mode], [data-ludo-board], [data-yahtzee-board], [data-tile-rummy-board], [data-skyjo-board], [data-yahtzee-phone], [data-tile-rummy-phone], [data-skyjo-phone]')) return true;
             const hasTabletopCopy = /back to lobby|zurück zur lobby|volver a la sala|retour au salon|roll die|würfeln|lanzar dado|tirar dado|lancer le dé|next turn|nächster zug|\\bweiter\\b|siguiente|suivant|draw card|karte ziehen|robar carta|piocher|new round|neue runde|nueva ronda|nouvelle manche|sort hand|sortieren|ordenar|trier|table tools|table controls|tisch-?menü|tisch-?steuerung|controles(?: de mesa)?|outils table|contrôles de table/i.test(text);
             if (hasTabletopCopy) return true;
             const hasCompactBack = Array.from(document.querySelectorAll('button')).some((b) => {

@@ -14,6 +14,38 @@ import { SoundProvider } from './hooks/useSound';
 import { ThemeProvider } from './hooks/useTheme';
 import { I18nProvider } from './i18n';
 
+function setupPwaAutoReload(): void {
+  if (
+    !import.meta.env.PROD ||
+    typeof navigator === 'undefined' ||
+    !('serviceWorker' in navigator)
+  ) {
+    return;
+  }
+
+  const hadController = Boolean(navigator.serviceWorker.controller);
+  let reloading = false;
+
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController || reloading) return;
+    reloading = true;
+    window.location.reload();
+  });
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') {
+      void navigator.serviceWorker
+        .getRegistration()
+        .then((reg) => reg?.update())
+        .catch(() => {
+          // Ignore transient update check failures
+        });
+    }
+  });
+}
+
+setupPwaAutoReload();
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <ThemeProvider>

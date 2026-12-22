@@ -205,11 +205,6 @@ export const de: TranslationDict = {
       description:
         '5 Würfel, bis zu 3 Würfe pro Zug, Würfel halten und den +35 Bonus in 13 Feldern jagen.',
     },
-    'word-agents': {
-      title: 'Wort-Agenten',
-      description:
-        'Team-Wortspiel mit geheimer Geheimdienstchef-Karte am Handy & großem 5×5-TV-Feld.',
-    },
     'tile-rummy': {
       title: 'Rummikub / Zahlen-Rommé',
       description:
@@ -232,25 +227,9 @@ export const de: TranslationDict = {
       title: 'Mau-Mau',
       description: 'Schneller 32er-Klassiker mit Nachzieh- & Ablagestapel – offen für Hausregeln.',
     },
-    rummy: {
-      title: 'Rommé',
-      description: '110 Karten (2×52 + 6 Joker) mit großer Auslagefläche für Reihen & Sätze.',
-    },
     canasta: {
       title: 'Canasta',
       description: 'Freies Tisch-Canasta (108 Karten) mit offenen Auslagen und freier Teamwahl.',
-    },
-    skat: {
-      title: 'Skat',
-      description: '32er Stichspiel-Klassiker mit 10 Handkarten & 2er Skat-Blatt in der Mitte.',
-    },
-    doppelkopf: {
-      title: 'Doppelkopf',
-      description: '40er Doppelblatt (10–Ass) mit Stich-Sammler und Runden-Punkteblock.',
-    },
-    wizard: {
-      title: 'Wizard',
-      description: '60er Deck mit 4 Zauberern & 4 Narren, Trumpf-Feld & automatischer Stich-Wertung.',
     },
     sandbox: {
       title: 'Freier Kartentisch',
@@ -300,34 +279,6 @@ export const de: TranslationDict = {
     scoreAction: 'Eintragen',
     extraRollHint: 'Zusatzwurf',
     overwriteConfirm: 'Nochmal zum Überschreiben',
-  },
-  wordAgents: {
-    redTeam: 'Team Rot',
-    blueTeam: 'Team Blau',
-    spymaster: 'Geheimdienstchef',
-    operative: 'Ermittler',
-    keycardTitle: 'Geheime Farbkarte',
-    privacyHide: 'Verbergen',
-    privacyReveal: 'Aufdecken',
-    clueWordPlaceholder: '1-Wort-Hinweis',
-    clueCountLabel: 'Zahl',
-    giveClue: 'Hinweis senden',
-    waitingClue: 'Warten auf den Hinweis...',
-    guessesLeft: 'Versuche übrig',
-    unlimitedGuesses: 'Unbegrenzte Versuche',
-    endTurn: 'Zug beenden',
-    tapConfirmReveal: 'Nochmal zum Aufdecken',
-    tapConfirmHide: 'Nochmal zum Verdecken',
-    outOfTurnClueHint: 'Anderes Team ist dran — Hinweis ist trotzdem jederzeit möglich.',
-    assassinLabel: 'Attentäter',
-    neutralLabel: 'Neutral',
-    redWins: 'Team Rot gewinnt!',
-    blueWins: 'Team Blau gewinnt!',
-    assassinReason: 'Attentäter wurde aufgedeckt!',
-    allFoundReason: 'Alle Team-Agenten gefunden!',
-    teamTurn: 'Aktives Team',
-    chooseTeamRole: 'Team & Rolle',
-    spymasterHint: 'Schütze deinen Bildschirm vor neugierigen Blicken.',
   },
   tileRummy: {
     bagLabel: 'Beutel',

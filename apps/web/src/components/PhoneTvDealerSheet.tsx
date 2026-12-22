@@ -53,7 +53,6 @@ export interface PhoneTvDealerSheetProps {
   onRollDice?: () => void;
   onToggleDieLock?: (dieId: string) => void;
   onSetDiceCount?: (count: number) => void;
-  onEndWordAgentsTurn?: () => void;
   onEndTileRummyTurn?: () => void;
 }
 
@@ -80,7 +79,6 @@ export function PhoneTvDealerSheet({
   onRollDice,
   onToggleDieLock,
   onSetDiceCount,
-  onEndWordAgentsTurn,
   onEndTileRummyTurn,
 }: PhoneTvDealerSheetProps) {
   const { t } = useI18n();
@@ -400,7 +398,6 @@ export function PhoneTvDealerSheet({
             onRollDice={onRollDice}
             onToggleDieLock={onToggleDieLock}
             onSetDiceCount={onSetDiceCount}
-            onEndWordAgentsTurn={onEndWordAgentsTurn}
             onEndTileRummyTurn={onEndTileRummyTurn}
             renderConfirmedBtn={renderConfirmedBtn}
             play={play}

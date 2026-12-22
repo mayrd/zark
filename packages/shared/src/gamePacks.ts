@@ -4,17 +4,12 @@ import type { DeckPreset } from './tabletop.js';
 export type BuiltInGamePackId =
   | 'ludo'
   | 'yahtzee'
-  | 'word-agents'
   | 'tile-rummy'
   | 'skyjo'
   | 'color-match'
   | 'texas-holdem'
   | 'mau-mau'
-  | 'rummy'
   | 'canasta'
-  | 'skat'
-  | 'doppelkopf'
-  | 'wizard'
   | 'sandbox';
 
 export type GamePackId = BuiltInGamePackId | (string & {});
@@ -55,7 +50,7 @@ export interface TableZoneDef {
 }
 
 export interface GamePackModules {
-  mode?: 'cards' | 'ludo' | 'yahtzee' | 'word-agents' | 'tile-rummy' | 'skyjo';
+  mode?: 'cards' | 'ludo' | 'yahtzee' | 'tile-rummy' | 'skyjo';
   turnTracker?: boolean;
   reverseDirection?: boolean;
   chipsPot?: boolean;
@@ -132,20 +127,6 @@ export const GAME_PACKS: readonly GamePackDef[] = [
     modules: {
       mode: 'yahtzee',
       turnTracker: true,
-    },
-  },
-  {
-    id: 'word-agents',
-    category: 'party',
-    accentId: 'sky',
-    minPlayers: 4,
-    maxPlayers: 8,
-    durationMinutes: '15–25',
-    deckPreset: 'standard-52',
-    initialDealCount: 0,
-    zones: [],
-    modules: {
-      mode: 'word-agents',
     },
   },
   {
@@ -246,27 +227,6 @@ export const GAME_PACKS: readonly GamePackDef[] = [
     },
   },
   {
-    id: 'rummy',
-    category: 'classic',
-    accentId: 'emerald',
-    minPlayers: 2,
-    maxPlayers: 6,
-    durationMinutes: '25–45',
-    deckPreset: 'rummy-110',
-    initialDealCount: 13,
-    flipStarterToDiscard: true,
-    zones: [
-      { id: 'draw', kind: 'draw', x: 0.18, y: 0.32, w: 0.14, h: 0.32 },
-      { id: 'discard', kind: 'discard', x: 0.4, y: 0.32, w: 0.16, h: 0.32 },
-      { id: 'melds', kind: 'melds', x: 0.5, y: 0.72, w: 0.84, h: 0.38 },
-    ],
-    modules: {
-      mode: 'cards',
-      turnTracker: true,
-      scoreSheet: 'standard',
-    },
-  },
-  {
     id: 'canasta',
     category: 'classic',
     accentId: 'amber',
@@ -288,66 +248,6 @@ export const GAME_PACKS: readonly GamePackDef[] = [
       allowTeams: true,
       takeDiscardPile: true,
       canastaHints: true,
-    },
-  },
-  {
-    id: 'skat',
-    category: 'trick-taking',
-    accentId: 'sky',
-    minPlayers: 3,
-    maxPlayers: 4,
-    durationMinutes: '20–40',
-    deckPreset: 'skat-32',
-    initialDealCount: 10,
-    dealSkatBlind: true,
-    zones: [
-      { id: 'trick', kind: 'trick', x: 0.44, y: 0.54, w: 0.46, h: 0.56 },
-      { id: 'blind', kind: 'blind', x: 0.82, y: 0.34, w: 0.2, h: 0.36 },
-    ],
-    modules: {
-      mode: 'cards',
-      turnTracker: true,
-      trickSweeper: true,
-      scoreSheet: 'standard',
-    },
-  },
-  {
-    id: 'doppelkopf',
-    category: 'trick-taking',
-    accentId: 'lime',
-    minPlayers: 4,
-    maxPlayers: 4,
-    durationMinutes: '30–60',
-    deckPreset: 'doppelkopf-40',
-    initialDealCount: 10,
-    zones: [{ id: 'trick', kind: 'trick', x: 0.5, y: 0.5, w: 0.56, h: 0.62 }],
-    modules: {
-      mode: 'cards',
-      turnTracker: true,
-      trickSweeper: true,
-      scoreSheet: 'standard',
-    },
-  },
-  {
-    id: 'wizard',
-    category: 'trick-taking',
-    accentId: 'violet',
-    minPlayers: 3,
-    maxPlayers: 6,
-    durationMinutes: '30–50',
-    deckPreset: 'wizard-60',
-    initialDealCount: -1,
-    flipTrumpCard: true,
-    zones: [
-      { id: 'draw', kind: 'draw', x: 0.16, y: 0.5, w: 0.14, h: 0.34 },
-      { id: 'trick', kind: 'trick', x: 0.5, y: 0.54, w: 0.4, h: 0.56 },
-      { id: 'trump', kind: 'trump', x: 0.83, y: 0.36, w: 0.18, h: 0.36 },
-    ],
-    modules: {
-      mode: 'cards',
-      turnTracker: true,
-      trickSweeper: true,
-      scoreSheet: 'wizard-bids',
     },
   },
   {

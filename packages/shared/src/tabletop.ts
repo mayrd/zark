@@ -3,7 +3,6 @@ import type { GamePackId } from './gamePacks.js';
 import type { PlayerAvatarId, TableEdge } from './room.js';
 import type { SkyjoState } from './skyjo.js';
 import type { TileRummyState } from './tileRummy.js';
-import type { WordAgentsState } from './wordAgents.js';
 import type { YahtzeeState } from './yahtzee.js';
 
 export type CardSuit = 'spades' | 'hearts' | 'diamonds' | 'clubs';
@@ -189,8 +188,6 @@ export interface TabletopClientState {
   ludo: LudoBoardState | null;
   /** Active Yahtzee / Kniffel state (when activeGameId === 'yahtzee') */
   yahtzee: YahtzeeState | null;
-  /** Active Word Agents state (when activeGameId === 'word-agents') */
-  wordAgents: WordAgentsState | null;
   /** Active Tile Rummy state (when activeGameId === 'tile-rummy') */
   tileRummy: TileRummyState | null;
   /** Active Skyjo state (when activeGameId === 'skyjo') */

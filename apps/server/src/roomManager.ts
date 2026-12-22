@@ -5,6 +5,7 @@ import {
   PLAYER_AVATARS,
   SEAT_ACCENTS,
   TABLE_EDGES,
+  compactRoomCode,
   createDefaultTvDisplay,
   extractInitials,
   getGamePack,
@@ -36,8 +37,6 @@ import {
   type ThrowAimPreviewPayload,
   type ThrowAimUpdatedEvent,
   type TvDisplayUpdatePayload,
-  type WordAgentsPlayerRole,
-  type WordAgentsTeam,
   type YahtzeeCategory,
 } from '@zark/shared';
 import type { ZarkDatabase } from './db.js';
@@ -85,9 +84,24 @@ export class RoomManager {
     return this.socketBindings.get(socketId);
   }
 
+  private findRoomByCode(rawCode: string): InternalRoom | undefined {
+    const code = normalizeRoomCode(rawCode);
+    if (!code) return undefined;
+    const exact = this.rooms.get(code);
+    if (exact) return exact;
+    const compact = compactRoomCode(code);
+    if (compact.length < 3) return undefined;
+    for (const room of this.rooms.values()) {
+      if (compactRoomCode(room.code) === compact) {
+        return room;
+      }
+    }
+    return undefined;
+  }
+
   lookupRoom(rawCode: string): RoomLookupResponse {
     const code = normalizeRoomCode(rawCode);
-    const room = this.rooms.get(code);
+    const room = this.findRoomByCode(code);
     if (!room) {
       return { exists: false, code };
     }
@@ -124,6 +138,18 @@ export class RoomManager {
     const room = this.rooms.get(code);
     if (!room) return undefined;
     return room.tabletop.projectForClient(role, playerId);
+  }
+
+  getRoomSocketIds(code: string): string[] {
+    const room = this.rooms.get(code);
+    if (!room) return [];
+    const ids = new Set<string>(room.tableSocketIds);
+    for (const player of room.players.values()) {
+      for (const sockId of player.socketIds) {
+        ids.add(sockId);
+      }
+    }
+    return Array.from(ids);
   }
 
   createRoom(socketId: string, payload: RoomCreatePayload): RoomSessionResponse {
@@ -194,11 +220,11 @@ export class RoomManager {
 
   joinRoom(socketId: string, payload: RoomJoinPayload): RoomSessionResponse {
     const code = normalizeRoomCode(payload.code);
-    if (!code || code.length < 3) {
+    if (!code || compactRoomCode(code).length < 3) {
       return { ok: false, error: 'INVALID_CODE' };
     }
 
-    const room = this.rooms.get(code);
+    const room = this.findRoomByCode(code);
     if (!room) {
       return { ok: false, error: 'ROOM_NOT_FOUND' };
     }
@@ -324,6 +350,7 @@ export class RoomManager {
       this.repackEdgeSlots(room, previousEdge);
     }
     this.repackEdgeSlots(room, edge);
+    room.tabletop.ensurePlayerTracked(playerId);
 
     room.updatedAt = Date.now();
     this.persistRoom(room);
@@ -1001,73 +1028,6 @@ export class RoomManager {
       this.persistRoom(ctx.room);
     }
     return { code: ctx.room.code, result, roomChanged };
-  }
-
-  setWordAgentsRole(
-    socketId: string,
-    team?: WordAgentsTeam,
-    role?: WordAgentsPlayerRole,
-    targetPlayerId?: string,
-  ): { code?: string; result: TabletopActionResponse } {
-    const ctx = this.resolveRoom(socketId);
-    if (!ctx) return { result: { ok: false, error: 'NOT_IN_ROOM' } };
-    const pid = targetPlayerId ?? ctx.binding.playerId;
-    if (!pid) return { result: { ok: false, error: 'PLAYER_NOT_FOUND' } };
-
-    const result = ctx.room.tabletop.setWordAgentsRole(pid, team, role);
-    if (result.ok) {
-      ctx.room.updatedAt = Date.now();
-      this.persistRoom(ctx.room);
-    }
-    return { code: ctx.room.code, result };
-  }
-
-  giveWordAgentsClue(
-    socketId: string,
-    word: string,
-    count: number,
-  ): { code?: string; result: TabletopActionResponse } {
-    const ctx = this.resolveRoom(socketId);
-    if (!ctx) return { result: { ok: false, error: 'NOT_IN_ROOM' } };
-
-    const result = ctx.room.tabletop.giveWordAgentsClue(ctx.binding.playerId ?? null, word, count);
-    if (result.ok) {
-      ctx.room.updatedAt = Date.now();
-      this.persistRoom(ctx.room);
-    }
-    return { code: ctx.room.code, result };
-  }
-
-  revealWordAgentsCard(
-    socketId: string,
-    cardId: string,
-  ): { code?: string; result: TabletopActionResponse; roomChanged?: boolean } {
-    const ctx = this.resolveRoom(socketId);
-    if (!ctx) return { result: { ok: false, error: 'NOT_IN_ROOM' } };
-
-    const wasFinished = Boolean(ctx.room.tabletop.getWordAgentsWinnerInfo()?.winnerTeam);
-    const result = ctx.room.tabletop.revealWordAgentsCard(cardId, ctx.binding.playerId ?? null);
-    let roomChanged = false;
-    if (result.ok) {
-      if (!wasFinished) {
-        roomChanged = this.maybeAutoRecordWordAgentsWinner(ctx.room);
-      }
-      ctx.room.updatedAt = Date.now();
-      this.persistRoom(ctx.room);
-    }
-    return { code: ctx.room.code, result, roomChanged };
-  }
-
-  endWordAgentsTurn(socketId: string): { code?: string; result: TabletopActionResponse } {
-    const ctx = this.resolveRoom(socketId);
-    if (!ctx) return { result: { ok: false, error: 'NOT_IN_ROOM' } };
-
-    const result = ctx.room.tabletop.endWordAgentsTurn();
-    if (result.ok) {
-      ctx.room.updatedAt = Date.now();
-      this.persistRoom(ctx.room);
-    }
-    return { code: ctx.room.code, result };
   }
 
   drawTileRummyTile(socketId: string): { code?: string; result: TabletopActionResponse } {
@@ -1983,27 +1943,6 @@ export class RoomManager {
       .join(' & ');
 
     this.appendRoomHistoryEntry(room, winnerName || null, standings);
-    return true;
-  }
-
-  private maybeAutoRecordWordAgentsWinner(room: InternalRoom): boolean {
-    const info = room.tabletop.getWordAgentsWinnerInfo();
-    if (!info || !info.winnerTeam) return false;
-    const outcomeKey = `word-agents:${room.tabletop.getRoundNumber()}:${info.winnerTeam}`;
-    if (room.lastRecordedOutcomeKey === outcomeKey) return false;
-    room.lastRecordedOutcomeKey = outcomeKey;
-
-    const standings: SessionStanding[] = Array.from(room.players.values())
-      .map((p) => ({
-        playerId: p.id,
-        name: p.name,
-        score: info.teams[p.id] === info.winnerTeam ? 1 : 0,
-        accentId: p.accentId,
-      }))
-      .sort((a, b) => b.score - a.score);
-
-    const teamLabel = info.winnerTeam === 'red' ? 'Red Team' : 'Blue Team';
-    this.appendRoomHistoryEntry(room, teamLabel, standings);
     return true;
   }
 

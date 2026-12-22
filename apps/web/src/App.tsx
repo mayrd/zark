@@ -95,7 +95,6 @@ export function App() {
   const isNonCardActive =
     activeGameId === 'ludo' ||
     activeGameId === 'yahtzee' ||
-    activeGameId === 'word-agents' ||
     activeGameId === 'tile-rummy' ||
     activeGameId === 'skyjo';
   const viewKey = !zark.room ? 'start' : `${zark.room.code}:${zark.room.phase}`;
@@ -664,10 +663,6 @@ export function App() {
                 onMoveLudoPawn={zark.moveLudoPawn}
                 onDragLudoPawn={zark.dragLudoPawn}
                 onScoreYahtzeeCategory={zark.scoreYahtzeeCategory}
-                onSetWordAgentsRole={zark.setWordAgentsRole}
-                onGiveWordAgentsClue={zark.giveWordAgentsClue}
-                onRevealWordAgentsCard={zark.revealWordAgentsCard}
-                onEndWordAgentsTurn={zark.endWordAgentsTurn}
                 onDrawTileRummyTile={zark.drawTileRummyTile}
                 onDiscardTileRummyTile={zark.discardTileRummyTile}
                 onDrawTileRummyDiscard={zark.drawTileRummyDiscard}

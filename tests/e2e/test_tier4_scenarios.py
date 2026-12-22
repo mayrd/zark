@@ -22,7 +22,6 @@ from tests.e2e.harness.zark_flows import (
     create_center_screen_room,
     create_phones_only_room,
     extract_room_code,
-    increment_wizard_bid,
     join_room_manually,
     join_room_via_url,
     launch_game,
@@ -77,22 +76,21 @@ class TestTier4RealWorldScenarios(ZarkE2ETestCase):
         time.sleep(0.3)
         self.assertIn("1,025", p1.page.locator("body").inner_text())
 
-        # 3) Wizard
+        # 3) Color Match (+10 score via scoreboard)
         return_to_lobby(tv.page)
-        launch_game(tv.page, "wizard")
+        launch_game(tv.page, "color-match")
         time.sleep(0.4)
         dlg = open_scoreboard(tv.page)
-        increment_wizard_bid(tv.page, dlg)
-        dlg.get_by_role("button", name=re.compile(r"score round", re.I)).first.click()
+        dlg.get_by_role("button", name=re.compile(r"(?:^|\s)\+10$")).first.click()
         time.sleep(0.3)
         close_active_modal(tv.page, via_escape=True)
 
-        # 4) Rummy (13 cards on every phone unclipped)
+        # 4) Canasta (3 phones -> 13 cards each unclipped)
         return_to_lobby(tv.page)
-        launch_game(tv.page, "rummy")
+        launch_game(tv.page, "canasta")
         time.sleep(0.4)
-        assert_no_horizontal_overflow(p1.page, label="s1 p1 Rummy")
-        assert_hand_first_and_last_unclipped(p1.page, 13, label="s1 p1 Rummy 13 cards")
+        assert_no_horizontal_overflow(p1.page, label="s1 p1 Canasta")
+        assert_hand_first_and_last_unclipped(p1.page, 13, label="s1 p1 Canasta 13 cards")
 
     def test_s2_full_remote_phones_only_family_session(self) -> None:
         """S2: 3 phones (360x667, 390x844, 667x375), zero TV: Color Match -> Lobby -> Resume -> Ludo."""
@@ -185,34 +183,45 @@ class TestTier4RealWorldScenarios(ZarkE2ETestCase):
         switch_language(tv.page, "fr")
         assert_no_horizontal_overflow(tv.page, label="s3 FR sandbox")
 
-    def test_s4_elder_friendly_accessibility_session_all_12_games(self) -> None:
-        """S4: TV / Big (130%/165%) + Sunlit theme + max 160%/200% zoom across all 13 game packs."""
+    def test_s4_elder_friendly_accessibility_session_all_9_games(self) -> None:
+        """S4: TV / Big (130%/165%) + Sunlit theme + max 160%/200% zoom across all 9 remaining built-in game packs."""
         tv = self.open_device("tv_fhd", label="s4-elder-tv")
         code = create_center_screen_room(tv.page)
         select_theme(tv.page, "sunlit")
         apply_scale_preset(tv.page, "tv")
 
-        # Join 4 players via sockets so all 13 games (including 4-player Doppelkopf) deal full hands
+        # Verify Lobby displays exactly the 9 remaining built-in games & hides empty categories
+        all_games = (
+            "ludo",
+            "yahtzee",
+            "tile-rummy",
+            "skyjo",
+            "color-match",
+            "texas-holdem",
+            "mau-mau",
+            "canasta",
+            "sandbox",
+        )
+        removed_games = ("wizard", "doppelkopf", "skat", "word-agents", "rummy")
+        status, packs_info = self.server.http_get_json("/api/packs")
+        self.assertEqual(status, 200)
+        built_in_ids = [p["id"] for p in packs_info["builtIn"]]
+        self.assertEqual(built_in_ids, list(all_games))
+        lobby_ids = tv.page.locator("[data-game-pack-id]").evaluate_all(
+            "(els) => els.map((e) => e.getAttribute('data-game-pack-id'))"
+        )
+        self.assertEqual(lobby_ids, list(all_games))
+        for gid in removed_games:
+            self.assertNotIn(gid, lobby_ids)
+        lobby_text = tv.page.locator("body").inner_text()
+        self.assertNotRegex(lobby_text, re.compile(r"\b(party|trick-taking|stichspiele)\b", re.I))
+
+        # Join 4 players via sockets so all 9 games deal full hands
         for idx in range(1, 5):
             s = self.open_socket()
             self.assertTrue(s.emit("room:join", {"code": code, "role": "player", "playerName": f"Fam{idx}"})["ok"])
 
         set_scale_extremes(tv.page, 160, 200)
-        all_games = (
-            "ludo",
-            "yahtzee",
-            "word-agents",
-            "tile-rummy",
-            "color-match",
-            "texas-holdem",
-            "mau-mau",
-            "rummy",
-            "canasta",
-            "skat",
-            "doppelkopf",
-            "wizard",
-            "sandbox",
-        )
         for game_id in all_games:
             launch_game(tv.page, game_id)
             time.sleep(0.3)
@@ -293,8 +302,8 @@ class TestTier4RealWorldScenarios(ZarkE2ETestCase):
         stored_session = p1.page.evaluate(f"() => window.localStorage.getItem('zark.session.{code}')")
         self.assertIsNone(stored_session, "Evicted phone must clear its stored room session (F03)")
 
-    def test_s7_trick_taking_club_night_skat_and_doppelkopf(self) -> None:
-        """S7: 3-player Skat (10 cards + 2 blind) -> 4th player joins -> 4-player Doppelkopf (10 cards @ 1.5x + score)."""
+    def test_s7_card_club_night_mau_mau_and_canasta(self) -> None:
+        """S7: 3-player Mau-Mau (5 cards) -> 4th player joins -> 4-player Canasta (11 cards @ 1.5x + score)."""
         tv = self.open_device("tv_hd", label="s7-tv")
         code = create_center_screen_room(tv.page)
 
@@ -302,37 +311,25 @@ class TestTier4RealWorldScenarios(ZarkE2ETestCase):
         p2 = self.open_device("phone_small", label="s7-p2")
         join_room_via_url(p1.page, self.base_url, code, "Karl")
         join_room_via_url(p2.page, self.base_url, code, "Greta")
-        # 3rd seated player via Socket.IO for canonical 3-player Skat (3 × 10 + 2 blind = 32)
         s3 = self.open_socket()
         self.assertTrue(s3.emit("room:join", {"code": code, "role": "player", "playerName": "Fritz"})["ok"])
 
-        # 1) Skat (10 cards per player + 2-card Skat blind)
-        launch_game(tv.page, "skat")
+        # 1) Mau-Mau (5 cards per player + starter discard)
+        launch_game(tv.page, "mau-mau")
         time.sleep(0.4)
-        self.assertRegex(
-            tv.page.locator("body").inner_text(),
-            re.compile(r"skat blind", re.I),
-            "Expected Skat Blind zone label on Center Screen",
-        )
-        assert_hand_first_and_last_unclipped(p1.page, 10, label="s7 Skat p1 10 cards")
+        assert_hand_first_and_last_unclipped(p1.page, 5, label="s7 Mau-Mau p1 5 cards")
 
-        # Claim Trick for Karl on TV (scoped to picker / last matching button)
-        tv.page.get_by_role("button", name=re.compile(r"claim trick", re.I)).first.click()
-        time.sleep(0.2)
-        click_player_in_picker(tv.page, "Karl")
-        time.sleep(0.3)
-
-        # 2) Return to Lobby, seat 4th player (Helga) for Doppelkopf (4 × 10 = 40 double deck)
+        # 2) Return to Lobby, seat 4th player (Helga) for 4-player Canasta (11 cards each)
         return_to_lobby(tv.page)
         s4 = self.open_socket()
         self.assertTrue(s4.emit("room:join", {"code": code, "role": "player", "playerName": "Helga"})["ok"])
         time.sleep(0.25)
 
-        launch_game(tv.page, "doppelkopf")
+        launch_game(tv.page, "canasta")
         time.sleep(0.4)
         set_scale_extremes(p2.page, 100, 150)
         time.sleep(0.3)
-        assert_hand_first_and_last_unclipped(p2.page, 10, label="s7 Doppelkopf p2 360px @ 1.5x")
+        assert_hand_first_and_last_unclipped(p2.page, 11, label="s7 Canasta p2 360px @ 1.5x")
 
         dlg = open_scoreboard(tv.page)
         dlg.get_by_role("button", name=re.compile(r"(?:^|\s)\+10$")).first.click()
@@ -468,9 +465,9 @@ class TestTier4RealWorldScenarios(ZarkE2ETestCase):
         tv.page.locator('[data-tv-overlay="qr"]').wait_for(state="hidden", timeout=5_000)
         close_active_modal(p1.page, via_escape=True)
 
-        # Switch to Wizard from phone & verify remote 10-foot read-only Scoreboard overlay on TV
+        # Switch to Color Match from phone & verify remote 10-foot read-only Scoreboard overlay on TV
         return_to_lobby(p1.page)
-        launch_game(p1.page, "wizard")
+        launch_game(p1.page, "color-match")
         time.sleep(0.4)
         p1.page.locator('[data-phone-tv-dealer-btn="true"]').click()
         sheet = p1.page.locator('[data-phone-tv-dealer-sheet="true"]')
@@ -674,83 +671,6 @@ class TestTier4RealWorldScenarios(ZarkE2ETestCase):
         scored_val = updated["yahtzee"]["sheets"][active_pid]["chance"]
         self.assertGreater(scored_val, 0)
         self.assertIn(str(scored_val), tv.page.locator('[data-yahtzee-board="true"]').inner_text())
-
-    def test_s13_word_agents_zero_trust_spymaster_keycard_and_tv_grid(self) -> None:
-        """S13: Word Agents enforces strict zero-trust roles on TV/Operative while Spymaster gets keycard + clue + 2-tap reveal."""
-        tv = self.open_device("tv_fhd", path="/tv", label="s13-tv")
-        tv.page.locator('[data-tv-passive-lobby="true"]').wait_for(state="visible", timeout=10_000)
-        code = tv.page.locator('[data-tv-room-code="true"]').inner_text().strip()
-
-        p_spy = self.open_device("phone_portrait", label="s13-spy")
-        p_op = self.open_device("phone_small", label="s13-op")
-        join_room_via_url(p_spy.page, self.base_url, code, "Spy")
-        join_room_via_url(p_op.page, self.base_url, code, "Agent")
-        time.sleep(0.3)
-
-        launch_game(p_spy.page, "word-agents")
-        tv.page.locator('[data-word-agents-board="true"]').wait_for(state="visible", timeout=8_000)
-        assert_no_horizontal_overflow(tv.page, label="s13 Passive TV Word Agents")
-
-        # Strict Zero-Trust socket assertion for TV role
-        obs = self.open_socket()
-        self.assertTrue(obs.emit("room:join", {"code": code, "role": "table"})["ok"])
-        tv_ts = obs.wait_for_event("tabletop:state", predicate=lambda s: bool(s.get("wordAgents")))
-        active_team = tv_ts["wordAgents"]["activeTeam"]
-        self.assertEqual(len(tv_ts["wordAgents"]["cards"]), 25)
-        self.assertTrue(
-            all("role" not in c for c in tv_ts["wordAgents"]["cards"]),
-            "TV socket MUST NOT receive role field on unrevealed Word Agents cards",
-        )
-
-        # Put Spymaster & Operative on the active starting team
-        p_spy.page.locator(f'[data-wa-team-btn="{active_team}"]').click()
-        p_spy.page.locator('[data-wa-role-btn="spymaster"]').click()
-        p_op.page.locator(f'[data-wa-team-btn="{active_team}"]').click()
-        p_op.page.locator('[data-wa-role-btn="operative"]').click()
-        time.sleep(0.4)
-
-        # Spymaster sees keycard with all 25 roles + Privacy Shield blur toggle
-        keycard = p_spy.page.locator('[data-wa-keycard="true"]')
-        keycard.wait_for(state="visible", timeout=5_000)
-        non_empty_roles = keycard.locator('[data-wa-keycard-role]').evaluate_all(
-            "(els) => els.filter((e) => (e.getAttribute('data-wa-keycard-role') || '').length > 0).length"
-        )
-        self.assertEqual(non_empty_roles, 25)
-
-        p_spy.page.locator('[data-wa-privacy-toggle="true"]').click()
-        self.assertIn("blur-lg", keycard.get_attribute("class") or "")
-        p_spy.page.locator('[data-wa-privacy-toggle="true"]').click()
-
-        # Operative & TV DOM have ZERO unrevealed card roles
-        op_leaked = p_op.page.locator('[data-wa-op-card]').evaluate_all(
-            "(els) => els.filter((e) => (e.getAttribute('data-wa-role') || '').length > 0).length"
-        )
-        tv_leaked = tv.page.locator('[data-wa-card]').evaluate_all(
-            "(els) => els.filter((e) => (e.getAttribute('data-wa-role') || '').length > 0).length"
-        )
-        self.assertEqual(op_leaked, 0, "Operative DOM must not contain secret unrevealed roles")
-        self.assertEqual(tv_leaked, 0, "TV DOM must not contain secret unrevealed roles")
-
-        # Spymaster gives a clue -> visible on TV
-        p_spy.page.locator('[data-wa-clue-word="true"]').fill("FAMILY")
-        p_spy.page.locator('[data-wa-clue-count="true"]').select_option("2")
-        p_spy.page.locator('[data-wa-clue-submit="true"]').click()
-        tv.page.locator('[data-wa-active-clue="true"]').wait_for(state="visible", timeout=5_000)
-        self.assertIn("FAMILY", tv.page.locator('[data-wa-active-clue="true"]').inner_text())
-
-        # Operative 2-tap reveals first card -> flips on TV
-        first_op_card = p_op.page.locator('[data-wa-op-card]').first
-        card_id = first_op_card.get_attribute("data-wa-op-card")
-        first_op_card.click()
-        time.sleep(0.15)
-        first_op_card.click()
-        time.sleep(0.45)
-        self.assertEqual(
-            tv.page.locator(f'[data-wa-card="{card_id}"]').get_attribute("data-wa-revealed"),
-            "true",
-        )
-        assert_no_horizontal_overflow(p_spy.page, label="s13 Spymaster phone")
-        assert_no_horizontal_overflow(p_op.page, label="s13 Operative 360px phone")
 
     def test_s14_tile_rummy_rack_scroll_melds_undo_and_how_to_play_i18n(self) -> None:
         """S14: Tile Rummy 360px rack scroll (14 tiles unclipped), meld + undo, zero-trust TV, and HowToPlayModal EN/DE/ES/FR."""
@@ -1074,16 +994,39 @@ class TestTier4RealWorldScenarios(ZarkE2ETestCase):
             for slot in grid:
                 self.assertIsNone(slot["value"])
 
-        # Verify 360px DE grid buttons >= 48px and zero horizontal overflow
+        # Phones default to Split view even when paired with passive TV; Skyjo de-duplicates own grid
+        self.assertEqual(
+            p1.page.locator('[data-mobile-view-mode]').get_attribute("data-mobile-view-mode"),
+            "split",
+            "Expected phone_small p1 to default to Split mode with passive TV",
+        )
+        self.assertEqual(
+            p1.page.locator('[data-skyjo-board="true"]').get_attribute("data-skyjo-split-opponents"),
+            "true",
+            "Expected Skyjo Split board pane to show opponents only (no duplicate own grid)",
+        )
+        self.assertEqual(
+            p1.page.locator('[data-skyjo-board="true"] [data-skyjo-player-panel]').count(),
+            1,
+            "Expected only the 1 opponent panel in 2-player Skyjo Split board pane",
+        )
+
+        # Verify 360px DE grid buttons >= 48px, inside 667px viewport, and zero horizontal overflow
         assert_no_horizontal_overflow(p1.page, label="s16 Skyjo 360px DE setup")
         assert_no_horizontal_overflow(tv.page, label="s16 Skyjo passive TV")
         p1_slots = p1.page.locator('[data-skyjo-my-grid="true"] button[data-skyjo-slot]')
         self.assertEqual(p1_slots.count(), 12)
-        for idx in (0, 3, 11):
+        for idx in range(12):
             box = p1_slots.nth(idx).bounding_box()
             self.assertIsNotNone(box)
             self.assertGreaterEqual(box["width"], 47.5, f"Slot {idx} width < 48px: {box}")
             self.assertGreaterEqual(box["height"], 47.5, f"Slot {idx} height < 48px: {box}")
+            self.assertGreaterEqual(box["y"], -0.5, f"Slot {idx} clipped above viewport: {box}")
+            self.assertLessEqual(
+                box["y"] + box["height"],
+                668.0,
+                f"Slot {idx} overflows 667px viewport height: {box}",
+            )
 
         # Both players flip 2 cards to finish setup -> transitions to 'playing'
         p1_slots.nth(0).click()
@@ -1124,3 +1067,206 @@ class TestTier4RealWorldScenarios(ZarkE2ETestCase):
         self.assertEqual(tv.page.locator('[data-skyjo-board="true"] button').count(), 0)
         assert_no_horizontal_overflow(p1.page, label="s16 Skyjo 360px DE playing")
         assert_no_horizontal_overflow(tv.page, label="s16 Skyjo passive TV playing")
+
+    def test_s17_skyjo_phones_only_sync_and_tablet_fit(self) -> None:
+        """S17: Phones-only Skyjo sync for Player 1 and full 4x3 grid fit on tablet portrait/landscape in Split and Hand views."""
+        def assert_grid_fits(page, max_h: float, label: str) -> None:
+            grid = page.locator('[data-skyjo-my-grid="true"]')
+            grid.wait_for(state="visible", timeout=8_000)
+            slots = page.locator('[data-skyjo-my-grid="true"] button[data-skyjo-slot]')
+            self.assertEqual(slots.count(), 12, f"{label}: expected 12 slots")
+            assert_no_horizontal_overflow(page, label=label)
+            for idx in range(12):
+                box = slots.nth(idx).bounding_box()
+                self.assertIsNotNone(box, f"{label}: slot {idx} missing box")
+                self.assertGreaterEqual(
+                    box["width"], 47.5, f"{label}: slot {idx} width < 48px: {box}"
+                )
+                self.assertGreaterEqual(
+                    box["height"], 47.5, f"{label}: slot {idx} height < 48px: {box}"
+                )
+                self.assertGreaterEqual(
+                    box["y"], -0.5, f"{label}: slot {idx} clipped above viewport: {box}"
+                )
+                self.assertLessEqual(
+                    box["y"] + box["height"],
+                    max_h + 1.0,
+                    f"{label}: slot {idx} overflows viewport height {max_h}: {box}",
+                )
+
+        p1 = self.open_device("phone_portrait", label="s17-p1-phone-de")
+        code = create_phones_only_room(p1.page, name="Spieler1")
+        switch_language(p1.page, "de")
+
+        p2 = self.open_device("tablet_portrait", label="s17-p2-tablet-portrait-de")
+        join_room_via_url(p2.page, self.base_url, code, "Spieler2")
+        switch_language(p2.page, "de")
+        time.sleep(0.3)
+
+        launch_game(p2.page, "skyjo")
+
+        # Player 1 on phone sees Skyjo grid (never generic card empty-hand swipe prompt)
+        for mode in ("split", "hand"):
+            p1.page.locator(f'[data-view-mode="{mode}"]').click()
+            p1.page.locator('[data-skyjo-my-grid="true"]').wait_for(state="visible", timeout=8_000)
+            body_text = p1.page.locator("body").inner_text()
+            self.assertNotIn("leuchtenden Kante", body_text, f"P1 saw card swipe hint in {mode}")
+            assert_grid_fits(p1.page, 844, f"s17 P1 phone_portrait {mode}")
+
+        # Player 2 on tablet portrait (768x1024) fits all 12 slots in both Split and Hand views
+        for mode in ("split", "hand"):
+            p2.page.locator(f'[data-view-mode="{mode}"]').click()
+            time.sleep(0.15)
+            assert_grid_fits(p2.page, 1024, f"s17 P2 tablet_portrait {mode}")
+
+        # Player 3 joins mid-game on tablet landscape (1024x768) -> gets 12-slot grid & side-by-side Split
+        p3 = self.open_device("tablet_landscape", label="s17-p3-tablet-landscape-de")
+        join_room_via_url(p3.page, self.base_url, code, "Spieler3")
+        p3.page.locator('[data-skyjo-my-grid="true"]').wait_for(state="visible", timeout=8_000)
+        assert_grid_fits(p3.page, 768, "s17 P3 tablet_landscape split")
+        board_box = p3.page.locator('[data-skyjo-board="true"]').bounding_box()
+        phone_box = p3.page.locator('[data-skyjo-phone="true"]').bounding_box()
+        self.assertIsNotNone(board_box)
+        self.assertIsNotNone(phone_box)
+        self.assertLessEqual(
+            board_box["x"] + board_box["width"],
+            phone_box["x"] + 2.0,
+            f"Expected side-by-side split on tablet_landscape: board={board_box} phone={phone_box}",
+        )
+
+        p3.page.locator('[data-view-mode="hand"]').click()
+        time.sleep(0.15)
+        assert_grid_fits(p3.page, 768, "s17 P3 tablet_landscape hand")
+
+    def test_s18_smart_split_default_phone_and_tablet_layouts(self) -> None:
+        """S18: Universal Split default with TV connected, Skyjo de-duplication, and smart tablet_landscape orientation."""
+        def assert_skyjo_split_fit(page, max_h: float, label: str, expected_opponents: int) -> None:
+            shell = page.locator('[data-mobile-view-mode]')
+            shell.wait_for(state="visible", timeout=8_000)
+            self.assertEqual(
+                shell.get_attribute("data-mobile-view-mode"),
+                "split",
+                f"{label}: expected default view mode 'split' even with TV connected",
+            )
+            board = page.locator('[data-skyjo-board="true"]')
+            board.wait_for(state="visible", timeout=8_000)
+            self.assertEqual(
+                board.get_attribute("data-skyjo-split-opponents"),
+                "true",
+                f"{label}: expected opponents-only de-duplicated Skyjo Split board",
+            )
+            self.assertEqual(
+                board.locator('[data-skyjo-player-panel]').count(),
+                expected_opponents,
+                f"{label}: expected {expected_opponents} opponent panels (no duplicate own grid)",
+            )
+            slots = page.locator('[data-skyjo-my-grid="true"] button[data-skyjo-slot]')
+            self.assertEqual(slots.count(), 12, f"{label}: expected 12 personal slots")
+            assert_no_horizontal_overflow(page, label=label)
+            for idx in range(12):
+                box = slots.nth(idx).bounding_box()
+                self.assertIsNotNone(box, f"{label}: slot {idx} missing box")
+                self.assertGreaterEqual(
+                    box["width"], 47.5, f"{label}: slot {idx} width < 48px: {box}"
+                )
+                self.assertGreaterEqual(
+                    box["height"], 47.5, f"{label}: slot {idx} height < 48px: {box}"
+                )
+                self.assertGreaterEqual(
+                    box["y"], -0.5, f"{label}: slot {idx} clipped above viewport: {box}"
+                )
+                self.assertLessEqual(
+                    box["y"] + box["height"],
+                    max_h + 1.0,
+                    f"{label}: slot {idx} overflows viewport height {max_h}: {box}",
+                )
+
+        tv = self.open_device("tv_fhd", label="s18-tv")
+        code = create_center_screen_room(tv.page)
+
+        p1 = self.open_device("phone_small", label="s18-p1-phone-small")
+        p2 = self.open_device("phone_portrait", label="s18-p2-phone-portrait")
+        p3 = self.open_device("tablet_portrait", label="s18-p3-tablet-portrait")
+        p4 = self.open_device("tablet_landscape", label="s18-p4-tablet-landscape")
+        join_room_via_url(p1.page, self.base_url, code, "Mia")
+        join_room_via_url(p2.page, self.base_url, code, "Noa")
+        join_room_via_url(p3.page, self.base_url, code, "Ben")
+        join_room_via_url(p4.page, self.base_url, code, "Lea")
+        time.sleep(0.35)
+
+        # 1) Skyjo: all 4 devices default to Split, de-duplicate own grid, fit 12 cards in single viewport
+        launch_game(tv.page, "skyjo")
+        assert_skyjo_split_fit(p1.page, 667, "s18 Skyjo phone_small", expected_opponents=3)
+        assert_skyjo_split_fit(p2.page, 844, "s18 Skyjo phone_portrait", expected_opponents=3)
+        assert_skyjo_split_fit(p3.page, 1024, "s18 Skyjo tablet_portrait", expected_opponents=3)
+        assert_skyjo_split_fit(p4.page, 768, "s18 Skyjo tablet_landscape", expected_opponents=3)
+
+        self.assertEqual(
+            p3.page.locator('[data-split-orientation]').get_attribute("data-split-orientation"),
+            "stacked",
+            "Expected stacked Split orientation on tablet_portrait",
+        )
+        self.assertEqual(
+            p4.page.locator('[data-split-orientation]').get_attribute("data-split-orientation"),
+            "side-by-side",
+            "Expected side-by-side Split orientation on tablet_landscape for Skyjo",
+        )
+        skyjo_board_box = p4.page.locator('[data-skyjo-board="true"]').bounding_box()
+        skyjo_phone_box = p4.page.locator('[data-skyjo-phone="true"]').bounding_box()
+        self.assertIsNotNone(skyjo_board_box)
+        self.assertIsNotNone(skyjo_phone_box)
+        self.assertLessEqual(
+            skyjo_board_box["x"] + skyjo_board_box["width"],
+            skyjo_phone_box["x"] + 2.0,
+            f"Expected Skyjo board left of controller on tablet_landscape: {skyjo_board_box} vs {skyjo_phone_box}",
+        )
+
+        # 2) Ludo: tablet_landscape renders side-by-side Split
+        return_to_lobby(tv.page)
+        launch_game(tv.page, "ludo")
+        p4.page.locator('[data-ludo-board="true"]').wait_for(state="visible", timeout=8_000)
+        self.assertEqual(
+            p4.page.locator('[data-mobile-view-mode]').get_attribute("data-mobile-view-mode"),
+            "split",
+        )
+        self.assertEqual(
+            p4.page.locator('[data-split-orientation]').get_attribute("data-split-orientation"),
+            "side-by-side",
+            "Expected side-by-side Split orientation on tablet_landscape for Ludo",
+        )
+        assert_no_horizontal_overflow(p4.page, label="s18 Ludo tablet_landscape split")
+        ludo_board_box = p4.page.locator('[data-ludo-board="true"]').bounding_box()
+        ludo_ctrl_box = p4.page.locator('[data-ludo-controller="docked"]').bounding_box()
+        self.assertIsNotNone(ludo_board_box)
+        self.assertIsNotNone(ludo_ctrl_box)
+        self.assertLessEqual(
+            ludo_board_box["x"] + ludo_board_box["width"],
+            ludo_ctrl_box["x"] + 4.0,
+            f"Expected Ludo board left of controller on tablet_landscape: {ludo_board_box} vs {ludo_ctrl_box}",
+        )
+
+        # 3) Card game (Canasta): tablet_landscape keeps wide stacked top/bottom Split
+        return_to_lobby(tv.page)
+        launch_game(tv.page, "canasta")
+        p4.page.locator('[data-community-felt="true"]').wait_for(state="visible", timeout=8_000)
+        self.assertEqual(
+            p4.page.locator('[data-mobile-view-mode]').get_attribute("data-mobile-view-mode"),
+            "split",
+        )
+        self.assertEqual(
+            p4.page.locator('[data-split-orientation]').get_attribute("data-split-orientation"),
+            "stacked",
+            "Expected stacked top/bottom Split orientation on tablet_landscape for card games",
+        )
+        assert_no_horizontal_overflow(p4.page, label="s18 Canasta tablet_landscape split")
+        felt_box = p4.page.locator('[data-community-felt="true"]').bounding_box()
+        scroller_box = p4.page.locator('[data-hand-scroller]').first.bounding_box()
+        self.assertIsNotNone(felt_box)
+        self.assertIsNotNone(scroller_box)
+        self.assertLessEqual(
+            felt_box["y"] + felt_box["height"],
+            scroller_box["y"] + 8.0,
+            f"Expected Canasta felt above hand on tablet_landscape: {felt_box} vs {scroller_box}",
+        )
+
+

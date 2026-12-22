@@ -221,34 +221,6 @@ export interface TranslationDict {
     extraRollHint: string;
     overwriteConfirm: string;
   };
-  wordAgents: {
-    redTeam: string;
-    blueTeam: string;
-    spymaster: string;
-    operative: string;
-    keycardTitle: string;
-    privacyHide: string;
-    privacyReveal: string;
-    clueWordPlaceholder: string;
-    clueCountLabel: string;
-    giveClue: string;
-    waitingClue: string;
-    guessesLeft: string;
-    unlimitedGuesses: string;
-    endTurn: string;
-    tapConfirmReveal: string;
-    tapConfirmHide: string;
-    outOfTurnClueHint: string;
-    assassinLabel: string;
-    neutralLabel: string;
-    redWins: string;
-    blueWins: string;
-    assassinReason: string;
-    allFoundReason: string;
-    teamTurn: string;
-    chooseTeamRole: string;
-    spymasterHint: string;
-  };
   tileRummy: {
     bagLabel: string;
     tableMelds: string;

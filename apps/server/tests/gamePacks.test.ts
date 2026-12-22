@@ -40,7 +40,7 @@ describe('Zark Milestone 3 — Game Packs, Custom Decks, Poker Chips, Trick Swee
     }
   });
 
-  it('launches Color Match, Skat, Doppelkopf, and Rummy with pack-specific auto-deals & starter/blind zones', () => {
+  it('launches Color Match, Mau-Mau, and Canasta with pack-specific auto-deals & starter zones', () => {
     const db = initDatabase(':memory:');
     try {
       const manager = new RoomManager(db);
@@ -75,21 +75,21 @@ describe('Zark Milestone 3 — Game Packs, Custom Decks, Poker Chips, Trick Swee
       expect(afterReverse.turnDirection).toBe(-1);
       expect(afterReverse.turnPlayerId).not.toBe(unoTable.turnPlayerId);
 
-      // 2. Skat (32 cards -> 10 each = 30 + 2 face-down in Skat Blind = 2 community cards)
-      manager.launchGame('t1', 'skat');
-      const skatTable = manager.getTabletopStateForClient(code, 'table')!;
-      expect(skatTable.handCounts[p1.playerId]).toBe(10);
-      expect(skatTable.handCounts[p2.playerId]).toBe(10);
-      expect(skatTable.handCounts[p3.playerId]).toBe(10);
-      expect(skatTable.communityCards).toHaveLength(2);
-      expect(skatTable.communityCards.every((c) => !c.faceUp && c.face === undefined)).toBe(true);
+      // 2. Mau-Mau (32 cards -> 5 each = 15 + 17 community incl. 1 face-up starter)
+      manager.launchGame('t1', 'mau-mau');
+      const mauTable = manager.getTabletopStateForClient(code, 'table')!;
+      expect(mauTable.handCounts[p1.playerId]).toBe(5);
+      expect(mauTable.handCounts[p2.playerId]).toBe(5);
+      expect(mauTable.handCounts[p3.playerId]).toBe(5);
+      expect(mauTable.communityCards).toHaveLength(32 - 15);
+      expect(mauTable.communityCards.filter((c) => c.faceUp)).toHaveLength(1);
 
-      // 3. Rummy (110 cards -> 13 each = 39 + 71 community including 1 face-up discard)
-      manager.launchGame('t1', 'rummy');
-      const rummyTable = manager.getTabletopStateForClient(code, 'table')!;
-      expect(rummyTable.handCounts[p1.playerId]).toBe(13);
-      expect(rummyTable.communityCards).toHaveLength(110 - 39);
-      expect(rummyTable.communityCards.filter((c) => c.faceUp)).toHaveLength(1);
+      // 3. Canasta (108 cards -> 13 each for 3 players = 39 + 69 community incl. 1 face-up discard)
+      manager.launchGame('t1', 'canasta');
+      const canastaTable = manager.getTabletopStateForClient(code, 'table')!;
+      expect(canastaTable.handCounts[p1.playerId]).toBe(13);
+      expect(canastaTable.communityCards).toHaveLength(108 - 39);
+      expect(canastaTable.communityCards.filter((c) => c.faceUp)).toHaveLength(1);
     } finally {
       db.close();
     }
@@ -278,10 +278,32 @@ describe('Zark Milestone 3 — Game Packs, Custom Decks, Poker Chips, Trick Swee
     }
   });
 
-  it('runs Wizard round with Trump preservation during Trick Sweeper and exact auto-scoring into Round 2', () => {
+  it('runs custom trick-bids round with Trump preservation during Trick Sweeper and exact auto-scoring into Round 2', () => {
     const db = initDatabase(':memory:');
     try {
-      const manager = new RoomManager(db);
+      const customTrickPack = {
+        id: 'custom:trick-bids',
+        category: 'trick-taking' as const,
+        accentId: 'violet',
+        minPlayers: 2,
+        maxPlayers: 6,
+        durationMinutes: '30–50',
+        deckPreset: 'wizard-60' as const,
+        initialDealCount: -1,
+        flipTrumpCard: true,
+        zones: [
+          { id: 'draw', kind: 'draw' as const, x: 0.16, y: 0.5, w: 0.14, h: 0.34 },
+          { id: 'trick', kind: 'trick' as const, x: 0.5, y: 0.54, w: 0.4, h: 0.56 },
+          { id: 'trump', kind: 'trump' as const, x: 0.83, y: 0.36, w: 0.18, h: 0.36 },
+        ],
+        modules: {
+          mode: 'cards' as const,
+          turnTracker: true,
+          trickSweeper: true,
+          scoreSheet: 'wizard-bids' as const,
+        },
+      };
+      const manager = new RoomManager(db, [customTrickPack]);
       const created = manager.createRoom('t1', { role: 'table' });
       if (!created.ok) throw new Error('create failed');
       const code = created.room.code;
@@ -290,7 +312,7 @@ describe('Zark Milestone 3 — Game Packs, Custom Decks, Poker Chips, Trick Swee
       const p2 = manager.joinRoom('p2', { code, role: 'player', playerName: 'Leo' });
       if (!p1.ok || !p2.ok || !p1.playerId || !p2.playerId) throw new Error('join failed');
 
-      manager.launchGame('t1', 'wizard');
+      manager.launchGame('t1', 'custom:trick-bids');
       let state = manager.getTabletopStateForClient(code, 'table')!;
       expect(state.roundNumber).toBe(1);
       expect(state.handCounts[p1.playerId]).toBe(1);
@@ -318,7 +340,7 @@ describe('Zark Milestone 3 — Game Packs, Custom Decks, Poker Chips, Trick Swee
       expect(state.tricks[p2.playerId]).toBe(0);
       expect(state.communityCards.filter((c) => c.faceUp)).toHaveLength(1);
 
-      // Commit Wizard Round 1 -> Clara (bid 1, tricks 1 => +30), Leo (bid 1, tricks 0 => -10)
+      // Commit round 1 -> Clara (bid 1, tricks 1 => +30), Leo (bid 1, tricks 0 => -10)
       // Automatically advances to Round 2 and deals 2 cards each!
       manager.commitWizardRound('t1');
       state = manager.getTabletopStateForClient(code, 'table')!;
@@ -334,21 +356,16 @@ describe('Zark Milestone 3 — Game Packs, Custom Decks, Poker Chips, Trick Swee
   });
 
   it('maintains 130%-200% card scaling zone invariants and dynamic pack-aligned card placement', () => {
-    // 1. All 14 built-in game packs retain expected IDs and safe bounds
+    // 1. All 9 built-in game packs retain expected IDs and safe bounds
     expect(GAME_PACKS.map((p) => p.id)).toEqual([
       'ludo',
       'yahtzee',
-      'word-agents',
       'tile-rummy',
       'skyjo',
       'color-match',
       'texas-holdem',
       'mau-mau',
-      'rummy',
       'canasta',
-      'skat',
-      'doppelkopf',
-      'wizard',
       'sandbox',
     ]);
 
@@ -369,7 +386,29 @@ describe('Zark Milestone 3 — Game Packs, Custom Decks, Poker Chips, Trick Swee
 
     const db = initDatabase(':memory:');
     try {
-      const manager = new RoomManager(db);
+      const customTrickPack = {
+        id: 'custom:trick-trump',
+        category: 'trick-taking' as const,
+        accentId: 'violet',
+        minPlayers: 2,
+        maxPlayers: 6,
+        durationMinutes: '30–50',
+        deckPreset: 'wizard-60' as const,
+        initialDealCount: -1,
+        flipTrumpCard: true,
+        zones: [
+          { id: 'draw', kind: 'draw' as const, x: 0.16, y: 0.5, w: 0.14, h: 0.34 },
+          { id: 'trick', kind: 'trick' as const, x: 0.5, y: 0.54, w: 0.4, h: 0.56 },
+          { id: 'trump', kind: 'trump' as const, x: 0.83, y: 0.36, w: 0.18, h: 0.36 },
+        ],
+        modules: {
+          mode: 'cards' as const,
+          turnTracker: true,
+          trickSweeper: true,
+          scoreSheet: 'wizard-bids' as const,
+        },
+      };
+      const manager = new RoomManager(db, [customTrickPack]);
       const created = manager.createRoom('t1', { role: 'table' });
       if (!created.ok) throw new Error('create failed');
       const code = created.room.code;
@@ -404,28 +443,26 @@ describe('Zark Milestone 3 — Game Packs, Custom Decks, Poker Chips, Trick Swee
         expect(boardCards[i]!.x - boardCards[i - 1]!.x).toBeGreaterThanOrEqual(0.1399);
       }
 
-      // 3. Skat blind lands at y = 0.34 around x = 0.82
-      manager.launchGame('t1', 'skat');
-      const skatState = manager.getTabletopStateForClient(code, 'table')!;
-      expect(skatState.communityCards).toHaveLength(2);
-      for (const card of skatState.communityCards) {
-        expect(card.y).toBe(0.34);
-        expect(card.x).toBeGreaterThanOrEqual(0.78);
-        expect(card.x).toBeLessThanOrEqual(0.86);
-      }
+      // 3. Mau-Mau starter discard lands at x = 0.66, y = 0.5
+      manager.launchGame('t1', 'mau-mau');
+      const mauState = manager.getTabletopStateForClient(code, 'table')!;
+      const mauDiscard = mauState.communityCards.filter((c) => c.faceUp);
+      expect(mauDiscard).toHaveLength(1);
+      expect(mauDiscard[0]!.x).toBe(0.66);
+      expect(mauDiscard[0]!.y).toBe(0.5);
 
-      // 4. Rummy starter discard lands at x = 0.40, y = 0.32
-      manager.launchGame('t1', 'rummy');
-      const rummyState = manager.getTabletopStateForClient(code, 'table')!;
-      const rummyDiscard = rummyState.communityCards.filter((c) => c.faceUp);
-      expect(rummyDiscard).toHaveLength(1);
-      expect(rummyDiscard[0]!.x).toBe(0.4);
-      expect(rummyDiscard[0]!.y).toBe(0.32);
+      // 4. Canasta starter discard lands at x = 0.66, y = 0.36
+      manager.launchGame('t1', 'canasta');
+      const canastaState = manager.getTabletopStateForClient(code, 'table')!;
+      const canastaDiscard = canastaState.communityCards.filter((c) => c.faceUp);
+      expect(canastaDiscard).toHaveLength(1);
+      expect(canastaDiscard[0]!.x).toBe(0.66);
+      expect(canastaDiscard[0]!.y).toBe(0.36);
 
-      // 5. Wizard trump lands at x = 0.83, y = 0.36 and survives claimTrick()
-      manager.launchGame('t1', 'wizard');
-      let wizardState = manager.getTabletopStateForClient(code, 'table')!;
-      const trumpCard = wizardState.communityCards.find((c) => c.faceUp)!;
+      // 5. Custom trick-trump card lands at x = 0.83, y = 0.36 and survives claimTrick()
+      manager.launchGame('t1', 'custom:trick-trump');
+      let trickState = manager.getTabletopStateForClient(code, 'table')!;
+      const trumpCard = trickState.communityCards.find((c) => c.faceUp)!;
       expect(trumpCard.x).toBe(0.83);
       expect(trumpCard.y).toBe(0.36);
 
@@ -433,8 +470,8 @@ describe('Zark Milestone 3 — Game Packs, Custom Decks, Poker Chips, Trick Swee
       expect(manager.sendToCommunity('p1', [p1Card.id]).result.ok).toBe(true);
       expect(manager.claimTrick('t1', p1.playerId).result.ok).toBe(true);
 
-      wizardState = manager.getTabletopStateForClient(code, 'table')!;
-      const remainingFaceUp = wizardState.communityCards.filter((c) => c.faceUp);
+      trickState = manager.getTabletopStateForClient(code, 'table')!;
+      const remainingFaceUp = trickState.communityCards.filter((c) => c.faceUp);
       expect(remainingFaceUp).toHaveLength(1);
       expect(remainingFaceUp[0]!.id).toBe(trumpCard.id);
     } finally {
