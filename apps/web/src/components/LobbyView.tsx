@@ -163,10 +163,17 @@ export function LobbyView({
   }
 
   const allPacks = [...GAME_PACKS, ...customPacks];
+  const visibleCategories = CATEGORIES.filter((cat) =>
+    allPacks.some((pack) => pack.category === cat),
+  );
+  const effectiveCategory =
+    selectedCategory === 'all' || visibleCategories.includes(selectedCategory)
+      ? selectedCategory
+      : 'all';
   const filteredPacks =
-    selectedCategory === 'all'
+    effectiveCategory === 'all'
       ? allPacks
-      : allPacks.filter((p) => p.category === selectedCategory);
+      : allPacks.filter((p) => p.category === effectiveCategory);
 
   const formatEdgeLabel = (edge: TableEdge): string => `${EDGE_ARROWS[edge]} ${t.edges[edge]}`;
 
@@ -723,8 +730,8 @@ export function LobbyView({
           ) : (
             <GameLibrarySection
               role={role}
-              categories={CATEGORIES}
-              selectedCategory={selectedCategory}
+              categories={visibleCategories}
+              selectedCategory={effectiveCategory}
               onSelectCategory={setSelectedCategory}
               filteredPacks={filteredPacks}
               customPacks={customPacks}

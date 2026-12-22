@@ -210,6 +210,8 @@ def make_forgiving_variants(code: str) -> list[str]:
         f"{first.lower()}_{second.upper()}{rest}",
         f"{first}---{second}{rest}",
         accented,
+        f"{first.lower()}{second.lower()}{rest.replace('-', '')}",
+        f"  {first.upper()}{second.upper()}{rest.replace('-', '')}  ",
     ]
     # Include German eszett variant if the code contains SS.
     if "SS" in code:

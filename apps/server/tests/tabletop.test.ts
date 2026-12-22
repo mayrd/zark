@@ -480,15 +480,15 @@ describe('Zark Milestone 2 — Tabletop Engine, Zero-Trust Projection & Gestures
       if (!p2Joined.ok) throw new Error('join failed');
 
       const launchedP = nextTabletopState(p1Socket);
-      await emitWithAck((cb) => p1Socket.emit('room:launch_game', { gameId: 'rummy' }, cb));
+      await emitWithAck((cb) => p1Socket.emit('room:launch_game', { gameId: 'canasta' }, cb));
       const launched = await launchedP;
-      expect(launched.myHand).toHaveLength(13);
+      expect(launched.myHand).toHaveLength(15);
 
       // Send 3 cards together as a meld
       const sentIds = launched.myHand.slice(0, 3).map((c) => c.id);
       const afterSendP = waitForTabletopState(
         p1Socket,
-        (s) => s.myHand.length === 10 && sentIds.every((id) => s.communityCards.some((c) => c.id === id)),
+        (s) => s.myHand.length === 12 && sentIds.every((id) => s.communityCards.some((c) => c.id === id)),
       );
       const sendRes = await emitWithAck<TabletopActionResponse>((cb) =>
         p1Socket.emit('tabletop:send_to_community', { cardIds: sentIds }, cb),
@@ -512,7 +512,7 @@ describe('Zark Milestone 2 — Tabletop Engine, Zero-Trust Projection & Gestures
       );
       expect(partialRecallRes).toEqual({ ok: true });
       const afterPartialRecall = await afterPartialRecallP;
-      expect(afterPartialRecall.myHand).toHaveLength(12);
+      expect(afterPartialRecall.myHand).toHaveLength(14);
       expect(afterPartialRecall.myHand.some((c) => c.id === sentIds[1])).toBe(false);
 
       // Trying to recall cardIds when all remaining candidates are locked or absent returns CARD_NOT_FOUND
@@ -550,16 +550,16 @@ describe('Zark Milestone 2 — Tabletop Engine, Zero-Trust Projection & Gestures
       await emitWithAck((cb) => p1Socket.emit('room:claim_seat', { edge: 'south' }, cb));
       await emitWithAck((cb) => p2Socket.emit('room:claim_seat', { edge: 'north' }, cb));
 
-      const rummyStartP1 = nextTabletopState(p1Socket);
-      const rummyStartP2 = nextTabletopState(p2Socket);
-      await emitWithAck((cb) => tableSocket.emit('room:launch_game', { gameId: 'rummy' }, cb));
-      const p1Rummy = await rummyStartP1;
-      const p2Rummy = await rummyStartP2;
+      const canastaStartP1 = nextTabletopState(p1Socket);
+      const canastaStartP2 = nextTabletopState(p2Socket);
+      await emitWithAck((cb) => tableSocket.emit('room:launch_game', { gameId: 'canasta' }, cb));
+      const p1Canasta = await canastaStartP1;
+      const p2Canasta = await canastaStartP2;
 
-      const p1CardId = p1Rummy.myHand[0]!.id;
-      const p2CardId = p2Rummy.myHand[0]!.id;
+      const p1CardId = p1Canasta.myHand[0]!.id;
+      const p2CardId = p2Canasta.myHand[0]!.id;
 
-      // Explicit targetX/targetY land directly on left and right of Rummy melds regardless of seat edge
+      // Explicit targetX/targetY land directly on left and right of Canasta melds regardless of seat edge
       const afterP1Send = waitForTabletopState(tableSocket, (s) =>
         s.communityCards.some((c) => c.id === p1CardId),
       );
@@ -590,29 +590,29 @@ describe('Zark Milestone 2 — Tabletop Engine, Zero-Trust Projection & Gestures
       expect(card2.x).toBeCloseTo(0.76, 3);
       expect(card2.y).toBeCloseTo(0.74, 3);
 
-      // Explicit targetZoneId in Skat places card at the 'blind' zone center (0.82, 0.34)
-      const skatStartP1 = waitForTabletopState(
+      // Explicit targetZoneId in Mau-Mau places card at the 'discard' zone center (0.66, 0.5)
+      const mauStartP1 = waitForTabletopState(
         p1Socket,
-        (s) => s.activeGameId === 'skat' && s.myHand.length > 0,
+        (s) => s.activeGameId === 'mau-mau' && s.myHand.length > 0,
       );
-      await emitWithAck((cb) => tableSocket.emit('room:launch_game', { gameId: 'skat' }, cb));
-      const p1Skat = await skatStartP1;
-      const skatCardId = p1Skat.myHand[0]!.id;
+      await emitWithAck((cb) => tableSocket.emit('room:launch_game', { gameId: 'mau-mau' }, cb));
+      const p1Mau = await mauStartP1;
+      const mauCardId = p1Mau.myHand[0]!.id;
 
-      const afterBlindSend = waitForTabletopState(tableSocket, (s) =>
-        s.communityCards.some((c) => c.id === skatCardId),
+      const afterDiscardSend = waitForTabletopState(tableSocket, (s) =>
+        s.communityCards.some((c) => c.id === mauCardId),
       );
       await emitWithAck((cb) =>
         p1Socket.emit(
           'tabletop:send_to_community',
-          { cardIds: [skatCardId], targetZoneId: 'blind' },
+          { cardIds: [mauCardId], targetZoneId: 'discard' },
           cb,
         ),
       );
-      const stateAfterBlind = await afterBlindSend;
-      const blindCard = stateAfterBlind.communityCards.find((c) => c.id === skatCardId)!;
-      expect(blindCard.x).toBeCloseTo(0.82, 3);
-      expect(blindCard.y).toBeCloseTo(0.34, 3);
+      const stateAfterDiscard = await afterDiscardSend;
+      const discardCard = stateAfterDiscard.communityCards.find((c) => c.id === mauCardId)!;
+      expect(discardCard.x).toBeCloseTo(0.66, 3);
+      expect(discardCard.y).toBeCloseTo(0.5, 3);
     } finally {
       tableSocket.disconnect();
       p1Socket.disconnect();
@@ -653,7 +653,7 @@ describe('Zark Milestone 2 — Tabletop Engine, Zero-Trust Projection & Gestures
       if (!p1Join.ok) throw new Error('join failed');
 
       const startedP1 = nextTabletopState(p1Socket);
-      await emitWithAck((cb) => tableSocket.emit('room:launch_game', { gameId: 'rummy' }, cb));
+      await emitWithAck((cb) => tableSocket.emit('room:launch_game', { gameId: 'canasta' }, cb));
       const p1State = await startedP1;
 
       // Out-of-bounds aim coords get clamped into [0.12..0.88] x [0.14..0.86]

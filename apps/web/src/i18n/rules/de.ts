@@ -26,18 +26,6 @@ export const rulesDe: Record<BuiltInGamePackId, GameRulesCopy> = {
     controlsTable: 'Große Würfel und gemeinsamer Kniffel-Block direkt zum Tippen am Tisch.',
     controlsTv: 'Der TV zeigt große Würfel und alle Punktetabellen live für den ganzen Raum.',
   },
-  'word-agents': {
-    summary: 'Zwei Teams suchen ihre geheimen Wort-Agenten vor dem anderen Team – ohne den Attentäter zu treffen!',
-    steps: [
-      'Je ein Spieler pro Team ist Geheimdienstchef (sieht die Farbkarte geheim auf dem Handy).',
-      'Der aktive Chef nennt einen Hinweis (1 Wort) und eine Zahl (z. B. MEER · 2).',
-      'Ermittler tippen passende Wörter auf dem Feld an (bis zu Zahl + 1 Versuche).',
-      'Der Attentäter beendet das Spiel sofort. Neutrale/gegnerische Wörter beenden den Zug.',
-    ],
-    controlsPhone: 'Team & Rolle wählen. Chefs nutzen den Sichtschutz & geben Hinweise; Ermittler tippen 2× zum Aufdecken.',
-    controlsTable: 'Zeigt das offene 5×5-Wortfeld mit 2-Tipp-Aufdecken; unaufgedeckte Rollen bleiben geheim.',
-    controlsTv: 'Großes 5×5-Feld und aktueller Hinweis am TV – die Farbkarte bleibt streng geheim auf den Handys.',
-  },
   'tile-rummy': {
     summary: 'Lege farbige Zahlensteine in Reihen & Gruppen aus und leere zuerst dein Bänkchen.',
     steps: [
@@ -110,17 +98,6 @@ export const rulesDe: Record<BuiltInGamePackId, GameRulesCopy> = {
     controlsTable: 'Karten frei verschieben und Richtung/Zug direkt umschalten.',
     controlsTv: 'Übersichtliche Wohnzimmer-Ansicht mit Ablagestapel und aktivem Spieler.',
   },
-  rummy: {
-    summary: 'Bilde Sätze und Reihen aus 110 Karten (2×52 + 6 Joker) auf der großen Auslagefläche.',
-    steps: [
-      'Ziehe eine Karte vom Stapel oder nimm die oberste Ablagekarte.',
-      'Lege Sätze (3–4 gleiche Werte) oder Reihen (3+ gleiche Farbe) in die Mitte.',
-      'Wirf am Ende deines Zuges eine Karte auf die Ablage.',
-    ],
-    controlsPhone: '13-Karten-Hand sortieren, mehrere Karten gemeinsam auslegen oder 2-reihig umschalten.',
-    controlsTable: 'Große Tischfläche zum freien Ordnen aller Auslagen.',
-    controlsTv: 'Große 10-Fuß-Ansicht aller Auslagen – deine Hand bleibt geheim.',
-  },
   canasta: {
     summary: 'Freies Tisch-Canasta (108 Karten: 2×52 + 4 Joker) mit verdeckter Hand, offenen Tisch-Auslagen und freier Teamwahl.',
     steps: [
@@ -131,39 +108,6 @@ export const rulesDe: Record<BuiltInGamePackId, GameRulesCopy> = {
     controlsPhone: 'Wähle Karten aus und spiele sie frei aus oder tippe auf „Stoß“, um den ganzen Ablagestapel zu nehmen.',
     controlsTable: 'Große offene Auslage neben Zieh- und Ablagestapel zum freien Sortieren wie am echten Tisch.',
     controlsTv: 'Zeigt Team-Abzeichen, Handkarten-Anzahl, Ablagestoß und alle offenen Auslagen groß auf dem Fernseher.',
-  },
-  skat: {
-    summary: 'Klassisches 32er Stichspiel mit 10 Handkarten und 2 verdeckten Karten im Skat.',
-    steps: [
-      'Alle 3 Spieler erhalten 10 Karten; 2 liegen verdeckt im Skat.',
-      'Spielt reihum eine Karte in die Stich-Mitte.',
-      'Nach dem Stich den Gewinner über „Stich nehmen“ einsammeln.',
-    ],
-    controlsPhone: 'Geheime Hand halten, Karten in die Mitte wischen und Punkte im Block führen.',
-    controlsTable: 'Zeigt Skat, Stich-Mitte und Schnellwahl zum Einsammeln.',
-    controlsTv: 'Klare Sicht auf alle gespielten Karten im aktuellen Stich.',
-  },
-  doppelkopf: {
-    summary: 'Stichspiel für 4 Spieler mit 40 Karten (doppeltes Blatt 10–Ass).',
-    steps: [
-      'Alle 4 Sitzplätze bekommen je 10 Karten.',
-      'Spielt je eine Karte pro Stich in die Tischmitte.',
-      'Stich einsammeln und Rundenpunkte im Punkteblock notieren.',
-    ],
-    controlsPhone: 'Karten auswählen und spielen; Stiche über TV & Spielleitung zuweisen.',
-    controlsTable: 'Zentraler Stich-Bereich mit Einsammeln-Button und Punkteblock.',
-    controlsTv: 'Große, kontrastreiche Darstellung des laufenden Stichs.',
-  },
-  wizard: {
-    summary: 'Sage genau voraus, wie viele Stiche du machst – mit 4 Zauberern, 4 Narren und Trumpf.',
-    steps: [
-      'Runde 1: 1 Karte, Runde 2: 2 Karten usw.',
-      'Vor dem ersten Zug deine Stich-Ansage am Handy oder im Punkteblock einstellen.',
-      'Exakte Ansage: +20 + 10/Stich · Daneben: -10 pro Stich Abweichung.',
-    ],
-    controlsPhone: 'Ansage direkt in der Hand-Leiste setzen, Karten spielen und Stiche verfolgen.',
-    controlsTable: 'Zeigt Trumpfkarte, Stich-Mitte und automatische Wizard-Wertung.',
-    controlsTv: 'Blende die große Punkte-Übersicht vom Handy direkt auf dem TV ein.',
   },
   sandbox: {
     summary: 'Offener Kartentisch mit 52/32er Decks, freiem Ziehen, Würfelbecher und Punkteblock.',

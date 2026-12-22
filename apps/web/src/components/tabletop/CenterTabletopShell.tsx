@@ -37,7 +37,6 @@ import { ScoreboardDrawer } from '../ScoreboardDrawer';
 import { SkyjoBoardSurface } from '../skyjo/SkyjoBoardSurface';
 import { TicketToRideBoardSurface } from '../ticketToRide/TicketToRideBoardSurface';
 import { TileRummyBoardSurface } from '../tileRummy/TileRummyBoardSurface';
-import { WordAgentsBoardSurface } from '../wordAgents/WordAgentsBoardSurface';
 import { YahtzeeBoardSurface } from '../yahtzee/YahtzeeBoardSurface';
 
 export interface CenterTabletopShellProps {
@@ -47,7 +46,6 @@ export interface CenterTabletopShellProps {
   gameTitle: string;
   isLudoMode: boolean;
   isYahtzeeMode: boolean;
-  isWordAgentsMode: boolean;
   isTileRummyMode: boolean;
   isSkyjoMode: boolean;
   isTicketToRideMode: boolean;
@@ -114,8 +112,6 @@ export interface CenterTabletopShellProps {
   onMoveLudoPawn: (pawnId: string) => void;
   onDragLudoPawn: (pawnId: string, target: LudoPosition) => void;
   onScoreYahtzeeCategory: (category: YahtzeeCategory, targetPlayerId?: string) => void;
-  onRevealWordAgentsCard: (cardId: string) => void;
-  onEndWordAgentsTurn: () => void;
   onReturnTileRummyTile: (tileId: string, fromMeldId: string) => void;
   onDrawTileRummyDiscard?: () => void;
   onSkyjoNextRound?: () => void;
@@ -140,7 +136,6 @@ export function CenterTabletopShell({
   gameTitle,
   isLudoMode,
   isYahtzeeMode,
-  isWordAgentsMode,
   isTileRummyMode,
   isSkyjoMode,
   isTicketToRideMode,
@@ -207,8 +202,6 @@ export function CenterTabletopShell({
   onMoveLudoPawn,
   onDragLudoPawn,
   onScoreYahtzeeCategory,
-  onRevealWordAgentsCard,
-  onEndWordAgentsTurn,
   onReturnTileRummyTile,
   onDrawTileRummyDiscard,
   onSkyjoNextRound,
@@ -527,29 +520,6 @@ export function CenterTabletopShell({
             onScoreCategory={(category, targetPlayerId) => {
               markLocalTableAction();
               onScoreYahtzeeCategory(category, targetPlayerId);
-            }}
-            onNewRound={() => {
-              markLocalTableAction();
-              onNewRound();
-            }}
-          />
-        </div>
-      ) : isWordAgentsMode && tabletop?.wordAgents ? (
-        <div
-          className={`relative flex min-h-0 w-full flex-1 flex-col overflow-hidden ${
-            zenMode && isPassiveTv ? 'pt-11' : ''
-          }`}
-        >
-          <WordAgentsBoardSurface
-            wordAgents={tabletop.wordAgents}
-            passiveTv={isPassiveTv}
-            onRevealCard={(cardId) => {
-              markLocalTableAction();
-              onRevealWordAgentsCard(cardId);
-            }}
-            onEndTurn={() => {
-              markLocalTableAction();
-              onEndWordAgentsTurn();
             }}
             onNewRound={() => {
               markLocalTableAction();

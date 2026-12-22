@@ -46,6 +46,22 @@ DEVICE_PROFILES: dict[str, DeviceProfile] = {
         has_touch=True,
         device_scale_factor=2,
     ),
+    "tablet_portrait": DeviceProfile(
+        name="tablet_portrait",
+        width=768,
+        height=1024,
+        is_mobile=True,
+        has_touch=True,
+        device_scale_factor=2,
+    ),
+    "tablet_landscape": DeviceProfile(
+        name="tablet_landscape",
+        width=1024,
+        height=768,
+        is_mobile=True,
+        has_touch=True,
+        device_scale_factor=2,
+    ),
     "tv_hd": DeviceProfile(
         name="tv_hd",
         width=1280,

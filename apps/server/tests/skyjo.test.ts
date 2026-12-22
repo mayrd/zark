@@ -1,4 +1,17 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { io as createClient, type Socket } from 'socket.io-client';
+import type {
+  ClientToServerEvents,
+  RoomSessionResponse,
+  RoomState,
+  ServerToClientEvents,
+  TabletopActionResponse,
+  TabletopClientState,
+} from '@zark/shared';
+import { createZarkApp } from '../src/app.js';
 import { initDatabase } from '../src/db.js';
 import { SkyjoEngine, buildSkyjoDeck } from '../src/engines/skyjoEngine.js';
 import { RoomManager } from '../src/roomManager.js';
@@ -252,6 +265,152 @@ describe('Skyjo Engine, Official 150-Card Rules & Zero-Trust Privacy', () => {
       expect(nextRoundState.phase).toBe('setup');
     } finally {
       db.close();
+    }
+  });
+
+  it('deals a 12-card grid when a spectator claims a seat mid-game during Skyjo', () => {
+    const db = initDatabase(':memory:');
+    try {
+      const manager = new RoomManager(db);
+      const created = manager.createRoom('p1', { role: 'player', playerName: 'Oma' });
+      if (!created.ok || !created.playerId) throw new Error('create failed');
+      const code = created.room.code;
+
+      const spec = manager.joinRoom('p2', {
+        code,
+        role: 'player',
+        playerName: 'Leo',
+        spectate: true,
+      });
+      if (!spec.ok || !spec.playerId) throw new Error('join failed');
+
+      manager.launchGame('p1', 'skyjo');
+      const claimed = manager.claimSeat('p2', 'north');
+      expect(claimed.ok).toBe(true);
+
+      const state = manager.getTabletopStateForClient(code, 'player', spec.playerId)!.skyjo!;
+      expect(state.playerOrder).toContain(spec.playerId);
+      expect(state.grids[spec.playerId]).toHaveLength(12);
+      expect(state.grids[spec.playerId]!.every((s) => s !== null && s.value === null)).toBe(true);
+    } finally {
+      db.close();
+    }
+  });
+
+  it('emits tabletop:state before room:state on Skyjo launch, supports tabletop:sync, and serves no-cache headers for SPA shell', async () => {
+    const staticDir = fs.mkdtempSync(path.join(os.tmpdir(), 'zark-static-test-'));
+    fs.mkdirSync(path.join(staticDir, 'assets'), { recursive: true });
+    fs.writeFileSync(path.join(staticDir, 'index.html'), '<!doctype html><html></html>');
+    fs.writeFileSync(path.join(staticDir, 'sw.js'), '// sw');
+    fs.writeFileSync(path.join(staticDir, 'assets', 'app-abc123.js'), '// bundle');
+
+    const app = await createZarkApp({
+      port: 0,
+      host: '127.0.0.1',
+      publicUrl: 'http://127.0.0.1',
+      trustProxy: false,
+      dataDir: ':memory:',
+      staticDir,
+      roomTtlMinutes: 480,
+      nodeEnv: 'test',
+    });
+
+    type TestSocket = Socket<ServerToClientEvents, ClientToServerEvents>;
+    const connect = (baseUrl: string): Promise<TestSocket> =>
+      new Promise((resolve, reject) => {
+        const client: TestSocket = createClient(baseUrl, {
+          transports: ['websocket'],
+          forceNew: true,
+        });
+        client.once('connect', () => resolve(client));
+        client.once('connect_error', reject);
+      });
+
+    let p1: TestSocket | null = null;
+    let p2: TestSocket | null = null;
+    try {
+      const baseUrl = await app.start();
+
+      // Verify Cache-Control headers on SPA shell, sw.js, fallback route, and hashed assets
+      for (const reqPath of ['/', '/index.html', '/sw.js', '/room/TEST-ROOM']) {
+        const res = await fetch(`${baseUrl}${reqPath}`);
+        expect(res.status).toBe(200);
+        expect(res.headers.get('cache-control')).toBe('no-cache, no-store, must-revalidate');
+      }
+      const assetRes = await fetch(`${baseUrl}/assets/app-abc123.js`);
+      expect(assetRes.status).toBe(200);
+      expect(assetRes.headers.get('cache-control')).toBe('public, max-age=31536000, immutable');
+
+      p1 = await connect(baseUrl);
+      p2 = await connect(baseUrl);
+
+      const created = await new Promise<RoomSessionResponse>((resolve) =>
+        p1!.emit('room:create', { role: 'player', playerName: 'Oma' }, resolve),
+      );
+      if (!created.ok || !created.playerId) throw new Error('create failed');
+      const code = created.room.code;
+      const p1Id = created.playerId;
+
+      const joined = await new Promise<RoomSessionResponse>((resolve) =>
+        p2!.emit('room:join', { code, role: 'player', playerName: 'Leo' }, resolve),
+      );
+      if (!joined.ok || !joined.playerId) throw new Error('join failed');
+
+      const events: Array<{ name: string; activeGameId?: string; phase?: string; slots?: number }> =
+        [];
+      const launchPromise = new Promise<void>((resolve) => {
+        const onTabletop = (state: TabletopClientState) => {
+          events.push({
+            name: 'tabletop:state',
+            activeGameId: state.activeGameId,
+            slots: state.skyjo?.grids[p1Id]?.length,
+          });
+          checkDone();
+        };
+        const onRoom = (room: RoomState) => {
+          events.push({ name: 'room:state', phase: room.phase });
+          checkDone();
+        };
+        const checkDone = () => {
+          if (
+            events.some((e) => e.name === 'tabletop:state' && e.activeGameId === 'skyjo') &&
+            events.some((e) => e.name === 'room:state' && e.phase === 'tabletop')
+          ) {
+            p1!.off('tabletop:state', onTabletop);
+            p1!.off('room:state', onRoom);
+            resolve();
+          }
+        };
+        p1!.on('tabletop:state', onTabletop);
+        p1!.on('room:state', onRoom);
+      });
+
+      p2.emit('room:launch_game', { gameId: 'skyjo' });
+      await launchPromise;
+
+      const tabletopIdx = events.findIndex(
+        (e) => e.name === 'tabletop:state' && e.activeGameId === 'skyjo' && e.slots === 12,
+      );
+      const roomIdx = events.findIndex((e) => e.name === 'room:state' && e.phase === 'tabletop');
+      expect(tabletopIdx).toBeGreaterThanOrEqual(0);
+      expect(roomIdx).toBeGreaterThan(tabletopIdx);
+
+      // Verify tabletop:sync emits fresh projected Skyjo state
+      const syncedState = new Promise<TabletopClientState>((resolve) => {
+        p1!.once('tabletop:state', resolve);
+      });
+      const ack = await new Promise<TabletopActionResponse>((resolve) =>
+        p1!.emit('tabletop:sync', resolve),
+      );
+      expect(ack.ok).toBe(true);
+      const synced = await syncedState;
+      expect(synced.activeGameId).toBe('skyjo');
+      expect(synced.skyjo?.grids[p1Id]).toHaveLength(12);
+    } finally {
+      p1?.disconnect();
+      p2?.disconnect();
+      await app.stop();
+      fs.rmSync(staticDir, { recursive: true, force: true });
     }
   });
 });

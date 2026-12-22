@@ -20,7 +20,6 @@ from tests.e2e.harness.zark_flows import (
     close_active_modal,
     create_center_screen_room,
     create_phones_only_room,
-    increment_wizard_bid,
     join_room_via_url,
     launch_game,
     open_diagnostics,
@@ -64,6 +63,18 @@ class TestTier3CrossFeatureCombinations(ZarkE2ETestCase):
 
         launch_game(tv.page, "color-match")
         time.sleep(0.35)
+
+        # Phones default to Split view even when TV is paired; switch to Hand to test 1->0 auto-expand
+        self.assertEqual(
+            p1.page.locator('[data-mobile-view-mode]').get_attribute("data-mobile-view-mode"),
+            "split",
+            "Expected paired phone to default to Split view",
+        )
+        p1.page.locator('[data-view-mode="hand"]').click()
+        p1.page.wait_for_function(
+            """() => document.querySelector('[data-mobile-view-mode]')?.getAttribute('data-mobile-view-mode') === 'hand'""",
+            timeout=3000,
+        )
 
         # Disconnect TV -> tableScreenCount transitions 1 -> 0:
         # Phones MUST auto-expand community table (Split) AND show TV-disconnected toast (F13)
@@ -172,7 +183,7 @@ class TestTier3CrossFeatureCombinations(ZarkE2ETestCase):
         time.sleep(0.35)
         self.assertIn("2,000", p1.page.locator("body").inner_text(), "Awarding 1,100 pot should bring Viktor from 900 to 2,000")
 
-    def test_c05_wizard_bids_tricks_scoreboard_back_to_lobby_and_resume_preserves_state(self) -> None:
+    def test_c05_scoreboard_back_to_lobby_and_resume_preserves_state(self) -> None:
         tv = self.open_device("tv_hd", label="c05-tv")
         code = create_center_screen_room(tv.page)
         p1 = self.open_device("phone_portrait", label="c05-p1")
@@ -182,26 +193,25 @@ class TestTier3CrossFeatureCombinations(ZarkE2ETestCase):
         join_room_via_url(p2.page, self.base_url, code, "W2")
         join_room_via_url(p3.page, self.base_url, code, "W3")
 
-        launch_game(tv.page, "wizard")
+        launch_game(tv.page, "color-match")
         time.sleep(0.4)
 
-        # Open Scoreboard, set W1 bid to 1, commit Wizard round -> Round 2 & score recorded!
+        # Open Scoreboard, add +10 score, return to Lobby, and Resume Active Game -> score preserved!
         dlg = open_scoreboard(tv.page)
-        increment_wizard_bid(tv.page, dlg)
-        time.sleep(0.2)
-        dlg.get_by_role("button", name=re.compile(r"score round", re.I)).first.click()
-        time.sleep(0.4)
+        dlg.get_by_role("button", name=re.compile(r"(?:^|\s)\+10$")).first.click()
+        time.sleep(0.25)
         close_active_modal(tv.page, via_escape=True)
 
-        # Return to Lobby and Resume Active Game -> Round 2 state must be preserved!
         return_to_lobby(tv.page)
         resume_active_game(tv.page)
         time.sleep(0.3)
-        self.assertRegex(
-            tv.page.locator("body").inner_text(),
-            re.compile(r"round\s*2|r2", re.I),
-            "Resuming Wizard from Lobby must preserve Round 2 & scored history (F09)",
+        resumed_dlg = open_scoreboard(tv.page)
+        self.assertIn(
+            "10",
+            resumed_dlg.inner_text(),
+            "Resuming game from Lobby must preserve recorded score (F09)",
         )
+        close_active_modal(tv.page, via_escape=True)
 
     def test_c06_center_screen_zen_mode_and_keyboard_shortcuts_combined(self) -> None:
         tv = self.open_device("tv_fhd", label="c06-zen-keys")
@@ -313,7 +323,7 @@ class TestTier3CrossFeatureCombinations(ZarkE2ETestCase):
         code = create_phones_only_room(phone.page, "Sofía")
         assert_code_matches_locale(code, "es")
 
-        launch_game(phone.page, "rummy")
+        launch_game(phone.page, "canasta")
         time.sleep(0.4)
 
         # Enable 4-Color Suits in Options
@@ -327,8 +337,8 @@ class TestTier3CrossFeatureCombinations(ZarkE2ETestCase):
             "true",
         )
 
-        # Verify 13-card hand unclipped, sort, and Hide Hand privacy shield in Spanish
-        assert_hand_first_and_last_unclipped(phone.page, 13, label="c08 ES Rummy 13 cards")
+        # Verify 15-card hand unclipped, sort, and Hide Hand privacy shield in Spanish
+        assert_hand_first_and_last_unclipped(phone.page, 15, label="c08 ES Canasta 15 cards")
         phone.page.get_by_role("button", name=re.compile(r"ordenar|sort", re.I)).first.click()
         time.sleep(0.2)
         phone.page.get_by_role("button", name=re.compile(r"^(ocultar|ocultar mano|hide hand|hide)$", re.I)).first.click()

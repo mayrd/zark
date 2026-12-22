@@ -13,8 +13,6 @@ import type {
   ThrowAimUpdatedEvent,
   TrainPlayerColor,
   TrainRouteLength,
-  WordAgentsPlayerRole,
-  WordAgentsTeam,
   YahtzeeCategory,
 } from '@zark/shared';
 import type { SoundEffectName } from '../../hooks/useSound';
@@ -33,8 +31,6 @@ import { TicketToRideBoardSurface } from '../ticketToRide/TicketToRideBoardSurfa
 import { TicketToRidePhoneController } from '../ticketToRide/TicketToRidePhoneController';
 import { TileRummyBoardSurface } from '../tileRummy/TileRummyBoardSurface';
 import { TileRummyPhoneController } from '../tileRummy/TileRummyPhoneController';
-import { WordAgentsBoardSurface } from '../wordAgents/WordAgentsBoardSurface';
-import { WordAgentsPhoneController } from '../wordAgents/WordAgentsPhoneController';
 import { YahtzeeBoardSurface } from '../yahtzee/YahtzeeBoardSurface';
 import { YahtzeePhoneController } from '../yahtzee/YahtzeePhoneController';
 import type { LocalThrowAim } from './throwAiming';
@@ -51,12 +47,12 @@ export interface PhoneTabletopShellProps {
   activeTurnPlayer: RoomPlayer | null;
   isLudoMode: boolean;
   isYahtzeeMode: boolean;
-  isWordAgentsMode: boolean;
   isTileRummyMode: boolean;
   isSkyjoMode: boolean;
   isTicketToRideMode: boolean;
   isPhonesOnly: boolean;
   isCompactLandscape: boolean;
+  isWideSplit?: boolean;
   phoneViewMode: PhoneViewMode;
   setPhoneViewMode: (mode: PhoneViewMode) => void;
   textScale: number;
@@ -135,10 +131,6 @@ export interface PhoneTabletopShellProps {
   onMoveLudoPawn: (pawnId: string) => void;
   onDragLudoPawn: (pawnId: string, target: LudoPosition) => void;
   onScoreYahtzeeCategory: (category: YahtzeeCategory, targetPlayerId?: string) => void;
-  onSetWordAgentsRole: (team?: WordAgentsTeam, nextRole?: WordAgentsPlayerRole) => void;
-  onGiveWordAgentsClue: (word: string, count: number) => void;
-  onRevealWordAgentsCard: (cardId: string) => void;
-  onEndWordAgentsTurn: () => void;
   onDrawTileRummyTile: () => void;
   onDiscardTileRummyTile: (tileId: string) => void;
   onDrawTileRummyDiscard: () => void;
@@ -181,12 +173,12 @@ export function PhoneTabletopShell({
   activeTurnPlayer,
   isLudoMode,
   isYahtzeeMode,
-  isWordAgentsMode,
   isTileRummyMode,
   isSkyjoMode,
   isTicketToRideMode,
   isPhonesOnly,
   isCompactLandscape,
+  isWideSplit = false,
   phoneViewMode,
   setPhoneViewMode,
   textScale,
@@ -254,10 +246,6 @@ export function PhoneTabletopShell({
   onMoveLudoPawn,
   onDragLudoPawn,
   onScoreYahtzeeCategory,
-  onSetWordAgentsRole,
-  onGiveWordAgentsClue,
-  onRevealWordAgentsCard,
-  onEndWordAgentsTurn,
   onDrawTileRummyTile,
   onDiscardTileRummyTile,
   onDrawTileRummyDiscard,
@@ -292,12 +280,7 @@ export function PhoneTabletopShell({
   const { t } = useI18n();
   const [localThrowAim, setLocalThrowAim] = useState<LocalThrowAim | null>(null);
   const isSpecialMode =
-    isLudoMode ||
-    isYahtzeeMode ||
-    isWordAgentsMode ||
-    isTileRummyMode ||
-    isSkyjoMode ||
-    isTicketToRideMode;
+    isLudoMode || isYahtzeeMode || isTileRummyMode || isSkyjoMode || isTicketToRideMode;
 
   useEffect(() => {
     setLocalThrowAim(null);
@@ -307,7 +290,12 @@ export function PhoneTabletopShell({
     phoneViewMode === 'split' || phoneViewMode === 'table' || (showSeatPicker && !isSpecialMode);
   const showHandPane = phoneViewMode === 'split' || phoneViewMode === 'hand';
   const isSplitLayout = showTablePane && showHandPane;
-  const isPortraitLudoSplit = isLudoMode && isSplitLayout && !isCompactLandscape;
+  const isWideSideBySideSplit =
+    isSpecialMode && isSplitLayout && !isCompactLandscape && isWideSplit;
+  const isWideCardSplit = !isSpecialMode && isSplitLayout && !isCompactLandscape && isWideSplit;
+  const isSideBySideSplit = (isCompactLandscape && isSplitLayout) || isWideSideBySideSplit;
+  const isPortraitLudoSplit =
+    isLudoMode && isSplitLayout && !isCompactLandscape && !isWideSideBySideSplit;
   const isLudoTableOnly = isLudoMode && phoneViewMode === 'table';
   const unlockLudoVerticalScroll = isPortraitLudoSplit || isLudoTableOnly;
   const ludoHasWinner = Boolean(
@@ -335,37 +323,78 @@ export function PhoneTabletopShell({
       !isCompactLandscape &&
       textScale <= 1.2 &&
       itemScale <= 1.35) ||
-    (isCompactLandscape && isSplitLayout);
+    (isWideCardSplit &&
+      !activePack.modules.chipsPot &&
+      textScale <= 1.2 &&
+      itemScale <= 1.35) ||
+    (isSkyjoMode && textScale <= 1.2 && itemScale <= 1.35) ||
+    isSideBySideSplit;
+
+  const wideTableFlexClass = isSkyjoMode
+    ? 'flex min-h-0 min-w-0 flex-[1_1_42%] flex-col overflow-y-auto overflow-x-hidden'
+    : isLudoMode
+      ? 'flex min-h-0 min-w-0 flex-[1_1_56%] flex-col overflow-hidden'
+      : isYahtzeeMode
+          ? 'flex min-h-0 min-w-0 flex-[1_1_55%] flex-col overflow-y-auto overflow-x-hidden'
+          : 'flex min-h-0 min-w-0 flex-[1_1_50%] flex-col overflow-y-auto overflow-x-hidden';
+
+  const wideHandFlexClass = isSkyjoMode
+    ? 'relative z-10 flex min-h-0 min-w-0 flex-[1_1_58%] flex-col gap-1.5 overflow-hidden'
+    : isLudoMode
+      ? 'relative z-10 flex min-h-0 min-w-0 flex-[1_1_44%] flex-col gap-1.5 overflow-y-auto overflow-x-hidden'
+      : isYahtzeeMode
+          ? 'relative z-10 flex min-h-0 min-w-0 flex-[1_1_45%] flex-col gap-1.5 overflow-y-auto overflow-x-hidden'
+          : 'relative z-10 flex min-h-0 min-w-0 flex-[1_1_50%] flex-col gap-1.5 overflow-y-auto overflow-x-hidden';
 
   const tablePaneClass =
     phoneViewMode === 'table'
       ? isLudoMode
         ? 'flex min-w-0 flex-1 flex-col overflow-hidden'
         : 'flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto overflow-x-hidden'
-      : isCompactLandscape
-        ? isLudoMode
-          ? 'flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden'
-          : 'flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto overflow-x-hidden'
-        : showSeatPicker && !isLudoMode
-          ? 'flex max-h-[44dvh] min-w-0 shrink-0 flex-col overflow-y-auto overflow-x-hidden'
-          : isLudoMode
-            ? ludoHasWinner
-              ? 'flex min-h-[220px] min-w-0 flex-1 flex-col overflow-hidden'
-              : 'flex min-h-[220px] max-h-[52dvh] min-w-0 flex-1 flex-col overflow-hidden'
-            : compactMobileBar
-              ? 'flex h-[31dvh] min-h-[202px] max-h-[245px] min-w-0 shrink-0 flex-col overflow-y-auto overflow-x-hidden'
-              : 'flex h-[40dvh] min-h-[225px] max-h-[340px] min-w-0 shrink-0 flex-col overflow-y-auto overflow-x-hidden';
+      : isWideSideBySideSplit
+        ? wideTableFlexClass
+        : isCompactLandscape
+          ? isLudoMode
+            ? 'flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden'
+            : 'flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto overflow-x-hidden'
+          : showSeatPicker && !isLudoMode
+            ? 'flex max-h-[44dvh] min-w-0 shrink-0 flex-col overflow-y-auto overflow-x-hidden'
+            : isLudoMode
+              ? ludoHasWinner
+                ? 'flex min-h-[220px] min-w-0 flex-1 flex-col overflow-hidden'
+                : 'flex min-h-[220px] max-h-[52dvh] min-w-0 flex-1 flex-col overflow-hidden'
+              : isSkyjoMode && isSplitLayout
+                ? compactMobileBar
+                  ? 'flex h-[24dvh] min-h-[146px] max-h-[205px] min-w-0 shrink-0 flex-col overflow-y-auto overflow-x-hidden'
+                  : 'flex h-[26dvh] min-h-[156px] max-h-[245px] min-w-0 shrink-0 flex-col overflow-y-auto overflow-x-hidden'
+                : (isYahtzeeMode || isTileRummyMode || isTicketToRideMode) && isSplitLayout
+                  ? compactMobileBar
+                    ? 'flex h-[27dvh] min-h-[154px] max-h-[215px] min-w-0 shrink-0 flex-col overflow-y-auto overflow-x-hidden'
+                    : 'flex h-[30dvh] min-h-[168px] max-h-[285px] min-w-0 shrink-0 flex-col overflow-y-auto overflow-x-hidden'
+                  : isWideCardSplit
+                      ? compactMobileBar
+                        ? 'flex h-[34dvh] min-h-[195px] max-h-[260px] min-w-0 shrink-0 flex-col overflow-y-auto overflow-x-hidden'
+                        : 'flex h-[43dvh] min-h-[215px] max-h-[360px] min-w-0 shrink-0 flex-col overflow-y-auto overflow-x-hidden'
+                      : compactMobileBar
+                        ? 'flex h-[31dvh] min-h-[202px] max-h-[245px] min-w-0 shrink-0 flex-col overflow-y-auto overflow-x-hidden'
+                        : 'flex h-[36dvh] min-h-[212px] max-h-[350px] min-w-0 shrink-0 flex-col overflow-y-auto overflow-x-hidden';
 
   const handPaneClass =
-    isCompactLandscape && isSplitLayout
-      ? 'relative z-10 flex min-h-0 min-w-0 flex-[0_0_50%] max-w-[50%] flex-col gap-1.5 overflow-y-auto overflow-x-hidden'
-      : phoneViewMode === 'hand'
-        ? 'relative z-10 flex min-h-0 min-w-0 flex-1 flex-col gap-1.5'
-        : isLudoMode
-          ? 'relative z-10 flex min-w-0 shrink-0 flex-col gap-1.5'
-          : compactMobileBar
-            ? 'relative z-10 flex min-w-0 flex-1 flex-col gap-[4px]'
-            : 'relative z-10 flex min-w-0 flex-1 flex-col gap-1.5';
+    isWideSideBySideSplit
+      ? wideHandFlexClass
+      : isCompactLandscape && isSplitLayout
+        ? 'relative z-10 flex min-h-0 min-w-0 flex-[0_0_50%] max-w-[50%] flex-col gap-1.5 overflow-y-auto overflow-x-hidden'
+        : isSkyjoMode && lockSingleViewport && !isCompactLandscape
+          ? 'relative z-10 flex min-h-0 min-w-0 flex-1 flex-col gap-1.5 overflow-hidden'
+          : isWideCardSplit && lockSingleViewport
+            ? 'relative z-10 flex min-h-0 min-w-0 flex-1 flex-col gap-1.5'
+            : phoneViewMode === 'hand'
+              ? 'relative z-10 flex min-h-0 min-w-0 flex-1 flex-col gap-1.5'
+              : isLudoMode
+                ? 'relative z-10 flex min-w-0 shrink-0 flex-col gap-1.5'
+                : compactMobileBar
+                  ? 'relative z-10 flex min-w-0 flex-1 flex-col gap-[4px]'
+                  : 'relative z-10 flex min-w-0 flex-1 flex-col gap-1.5';
 
   const showConditionalSubStrip =
     (showSeatPicker && !isSpecialMode) ||
@@ -378,7 +407,10 @@ export function PhoneTabletopShell({
     <div
       data-mobile-view-mode={phoneViewMode}
       data-phones-only={isPhonesOnly ? 'true' : 'false'}
-      className={`mx-auto flex w-full max-w-3xl flex-col overflow-x-hidden ${
+      data-split-orientation={isSplitLayout ? (isSideBySideSplit ? 'side-by-side' : 'stacked') : 'none'}
+      className={`mx-auto flex w-full flex-col overflow-x-hidden ${
+        isWideSideBySideSplit ? 'max-w-6xl' : isWideCardSplit ? 'max-w-5xl' : 'max-w-4xl'
+      } ${
         compactMobileBar ? 'gap-[4px]' : 'gap-1.5 sm:gap-2'
       } ${lockSingleViewport ? 'h-full min-h-0 flex-1' : 'min-h-full flex-none'}`}
     >
@@ -580,11 +612,11 @@ export function PhoneTabletopShell({
         )}
       </div>
 
-      {/* Main Content Area: Vertical Split in Portrait, Side-by-Side in Compact Landscape */}
+      {/* Main Content Area: Vertical Split in Portrait, Side-by-Side in Compact Landscape or Wide Skyjo Split */}
       <div
         className={`flex flex-1 ${compactMobileBar ? 'gap-[4px]' : 'gap-1.5 sm:gap-2'} ${
           lockSingleViewport ? 'min-h-0' : ''
-        } ${isCompactLandscape && isSplitLayout ? 'flex-row items-stretch' : 'flex-col'}`}
+        } ${isSideBySideSplit ? 'flex-row items-stretch' : 'flex-col'}`}
       >
         {/* Community Board / Table Pane */}
         {showTablePane && (
@@ -624,16 +656,10 @@ export function PhoneTabletopShell({
                 dice={tabletop.dice}
                 players={room.players}
                 compact={true}
+                hideControls={isSplitLayout}
                 onRollDice={onRollDice}
                 onToggleDieLock={onToggleDieLock}
                 onScoreCategory={onScoreYahtzeeCategory}
-                onNewRound={onNewRound}
-              />
-            ) : isWordAgentsMode && tabletop?.wordAgents ? (
-              <WordAgentsBoardSurface
-                wordAgents={tabletop.wordAgents}
-                onRevealCard={onRevealWordAgentsCard}
-                onEndTurn={onEndWordAgentsTurn}
                 onNewRound={onNewRound}
               />
             ) : isTileRummyMode && tabletop?.tileRummy ? (
@@ -641,6 +667,7 @@ export function PhoneTabletopShell({
                 tileRummy={tabletop.tileRummy}
                 players={room.players}
                 compact={true}
+                hideControls={isSplitLayout}
                 onReturnTile={onReturnTileRummyTile}
                 onDrawDiscard={onDrawTileRummyDiscard}
                 onNewRound={onNewRound}
@@ -650,6 +677,9 @@ export function PhoneTabletopShell({
                 skyjo={tabletop.skyjo}
                 players={room.players}
                 compact={true}
+                splitMode={isSplitLayout}
+                wideSplit={isWideSideBySideSplit}
+                viewerPlayerId={currentPlayerId}
                 onNextRound={onSkyjoNextRound}
               />
             ) : isTicketToRideMode && tabletop?.ticketToRide ? (
@@ -770,16 +800,6 @@ export function PhoneTabletopShell({
                 onScoreCategory={onScoreYahtzeeCategory}
                 onNewRound={onNewRound}
               />
-            ) : isWordAgentsMode && tabletop?.wordAgents ? (
-              <WordAgentsPhoneController
-                wordAgents={tabletop.wordAgents}
-                currentPlayerId={currentPlayerId}
-                onSetRole={onSetWordAgentsRole}
-                onGiveClue={onGiveWordAgentsClue}
-                onRevealCard={onRevealWordAgentsCard}
-                onEndTurn={onEndWordAgentsTurn}
-                onNewRound={onNewRound}
-              />
             ) : isTileRummyMode && tabletop?.tileRummy ? (
               <TileRummyPhoneController
                 tileRummy={tabletop.tileRummy}
@@ -803,6 +823,9 @@ export function PhoneTabletopShell({
                 currentPlayerId={currentPlayerId}
                 players={room.players}
                 compact={isSplitLayout || isCompactLandscape}
+                fitViewport={lockSingleViewport}
+                hideOpponentsStrip={isSplitLayout}
+                onOpenSeats={() => setTvDealerOpen(true)}
                 onFlipCard={onSkyjoFlipCard}
                 onDrawPile={onSkyjoDrawPile}
                 onTakeDiscard={onSkyjoTakeDiscard}
@@ -958,7 +981,6 @@ export function PhoneTabletopShell({
         onRollDice={onRollDice}
         onToggleDieLock={onToggleDieLock}
         onSetDiceCount={onSetDiceCount}
-        onEndWordAgentsTurn={onEndWordAgentsTurn}
         onEndTileRummyTurn={onEndTileRummyTurn}
         onTtrShuffleDiscard={onTtrShuffleDiscard}
         onTtrRefreshMarket={onTtrRefreshMarket}

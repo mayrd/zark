@@ -14,6 +14,7 @@ interface TileRummyBoardSurfaceProps {
   players: RoomPlayer[];
   passiveTv?: boolean;
   compact?: boolean;
+  hideControls?: boolean;
   onReturnTile?: (tileId: string, fromMeldId: string) => void;
   onDrawDiscard?: () => void;
   onNewRound?: () => void;
@@ -24,6 +25,7 @@ export function TileRummyBoardSurface({
   players,
   passiveTv = false,
   compact = false,
+  hideControls = false,
   onReturnTile,
   onDrawDiscard,
   onNewRound,
@@ -45,12 +47,12 @@ export function TileRummyBoardSurface({
   return (
     <div
       data-tile-rummy-board="true"
-      className={`flex h-full min-h-0 w-full flex-col gap-3 overflow-y-auto overflow-x-hidden rounded-3xl border-2 border-[var(--zark-border-strong)] bg-[var(--zark-panel-solid)]/95 p-3 shadow-xl sm:p-5 ${
-        compact ? 'text-sm' : ''
+      className={`flex h-full min-h-0 w-full flex-col overflow-y-auto overflow-x-hidden rounded-3xl border-2 border-[var(--zark-border-strong)] bg-[var(--zark-panel-solid)]/95 shadow-xl ${
+        compact ? 'gap-2 p-2 text-sm' : 'gap-3 p-3 sm:p-5'
       }`}
     >
       {/* Winner Banner */}
-      {tileRummy.winnerPlayerId && (
+      {!hideControls && tileRummy.winnerPlayerId && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border-2 border-[var(--zark-accent)] bg-[var(--zark-accent-soft)] px-4 py-3 shadow-lg">
           <div className="flex items-center gap-3">
             <Trophy className="h-7 w-7 shrink-0 text-[var(--zark-accent)]" aria-hidden="true" />
@@ -78,7 +80,11 @@ export function TileRummyBoardSurface({
       )}
 
       {/* Top Status Strip: Bag Count + Discard Pile + Cleared 4-Sets + Player Rack Counts */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border-2 border-[var(--zark-border)] bg-[var(--zark-panel-alt)] px-3.5 py-2.5">
+      <div
+        className={`flex flex-wrap items-center justify-between rounded-2xl border-2 border-[var(--zark-border)] bg-[var(--zark-panel-alt)] ${
+          compact ? 'gap-1.5 px-2.5 py-1.5' : 'gap-2.5 px-3.5 py-2.5'
+        }`}
+      >
         <div className="flex flex-wrap items-center gap-2">
           <div className="inline-flex items-center gap-2 rounded-2xl border border-[var(--zark-border-strong)] bg-[var(--zark-panel-solid)] px-3 py-1.5 font-mono text-sm font-black text-[var(--zark-text)]">
             <Layers className="h-4 w-4 shrink-0 text-[var(--zark-accent)]" aria-hidden="true" />
@@ -164,7 +170,11 @@ export function TileRummyBoardSurface({
       </div>
 
       {/* Table Melds Area */}
-      <div className="flex min-h-0 flex-1 flex-col gap-2 rounded-2xl border-2 border-[var(--zark-border)] bg-[var(--zark-panel-alt)]/50 p-3">
+      <div
+        className={`flex min-h-0 flex-1 flex-col gap-2 rounded-2xl border-2 border-[var(--zark-border)] bg-[var(--zark-panel-alt)]/50 ${
+          compact ? 'p-2' : 'p-3'
+        }`}
+      >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="font-display text-sm font-bold uppercase tracking-wider text-[var(--zark-text-muted)]">
             {t.tileRummy.tableMelds} ({tileRummy.melds.length})

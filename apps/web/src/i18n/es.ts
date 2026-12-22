@@ -205,11 +205,6 @@ export const es: TranslationDict = {
       description:
         '5 dados, hasta 3 tiradas, guarda tus favoritos y busca el bonus de +35 en 13 casillas.',
     },
-    'word-agents': {
-      title: 'Agentes de Palabras',
-      description:
-        'Juego por equipos con mapa secreto en móvil, escudo de privacidad y tablero TV 5×5.',
-    },
     'tile-rummy': {
       title: 'Rummikub / Fichas',
       description:
@@ -237,25 +232,9 @@ export const es: TranslationDict = {
       title: 'Mau-Mau / Ocho Loco',
       description: 'Clásico rápido de 32 cartas con mazo y descarte — ideal para reglas caseras.',
     },
-    rummy: {
-      title: 'Rummy / Rommé',
-      description: '110 cartas (2×52 + 6 comodines) con zona amplia para combinaciones.',
-    },
     canasta: {
       title: 'Canasta',
       description: 'Clásico de mesa libre (108 cartas) con combinaciones abiertas y equipos libres.',
-    },
-    skat: {
-      title: 'Skat',
-      description: 'Clásico alemán de bazas de 32 cartas con 10 cartas y 2 en el Skat.',
-    },
-    doppelkopf: {
-      title: 'Doppelkopf',
-      description: 'Baraja doble de 40 cartas (10–As) con recogedor de bazas y marcador.',
-    },
-    wizard: {
-      title: 'Wizard',
-      description: '60 cartas con 4 Magos y 4 Bufones, zona de triunfo y puntuación automática.',
     },
     sandbox: {
       title: 'Mesa libre de cartas',
@@ -305,34 +284,6 @@ export const es: TranslationDict = {
     scoreAction: 'Anotar',
     extraRollHint: 'Tiro extra',
     overwriteConfirm: 'Toca otra vez para sobrescribir',
-  },
-  wordAgents: {
-    redTeam: 'Equipo Rojo',
-    blueTeam: 'Equipo Azul',
-    spymaster: 'Jefe de Espías',
-    operative: 'Operativo',
-    keycardTitle: 'Mapa secreto',
-    privacyHide: 'Ocultar mapa',
-    privacyReveal: 'Ver mapa',
-    clueWordPlaceholder: 'Pista (1 palabra)',
-    clueCountLabel: 'Número',
-    giveClue: 'Dar pista',
-    waitingClue: 'Esperando pista del Jefe...',
-    guessesLeft: 'Intentos',
-    unlimitedGuesses: 'Intentos ilimitados',
-    endTurn: 'Fin turno',
-    tapConfirmReveal: 'Toca otra vez para revelar',
-    tapConfirmHide: 'Toca otra vez para ocultar',
-    outOfTurnClueHint: 'Turno del otro equipo — puedes dar una pista igualmente.',
-    assassinLabel: 'Asesino',
-    neutralLabel: 'Neutral',
-    redWins: '¡Gana el Equipo Rojo!',
-    blueWins: '¡Gana el Equipo Azul!',
-    assassinReason: '¡Apareció el Asesino!',
-    allFoundReason: '¡Todos los agentes encontrados!',
-    teamTurn: 'Equipo activo',
-    chooseTeamRole: 'Equipo y rol',
-    spymasterHint: 'Oculta tu móvil mientras miras el mapa secreto.',
   },
   tileRummy: {
     bagLabel: 'Bolsa',

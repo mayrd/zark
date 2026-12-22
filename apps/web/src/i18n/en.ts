@@ -204,11 +204,6 @@ export const en: TranslationDict = {
       description:
         'Roll 5 dice up to 3 times, hold favorites, and chase the +35 upper bonus across 13 boxes.',
     },
-    'word-agents': {
-      title: 'Word Agents',
-      description:
-        'Team word-clue party game with Spymaster phone keycard, Privacy Shield & giant 5×5 TV grid.',
-    },
     'tile-rummy': {
       title: 'Tile Rummy',
       description:
@@ -236,25 +231,9 @@ export const en: TranslationDict = {
       title: 'Mau-Mau / Crazy Eights',
       description: 'Fast 32-card classic with Draw & Discard zones — house-rules friendly.',
     },
-    rummy: {
-      title: 'Rummy / Rommé',
-      description: '110-card double deck + 6 Jokers with a spacious open melds zone.',
-    },
     canasta: {
       title: 'Canasta',
       description: '108-card free-table classic with open melds and free team choice.',
-    },
-    skat: {
-      title: 'Skat',
-      description: '32-card German trick-taking classic with 10-card hands & 2-card Skat blind.',
-    },
-    doppelkopf: {
-      title: 'Doppelkopf',
-      description: '40-card double deck (10–Ace) with trick sweeper and round scoreboard.',
-    },
-    wizard: {
-      title: 'Wizard / Oh Hell',
-      description: '60-card deck with 4 Wizards & 4 Jesters, Trump zone & auto bid scoring.',
     },
     sandbox: {
       title: 'Freeplay Card Table',
@@ -304,34 +283,6 @@ export const en: TranslationDict = {
     scoreAction: 'Score',
     extraRollHint: 'Extra roll',
     overwriteConfirm: 'Tap again to overwrite',
-  },
-  wordAgents: {
-    redTeam: 'Red Team',
-    blueTeam: 'Blue Team',
-    spymaster: 'Spymaster',
-    operative: 'Operative',
-    keycardTitle: 'Spymaster Keycard',
-    privacyHide: 'Hide Key',
-    privacyReveal: 'Reveal Key',
-    clueWordPlaceholder: '1-word clue',
-    clueCountLabel: 'Count',
-    giveClue: 'Give Clue',
-    waitingClue: 'Waiting for Spymaster clue...',
-    guessesLeft: 'Guesses left',
-    unlimitedGuesses: 'Unlimited guesses',
-    endTurn: 'End Turn',
-    tapConfirmReveal: 'Tap again to reveal',
-    tapConfirmHide: 'Tap again to hide',
-    outOfTurnClueHint: "Other team's turn — you can still post a clue anytime.",
-    assassinLabel: 'Assassin',
-    neutralLabel: 'Neutral',
-    redWins: 'Red Team Wins!',
-    blueWins: 'Blue Team Wins!',
-    assassinReason: 'Assassin was revealed!',
-    allFoundReason: 'All team agents found!',
-    teamTurn: 'Active Team',
-    chooseTeamRole: 'Team & Role',
-    spymasterHint: 'Shield your phone while viewing the keycard.',
   },
   tileRummy: {
     bagLabel: 'Bag',

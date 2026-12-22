@@ -475,3 +475,38 @@
     animation: none;
   }
 }
+
+/* Container-fitted 4x3 Skyjo grid & card typography for single-viewport phones and tablets */
+.skyjo-grid-stage {
+  container-type: size;
+}
+
+.skyjo-grid-box {
+  width: min(100cqw, calc(100cqh * 1.0667), 520px);
+  height: min(100cqh, calc(100cqw * 0.9375), 488px);
+}
+
+.skyjo-grid-box-compact {
+  width: min(100cqw, calc(100cqh * 1.0667), 520px);
+  height: min(100cqh, calc(100cqw * 0.9375), 488px);
+}
+
+.skyjo-card-fill {
+  container-type: size;
+}
+
+.skyjo-card-fill-main {
+  font-size: clamp(1.1rem, 36cqh, 2.35rem);
+  line-height: 1;
+}
+
+.skyjo-card-fill-corner {
+  font-size: clamp(0.6rem, 13cqh, 0.8rem);
+  line-height: 1;
+}
+
+@container (max-height: 68px) {
+  .skyjo-card-fill-corner {
+    display: none;
+  }
+}

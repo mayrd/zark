@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { io, type Socket } from 'socket.io-client';
 import {
   SEAT_ACCENTS,
+  ZARK_VERSION,
+  compactRoomCode,
   normalizeAvatarId,
   normalizeRoomCode,
   type CardBackStyle,
@@ -30,8 +32,6 @@ import {
   type TrainPlayerColor,
   type TrainRouteLength,
   type TvDisplayUpdatePayload,
-  type WordAgentsPlayerRole,
-  type WordAgentsTeam,
   type YahtzeeCategory,
 } from '@zark/shared';
 
@@ -73,9 +73,23 @@ function saveRoomSession(session: StoredSession): void {
 
 function loadRoomSession(code: string): StoredSession | null {
   try {
-    const raw = window.localStorage.getItem(`${SESSION_KEY_PREFIX}${normalizeRoomCode(code)}`);
-    if (!raw) return null;
-    return JSON.parse(raw) as StoredSession;
+    const normalized = normalizeRoomCode(code);
+    const raw = window.localStorage.getItem(`${SESSION_KEY_PREFIX}${normalized}`);
+    if (raw) {
+      return JSON.parse(raw) as StoredSession;
+    }
+    const targetCompact = compactRoomCode(normalized);
+    if (targetCompact.length < 3) return null;
+    for (let i = 0; i < window.localStorage.length; i++) {
+      const key = window.localStorage.key(i);
+      if (!key || !key.startsWith(SESSION_KEY_PREFIX)) continue;
+      const storedCode = key.slice(SESSION_KEY_PREFIX.length);
+      if (compactRoomCode(storedCode) === targetCompact) {
+        const matched = window.localStorage.getItem(key);
+        return matched ? (JSON.parse(matched) as StoredSession) : null;
+      }
+    }
+    return null;
   } catch {
     return null;
   }
@@ -257,6 +271,30 @@ export function useZarkRoom() {
       if (!res.ok) return;
       const data = (await res.json()) as HealthResponse;
       setHealth(data);
+      if (import.meta.env.PROD && data.version && data.version !== ZARK_VERSION) {
+        const reloadKey = 'zark.reloadedForVersion';
+        try {
+          if (window.sessionStorage.getItem(reloadKey) !== data.version) {
+            window.sessionStorage.setItem(reloadKey, data.version);
+            if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+              void navigator.serviceWorker
+                .getRegistrations()
+                .then((regs) =>
+                  Promise.allSettled(
+                    regs.map((reg) => reg.update().then(() => reg.unregister())),
+                  ),
+                )
+                .finally(() => {
+                  window.location.reload();
+                });
+            } else {
+              window.location.reload();
+            }
+          }
+        } catch {
+          // Ignore storage errors
+        }
+      }
     } catch {
       // Ignore transient network errors
     }
@@ -597,6 +635,38 @@ export function useZarkRoom() {
     sendPing,
   ]);
 
+  const requestTabletopSync = useCallback(() => {
+    const socket = socketRef.current;
+    if (!socket || !socket.connected) return;
+    socket.emit('tabletop:sync', () => {
+      // State arrives on the tabletop:state listener
+    });
+  }, []);
+
+  useEffect(() => {
+    if (connState !== 'connected' || !room) return;
+
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        requestTabletopSync();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+
+    if (room.phase === 'tabletop' && !tabletop) {
+      requestTabletopSync();
+      const retryId = window.setInterval(requestTabletopSync, 1500);
+      return () => {
+        window.clearInterval(retryId);
+        document.removeEventListener('visibilitychange', onVisibilityChange);
+      };
+    }
+
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
+  }, [connState, requestTabletopSync, room, tabletop]);
+
   const createRoom = useCallback(
     (opts: {
       role: DeviceRole;
@@ -659,7 +729,7 @@ export function useZarkRoom() {
         return;
       }
       const normalized = normalizeRoomCode(opts.code);
-      if (!normalized) {
+      if (!normalized || compactRoomCode(normalized).length < 3) {
         setErrorCode('INVALID_CODE');
         return;
       }
@@ -1107,35 +1177,6 @@ export function useZarkRoom() {
     [handleTabletopAck],
   );
 
-  const setWordAgentsRole = useCallback(
-    (team?: WordAgentsTeam, nextRole?: WordAgentsPlayerRole) => {
-      socketRef.current?.emit(
-        'word_agents:set_role',
-        { team, role: nextRole },
-        handleTabletopAck,
-      );
-    },
-    [handleTabletopAck],
-  );
-
-  const giveWordAgentsClue = useCallback(
-    (word: string, count: number) => {
-      socketRef.current?.emit('word_agents:give_clue', { word, count }, handleTabletopAck);
-    },
-    [handleTabletopAck],
-  );
-
-  const revealWordAgentsCard = useCallback(
-    (cardId: string) => {
-      socketRef.current?.emit('word_agents:reveal_card', { cardId }, handleTabletopAck);
-    },
-    [handleTabletopAck],
-  );
-
-  const endWordAgentsTurn = useCallback(() => {
-    socketRef.current?.emit('word_agents:end_turn', handleTabletopAck);
-  }, [handleTabletopAck]);
-
   const drawTileRummyTile = useCallback(() => {
     socketRef.current?.emit('tile_rummy:draw_tile', handleTabletopAck);
   }, [handleTabletopAck]);
@@ -1427,7 +1468,6 @@ export function useZarkRoom() {
       (tabletop.activeGameId !== 'sandbox' ||
         tabletop.ludo !== null ||
         tabletop.yahtzee !== null ||
-        tabletop.wordAgents !== null ||
         tabletop.tileRummy !== null ||
         tabletop.skyjo !== null ||
         tabletop.ticketToRide !== null ||
@@ -1516,10 +1556,6 @@ export function useZarkRoom() {
     moveLudoPawn,
     dragLudoPawn,
     scoreYahtzeeCategory,
-    setWordAgentsRole,
-    giveWordAgentsClue,
-    revealWordAgentsCard,
-    endWordAgentsTurn,
     drawTileRummyTile,
     discardTileRummyTile,
     drawTileRummyDiscard,

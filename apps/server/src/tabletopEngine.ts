@@ -17,8 +17,6 @@ import {
   type TeamId,
   type TrainPlayerColor,
   type TrainRouteLength,
-  type WordAgentsPlayerRole,
-  type WordAgentsTeam,
   type YahtzeeCategory,
 } from '@zark/shared';
 import { DiceEngine, LudoEngine } from './boardEngine.js';
@@ -38,7 +36,6 @@ import {
 import { SkyjoEngine } from './engines/skyjoEngine.js';
 import { TicketToRideEngine } from './engines/ticketToRideEngine.js';
 import { TileRummyEngine } from './engines/tileRummyEngine.js';
-import { WordAgentsEngine } from './engines/wordAgentsEngine.js';
 import { YahtzeeEngine } from './engines/yahtzeeEngine.js';
 
 export type { InternalCard, PersistedTabletopState };
@@ -66,7 +63,6 @@ export class TabletopEngine {
   private diceEngine = new DiceEngine();
   private ludoEngine: LudoEngine | null = null;
   private yahtzeeEngine: YahtzeeEngine | null = null;
-  private wordAgentsEngine: WordAgentsEngine | null = null;
   private tileRummyEngine: TileRummyEngine | null = null;
   private skyjoEngine: SkyjoEngine | null = null;
   private ticketToRideEngine: TicketToRideEngine | null = null;
@@ -102,9 +98,6 @@ export class TabletopEngine {
       this.diceEngine = new DiceEngine(persisted.dice);
       this.ludoEngine = persisted.ludo ? new LudoEngine(persisted.ludo) : null;
       this.yahtzeeEngine = persisted.yahtzee ? new YahtzeeEngine(persisted.yahtzee) : null;
-      this.wordAgentsEngine = persisted.wordAgents
-        ? new WordAgentsEngine(persisted.wordAgents)
-        : null;
       this.tileRummyEngine = persisted.tileRummy ? new TileRummyEngine(persisted.tileRummy) : null;
       this.skyjoEngine = persisted.skyjo ? new SkyjoEngine(persisted.skyjo) : null;
       this.ticketToRideEngine = persisted.ticketToRide
@@ -127,7 +120,6 @@ export class TabletopEngine {
       this.cards.size > 0 ||
         this.ludoEngine ||
         this.yahtzeeEngine ||
-        this.wordAgentsEngine ||
         this.tileRummyEngine ||
         this.skyjoEngine ||
         this.ticketToRideEngine,
@@ -161,10 +153,6 @@ export class TabletopEngine {
     return this.yahtzeeEngine?.getWinnerInfo() ?? null;
   }
 
-  getWordAgentsWinnerInfo() {
-    return this.wordAgentsEngine?.getWinnerInfo() ?? null;
-  }
-
   getTileRummyWinnerInfo() {
     return this.tileRummyEngine?.getWinnerInfo() ?? null;
   }
@@ -189,7 +177,6 @@ export class TabletopEngine {
   ): void {
     const pack = getGamePack(gameId, this.extraPacks);
     const resetMatch = options.resetMatchState ?? true;
-    const locale = options.locale ?? 'en';
 
     this.activeGameId = pack.id;
     this.holdemStage = 'preflop';
@@ -234,7 +221,6 @@ export class TabletopEngine {
     // Clear alternate mode engines before setting up the chosen pack
     this.ludoEngine = null;
     this.yahtzeeEngine = null;
-    this.wordAgentsEngine = null;
     this.tileRummyEngine = null;
     this.skyjoEngine = null;
     this.ticketToRideEngine = null;
@@ -261,17 +247,6 @@ export class TabletopEngine {
       this.diceEngine.setCount(5);
       this.diceEngine.clearActiveRoll();
       this.turnPlayerId = this.yahtzeeEngine.getCurrentPlayerId();
-      this.updatedAt = Date.now();
-      return;
-    }
-
-    // Word Agents party game setup
-    if (pack.modules.mode === 'word-agents') {
-      this.cards.clear();
-      this.wordAgentsEngine = new WordAgentsEngine();
-      this.wordAgentsEngine.setup(seatedPlayerIds, locale);
-      this.diceEngine.clearActiveRoll();
-      this.turnPlayerId = null;
       this.updatedAt = Date.now();
       return;
     }
@@ -316,7 +291,7 @@ export class TabletopEngine {
     const backStyle: CardBackStyle =
       pack.id === 'color-match'
         ? 'crimson'
-        : pack.id === 'wizard' || pack.id === 'canasta'
+        : pack.deckPreset === 'wizard-60' || pack.id === 'canasta'
           ? 'cobalt'
           : 'obsidian';
 
@@ -422,7 +397,7 @@ export class TabletopEngine {
     }
     this.setupGame(this.activeGameId, seatedPlayerIds, {
       resetMatchState: false,
-      locale: locale ?? this.wordAgentsEngine?.serialize().locale ?? 'en',
+      locale: locale ?? 'en',
     });
   }
 
@@ -446,9 +421,6 @@ export class TabletopEngine {
     if (this.yahtzeeEngine) {
       this.yahtzeeEngine.ensurePlayer(playerId);
       this.turnPlayerId = this.yahtzeeEngine.getCurrentPlayerId();
-    }
-    if (this.wordAgentsEngine) {
-      this.wordAgentsEngine.ensurePlayer(playerId);
     }
     if (this.tileRummyEngine) {
       this.tileRummyEngine.ensurePlayer(playerId);
@@ -737,10 +709,6 @@ export class TabletopEngine {
     if (this.yahtzeeEngine) {
       this.yahtzeeEngine.handlePlayerRemoved(departingPlayerId, seatedOrderAfter);
       this.turnPlayerId = this.yahtzeeEngine.getCurrentPlayerId();
-      changed = true;
-    }
-    if (this.wordAgentsEngine) {
-      this.wordAgentsEngine.handlePlayerRemoved(departingPlayerId);
       changed = true;
     }
     if (this.tileRummyEngine) {
@@ -1491,42 +1459,6 @@ export class TabletopEngine {
     return { ok: true };
   }
 
-  setWordAgentsRole(
-    targetPlayerId: string,
-    team?: WordAgentsTeam,
-    role?: WordAgentsPlayerRole,
-  ): TabletopActionResponse {
-    if (!this.wordAgentsEngine) return { ok: false, error: 'INVALID_MOVE' };
-    const res = this.wordAgentsEngine.setPlayerRole(targetPlayerId, team, role);
-    if (res.ok) this.updatedAt = Date.now();
-    return res;
-  }
-
-  giveWordAgentsClue(
-    actorPlayerId: string | null,
-    word: string,
-    count: number,
-  ): TabletopActionResponse {
-    if (!this.wordAgentsEngine) return { ok: false, error: 'INVALID_MOVE' };
-    const res = this.wordAgentsEngine.giveClue(actorPlayerId, word, count);
-    if (res.ok) this.updatedAt = Date.now();
-    return res;
-  }
-
-  revealWordAgentsCard(cardId: string, actorPlayerId: string | null): TabletopActionResponse {
-    if (!this.wordAgentsEngine) return { ok: false, error: 'INVALID_MOVE' };
-    const res = this.wordAgentsEngine.revealCard(cardId, actorPlayerId);
-    if (res.ok) this.updatedAt = Date.now();
-    return res;
-  }
-
-  endWordAgentsTurn(): TabletopActionResponse {
-    if (!this.wordAgentsEngine) return { ok: false, error: 'INVALID_MOVE' };
-    const res = this.wordAgentsEngine.endTurn();
-    if (res.ok) this.updatedAt = Date.now();
-    return res;
-  }
-
   drawTileRummyTile(actorPlayerId: string | null): TabletopActionResponse {
     if (!this.tileRummyEngine) return { ok: false, error: 'INVALID_MOVE' };
     const res = this.tileRummyEngine.drawTile(actorPlayerId);
@@ -1863,9 +1795,6 @@ export class TabletopEngine {
           ? this.ludoEngine.project(this.turnPlayerId, this.diceEngine.getActiveRollValue())
           : null,
         yahtzee: this.yahtzeeEngine ? this.yahtzeeEngine.project() : null,
-        wordAgents: this.wordAgentsEngine
-          ? this.wordAgentsEngine.projectForClient(role, viewerPlayerId)
-          : null,
         tileRummy: this.tileRummyEngine
           ? this.tileRummyEngine.projectForClient(role, viewerPlayerId)
           : null,
@@ -1905,7 +1834,6 @@ export class TabletopEngine {
       dice: this.diceEngine.serialize(),
       ludo: this.ludoEngine ? this.ludoEngine.project(this.turnPlayerId, null) : null,
       yahtzee: this.yahtzeeEngine ? this.yahtzeeEngine.serialize() : null,
-      wordAgents: this.wordAgentsEngine ? this.wordAgentsEngine.serialize() : null,
       tileRummy: this.tileRummyEngine ? this.tileRummyEngine.serialize() : null,
       skyjo: this.skyjoEngine ? this.skyjoEngine.serialize() : null,
       ticketToRide: this.ticketToRideEngine ? this.ticketToRideEngine.serialize() : null,

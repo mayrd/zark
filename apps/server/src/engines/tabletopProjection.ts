@@ -16,13 +16,11 @@ import type {
   TeamId,
   TicketToRideState,
   TileRummyState,
-  WordAgentsState,
   YahtzeeState,
 } from '@zark/shared';
 import type { PersistedSkyjoState } from './skyjoEngine.js';
 import type { PersistedTicketToRideState } from './ticketToRideEngine.js';
 import type { PersistedTileRummyState } from './tileRummyEngine.js';
-import type { PersistedWordAgentsState } from './wordAgentsEngine.js';
 import type { PersistedYahtzeeState } from './yahtzeeEngine.js';
 
 export interface InternalCard {
@@ -63,7 +61,6 @@ export interface PersistedTabletopState {
   dice?: DiceState;
   ludo?: LudoBoardState | null;
   yahtzee?: PersistedYahtzeeState | null;
-  wordAgents?: PersistedWordAgentsState | null;
   tileRummy?: PersistedTileRummyState | null;
   skyjo?: PersistedSkyjoState | null;
   ticketToRide?: PersistedTicketToRideState | null;
@@ -91,7 +88,6 @@ export interface TabletopProjectionInput {
   dice: DiceState;
   ludo: LudoBoardState | null;
   yahtzee: YahtzeeState | null;
-  wordAgents: WordAgentsState | null;
   tileRummy: TileRummyState | null;
   skyjo: SkyjoState | null;
   ticketToRide: TicketToRideState | null;
@@ -183,7 +179,6 @@ export function projectTabletopForClient(
     dice: state.dice,
     ludo: state.ludo,
     yahtzee: state.yahtzee,
-    wordAgents: state.wordAgents,
     tileRummy: state.tileRummy,
     skyjo: state.skyjo,
     ticketToRide: state.ticketToRide,
@@ -210,7 +205,6 @@ export interface TabletopSerializeInput {
   dice: DiceState;
   ludo: LudoBoardState | null;
   yahtzee: PersistedYahtzeeState | null;
-  wordAgents: PersistedWordAgentsState | null;
   tileRummy: PersistedTileRummyState | null;
   skyjo: PersistedSkyjoState | null;
   ticketToRide: PersistedTicketToRideState | null;
@@ -239,7 +233,6 @@ export function serializeTabletopState(state: TabletopSerializeInput): Persisted
     dice: state.dice,
     ludo: state.ludo,
     yahtzee: state.yahtzee,
-    wordAgents: state.wordAgents,
     tileRummy: state.tileRummy,
     skyjo: state.skyjo,
     ticketToRide: state.ticketToRide,

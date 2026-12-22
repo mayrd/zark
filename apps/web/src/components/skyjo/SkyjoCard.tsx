@@ -2,7 +2,7 @@ interface SkyjoCardProps {
   value: number | null;
   faceUp: boolean;
   cleared?: boolean;
-  size?: 'xs' | 'sm' | 'md' | 'lg';
+  size?: 'xxs' | 'xs' | 'sm' | 'md' | 'lg' | 'fill';
   highlighted?: boolean;
   disabled?: boolean;
   ariaLabel?: string;
@@ -68,6 +68,11 @@ function getValuePalette(value: number): {
 const SIZE_CLASSES: Readonly<
   Record<NonNullable<SkyjoCardProps['size']>, { box: string; main: string; corner: string }>
 > = {
+  xxs: {
+    box: 'h-8 w-7 sm:h-11 sm:w-9 rounded-md sm:rounded-lg border border-b-2',
+    main: 'text-sm sm:text-base leading-none',
+    corner: 'hidden',
+  },
   xs: {
     box: 'h-11 w-9 rounded-lg border border-b-2',
     main: 'text-base leading-none',
@@ -87,6 +92,11 @@ const SIZE_CLASSES: Readonly<
     box: 'aspect-[4/5] w-full min-h-[92px] min-w-[68px] px-2 py-2 rounded-2xl border-2 border-b-4',
     main: 'text-4xl leading-none',
     corner: 'text-xs leading-none',
+  },
+  fill: {
+    box: 'skyjo-card-fill h-full w-full min-h-[48px] min-w-[48px] px-1 py-1 rounded-xl sm:rounded-2xl border-2 border-b-[3px] sm:border-b-4',
+    main: 'skyjo-card-fill-main',
+    corner: 'skyjo-card-fill-corner',
   },
 };
 

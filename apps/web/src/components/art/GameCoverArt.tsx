@@ -91,44 +91,6 @@ export function GameCoverArt({ gameId, className = 'h-32 w-full' }: GameCoverArt
         </svg>
       );
 
-    case 'word-agents':
-      return (
-        <svg viewBox="0 0 320 140" className={className} aria-hidden="true" preserveAspectRatio="xMidYMid slice">
-          <defs>
-            <linearGradient id="waBg" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0%" stopColor="#0c4a6e" />
-              <stop offset="55%" stopColor="#1e3a8a" />
-              <stop offset="100%" stopColor="#0f172a" />
-            </linearGradient>
-          </defs>
-          <rect width="320" height="140" fill="url(#waBg)" />
-          {/* 3x2 mini spy keycard grid */}
-          {[
-            { x: 64, y: 26, fill: '#e11d48', txt: 'FOX' },
-            { x: 132, y: 26, fill: '#f5f0e1', txt: 'KEY', dark: true },
-            { x: 200, y: 26, fill: '#0284c7', txt: 'SKY' },
-            { x: 64, y: 74, fill: '#0284c7', txt: 'OAK' },
-            { x: 132, y: 74, fill: '#18181b', txt: '☠' },
-            { x: 200, y: 74, fill: '#e11d48', txt: 'SUN' },
-          ].map((c, idx) => (
-            <g key={idx} transform={`translate(${c.x}, ${c.y})`}>
-              <rect width="60" height="38" rx="8" fill={c.fill} stroke="rgba(255,255,255,0.55)" strokeWidth="2" />
-              <text
-                x="30"
-                y="24"
-                textAnchor="middle"
-                fill={c.dark ? '#1c1917' : '#ffffff'}
-                fontSize={c.txt === '☠' ? '20' : '12'}
-                fontWeight="900"
-                fontFamily="Fredoka, sans-serif"
-              >
-                {c.txt}
-              </text>
-            </g>
-          ))}
-        </svg>
-      );
-
     case 'tile-rummy':
       return (
         <svg viewBox="0 0 320 140" className={className} aria-hidden="true" preserveAspectRatio="xMidYMid slice">
@@ -307,37 +269,6 @@ export function GameCoverArt({ gameId, className = 'h-32 w-full' }: GameCoverArt
         </svg>
       );
 
-    case 'wizard':
-      return (
-        <svg viewBox="0 0 320 140" className={className} aria-hidden="true" preserveAspectRatio="xMidYMid slice">
-          <defs>
-            <linearGradient id="wizBg" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0%" stopColor="#312e81" />
-              <stop offset="55%" stopColor="#5b21b6" />
-              <stop offset="100%" stopColor="#1e1b4b" />
-            </linearGradient>
-          </defs>
-          <rect width="320" height="140" fill="url(#wizBg)" />
-          {/* Twinkling Stars */}
-          {[
-            [45, 28, 3],
-            [92, 42, 2.5],
-            [250, 26, 3.5],
-            [280, 62, 2.5],
-            [58, 102, 2.5],
-          ].map(([cx, cy, r], i) => (
-            <circle key={i} cx={cx} cy={cy} r={r} fill="#fde68a" />
-          ))}
-          {/* Wizard Hat */}
-          <path d="M110 96 L156 18 L194 96 Z" fill="#4338ca" stroke="#fbbf24" strokeWidth="3" strokeLinejoin="round" />
-          <ellipse cx="152" cy="98" rx="64" ry="15" fill="#3730a3" stroke="#fbbf24" strokeWidth="3" />
-          <path d="M133 78 Q154 84 176 78" fill="none" stroke="#fbbf24" strokeWidth="5" strokeLinecap="round" />
-          {/* Glowing Crystal Orb */}
-          <circle cx="228" cy="86" r="24" fill="#38bdf8" stroke="#bae6fd" strokeWidth="3" />
-          <circle cx="220" cy="78" r="7" fill="#ffffff" opacity="0.65" />
-        </svg>
-      );
-
     case 'mau-mau':
       return (
         <svg viewBox="0 0 320 140" className={className} aria-hidden="true" preserveAspectRatio="xMidYMid slice">
@@ -362,35 +293,6 @@ export function GameCoverArt({ gameId, className = 'h-32 w-full' }: GameCoverArt
             <rect width="62" height="90" rx="10" fill="#fffdf7" stroke="#fed7aa" strokeWidth="2.5" />
             <text x="12" y="24" fill="#0284c7" fontSize="18" fontWeight="900">8</text>
             <text x="31" y="62" textAnchor="middle" fill="#0284c7" fontSize="34">♦</text>
-          </g>
-        </svg>
-      );
-
-    case 'rummy':
-      return (
-        <svg viewBox="0 0 320 140" className={className} aria-hidden="true" preserveAspectRatio="xMidYMid slice">
-          <defs>
-            <linearGradient id="rumBg" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0%" stopColor="#0f766e" />
-              <stop offset="100%" stopColor="#0e7490" />
-            </linearGradient>
-          </defs>
-          <rect width="320" height="140" fill="url(#rumBg)" />
-          {/* Meld Run: 7-8-9 + Golden Joker */}
-          {[
-            { x: 56, rank: '7', suit: '♥', color: '#dc2626' },
-            { x: 112, rank: '8', suit: '♥', color: '#dc2626' },
-            { x: 168, rank: '9', suit: '♥', color: '#dc2626' },
-          ].map((c) => (
-            <g key={c.rank} transform={`translate(${c.x}, 24)`}>
-              <rect width="58" height="86" rx="9" fill="#fffdf7" stroke="#cbd5e1" strokeWidth="2.5" />
-              <text x="11" y="22" fill={c.color} fontSize="16" fontWeight="900">{c.rank}</text>
-              <text x="29" y="58" textAnchor="middle" fill={c.color} fontSize="30">{c.suit}</text>
-            </g>
-          ))}
-          <g transform="translate(222, 18) rotate(8)">
-            <rect width="58" height="86" rx="9" fill="#fbbf24" stroke="#fffbeb" strokeWidth="3" />
-            <text x="29" y="54" textAnchor="middle" fill="#78350f" fontSize="32" fontWeight="900">★</text>
           </g>
         </svg>
       );
@@ -429,61 +331,6 @@ export function GameCoverArt({ gameId, className = 'h-32 w-full' }: GameCoverArt
           <text x="160" y="121" textAnchor="middle" fill="#fde68a" fontSize="12" fontWeight="900" fontFamily="Fredoka, sans-serif">
             7+ · TEAM · 500 PTS
           </text>
-        </svg>
-      );
-
-    case 'skat':
-      return (
-        <svg viewBox="0 0 320 140" className={className} aria-hidden="true" preserveAspectRatio="xMidYMid slice">
-          <defs>
-            <linearGradient id="skatBg" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0%" stopColor="#78350f" />
-              <stop offset="100%" stopColor="#14532d" />
-            </linearGradient>
-          </defs>
-          <rect width="320" height="140" fill="url(#skatBg)" />
-          {/* Four Jacks Fan */}
-          {[
-            { x: 76, rot: -15, suit: '♣', color: '#0f172a' },
-            { x: 118, rot: -5, suit: '♠', color: '#0f172a' },
-            { x: 160, rot: 5, suit: '♥', color: '#dc2626' },
-            { x: 202, rot: 15, suit: '♦', color: '#dc2626' },
-          ].map((c, idx) => (
-            <g key={idx} transform={`translate(${c.x}, 22) rotate(${c.rot})`}>
-              <rect width="56" height="84" rx="9" fill="#fffdf7" stroke="#fbbf24" strokeWidth="2.5" />
-              <text x="10" y="21" fill={c.color} fontSize="15" fontWeight="900">J</text>
-              <text x="28" y="56" textAnchor="middle" fill={c.color} fontSize="28">{c.suit}</text>
-            </g>
-          ))}
-        </svg>
-      );
-
-    case 'doppelkopf':
-      return (
-        <svg viewBox="0 0 320 140" className={className} aria-hidden="true" preserveAspectRatio="xMidYMid slice">
-          <defs>
-            <linearGradient id="dokoBg" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0%" stopColor="#881337" />
-              <stop offset="100%" stopColor="#4c1d95" />
-            </linearGradient>
-          </defs>
-          <rect width="320" height="140" fill="url(#dokoBg)" />
-          {/* Twin Queens & Heart 10 */}
-          <g transform="translate(84, 22) rotate(-12)">
-            <rect width="60" height="88" rx="9" fill="#fffdf7" stroke="#fde68a" strokeWidth="2.5" />
-            <text x="11" y="22" fill="#0f172a" fontSize="16" fontWeight="900">Q</text>
-            <text x="30" y="60" textAnchor="middle" fill="#0f172a" fontSize="32">♣</text>
-          </g>
-          <g transform="translate(132, 16)">
-            <rect width="60" height="88" rx="9" fill="#fffdf7" stroke="#fbbf24" strokeWidth="3" />
-            <text x="9" y="22" fill="#dc2626" fontSize="16" fontWeight="900">10</text>
-            <text x="30" y="60" textAnchor="middle" fill="#dc2626" fontSize="32">♥</text>
-          </g>
-          <g transform="translate(182, 22) rotate(12)">
-            <rect width="60" height="88" rx="9" fill="#fffdf7" stroke="#fde68a" strokeWidth="2.5" />
-            <text x="11" y="22" fill="#0f172a" fontSize="16" fontWeight="900">Q</text>
-            <text x="30" y="60" textAnchor="middle" fill="#0f172a" fontSize="32">♣</text>
-          </g>
         </svg>
       );
 

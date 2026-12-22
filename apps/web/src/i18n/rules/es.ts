@@ -26,18 +26,6 @@ export const rulesEs: Record<BuiltInGamePackId, GameRulesCopy> = {
     controlsTable: 'Dados grandes y marcador completo para jugar en el mismo dispositivo.',
     controlsTv: 'La TV muestra dados gigantes y las tablas de puntuación en tiempo real.',
   },
-  'word-agents': {
-    summary: 'Dos equipos buscan sus palabras secretas antes que el rival — ¡sin tocar al Asesino!',
-    steps: [
-      'Una persona por equipo es el Jefe de Espías (ve el mapa de colores secreto en su móvil).',
-      'El Jefe activo da una pista de 1 palabra y un número (ej. OCÉANO · 2).',
-      'Los Operativos tocan las cartas en el tablero (hasta número + 1 intentos).',
-      'Si tocan al Asesino pierden al instante. Neutrales o rivales terminan el turno.',
-    ],
-    controlsPhone: 'Elige equipo y rol. Los Jefes usan el escudo de privacidad y envían pistas; los Operativos confirman con 2 toques.',
-    controlsTable: 'Cuadrícula pública 5×5 con confirmación de 2 toques; los roles ocultos siguen secretos.',
-    controlsTv: 'La TV muestra la cuadrícula gigante 5×5 y la pista actual mientras el mapa queda secreto en móviles.',
-  },
   'tile-rummy': {
     summary: 'Forma escaleras y grupos con fichas de colores y vacía tu atril primero.',
     steps: [
@@ -110,17 +98,6 @@ export const rulesEs: Record<BuiltInGamePackId, GameRulesCopy> = {
     controlsTable: 'Arrastra libremente o cambia el turno desde la mesa.',
     controlsTv: 'Vista limpia con la carta de descarte y el turno actual.',
   },
-  rummy: {
-    summary: 'Crea tríos y escaleras con 110 cartas (2×52 + 6 comodines) en la zona abierta.',
-    steps: [
-      'Roba del mazo o recoge la carta superior del descarte.',
-      'Coloca tríos o escaleras en la zona de Combinaciones.',
-      'Descarta una carta para terminar tu turno.',
-    ],
-    controlsPhone: 'Ordena tus 13 cartas, selecciona varias para bajarlas juntas o activa 2 filas.',
-    controlsTable: 'Zona amplia para organizar todas las combinaciones.',
-    controlsTv: 'Vista panorámica de las combinaciones mientras las manos siguen secretas.',
-  },
   canasta: {
     summary: 'Canasta de mesa libre (108 cartas: 2×52 + 4 comodines) con mano secreta, combinaciones abiertas y equipos libres.',
     steps: [
@@ -131,39 +108,6 @@ export const rulesEs: Record<BuiltInGamePackId, GameRulesCopy> = {
     controlsPhone: 'Selecciona cartas para bajarlas a la zona abierta y usa Pila para recoger todo el descarte.',
     controlsTable: 'Zona abierta para colocar y reorganizar combinaciones libremente junto al mazo y descarte.',
     controlsTv: 'Muestra insignias de equipo, cartas en mano, pila de descarte y todas las combinaciones abiertas.',
-  },
-  skat: {
-    summary: 'Clásico juego alemán de bazas de 32 cartas con 10 en mano y 2 en el Skat.',
-    steps: [
-      'Se reparten 10 cartas a cada jugador y 2 boca abajo en el Skat.',
-      'Juega una carta por turno en la baza central.',
-      'Recoge la baza con el botón Asignar baza.',
-    ],
-    controlsPhone: 'Protege tus cartas, desliza para jugar y sigue puntos en el marcador.',
-    controlsTable: 'Muestra el Skat, la baza y el selector rápido de ganador.',
-    controlsTv: 'Muestra la baza actual y el conteo de bazas con claridad.',
-  },
-  doppelkopf: {
-    summary: 'Juego de bazas para 4 jugadores con baraja doble de 40 cartas (10–As).',
-    steps: [
-      'Cada uno de los 4 jugadores recibe 10 cartas.',
-      'Juega una carta al centro en cada baza.',
-      'Recoge la baza y anota puntos en el marcador.',
-    ],
-    controlsPhone: 'Juega desde tu mano privada y usa TV y Mesa para recoger bazas.',
-    controlsTable: 'Zona de baza central con selector rápido y marcador.',
-    controlsTv: 'Vista clara y grande de las cartas de la baza actual.',
-  },
-  wizard: {
-    summary: 'Acierta cuántas bazas ganarás en cada ronda con 4 Magos, 4 Bufones y Triunfo.',
-    steps: [
-      'Ronda 1 reparte 1 carta, ronda 2 reparte 2, y así sucesivamente.',
-      'Anota tu apuesta antes de jugar en la pastilla de tu mano o en el marcador.',
-      'Exacto: +20 + 10/baza · Fallo: -10 por cada baza de diferencia.',
-    ],
-    controlsPhone: 'Ajusta tu apuesta en la barra de mano y sigue tus bazas.',
-    controlsTable: 'Muestra el triunfo, la baza y el cálculo automático de puntos.',
-    controlsTv: 'Muestra el marcador gigante de solo lectura desde cualquier móvil.',
   },
   sandbox: {
     summary: 'Mesa abierta de cartas (52/32) con arrastre libre, dados y marcador.',

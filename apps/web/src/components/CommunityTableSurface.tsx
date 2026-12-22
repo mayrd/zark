@@ -532,7 +532,6 @@ export function CommunityTableSurface({
     if (
       snap.gameId === 'color-match' ||
       snap.gameId === 'mau-mau' ||
-      snap.gameId === 'rummy' ||
       snap.gameId === 'canasta'
     ) {
       const prevPlayerIds = Object.keys(prev.handCounts);

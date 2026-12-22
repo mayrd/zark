@@ -34,7 +34,6 @@ from tests.e2e.harness.zark_flows import (
     create_phones_only_room,
     extract_room_code,
     find_scale_trigger,
-    increment_wizard_bid,
     join_room_manually,
     join_room_via_url,
     launch_game,
@@ -441,7 +440,7 @@ class TestTier1AreaBCenterScreenUX(ZarkE2ETestCase):
         p1 = self.open_device("phone_portrait", label="p1-hud")
         join_room_via_url(p1.page, self.base_url, code, "Emma")
 
-        launch_game(tv.page, "wizard")
+        launch_game(tv.page, "color-match")
         time.sleep(0.4)
 
         # With only 1 player seated (south edge), E/W rails are empty and MUST collapse (F10)
@@ -469,15 +468,15 @@ class TestTier1AreaBCenterScreenUX(ZarkE2ETestCase):
             f"Empty East/West rails should collapse in active Center Screen gameplay (F10): {felt_ratio}",
         )
 
-        # 10-foot HUD: set a Wizard bid & score and confirm visible on Center Screen seat pill
+        # 10-foot HUD: add +10 score and confirm visible on Center Screen seat pill
         dlg = open_scoreboard(tv.page)
-        increment_wizard_bid(tv.page, dlg)
+        dlg.get_by_role("button", name=re.compile(r"(?:^|\s)\+10$")).first.click()
         close_active_modal(tv.page, via_escape=True)
         time.sleep(0.3)
         seat_text = tv.page.locator("[data-seat-player-id]").first.inner_text()
         self.assertRegex(
             seat_text,
-            re.compile(r"0/1|bid|pts|0\s*pts", re.I),
+            re.compile(r"10|pts", re.I),
             f"Expected 10-foot seat pill HUD to show Wizard bid/tricks or score (F10), got: {seat_text!r}",
         )
 
@@ -844,6 +843,32 @@ class TestTier1AreaDLocalizedCodes(ZarkE2ETestCase):
             )
             self.browser_session.close_page(phone)
             self._managed_pages.remove(phone)
+
+        # Also verify hyphenless REST lookup resolves canonical hyphenated code
+        compact_lower = code.replace("-", "").lower()
+        status, compact_lookup = self.server.http_get_json(f"/api/rooms/{compact_lower}")
+        self.assertEqual(status, 200)
+        self.assertTrue(compact_lookup["exists"])
+        self.assertEqual(compact_lookup["code"], code)
+
+        # Also verify /join/<hyphenless> deep link displays canonical code and joins /room/<code>
+        deep = self.open_device("phone_portrait", path=f"/join/{compact_lower}", label="forgive-deep")
+        deep.page.wait_for_function(
+            """(expected) => document.body.innerText.includes(expected)""",
+            arg=code,
+            timeout=6000,
+        )
+        self.assertIn(code, deep.page.locator("body").inner_text())
+        nick = deep.page.locator('form input[type="text"]').last
+        nick.fill("GuestCompactUrl")
+        deep.page.locator('form button[type="submit"]').first.click()
+        deep.page.wait_for_function(
+            """() => /game library|spiele-bibliothek|leave room|arrange seats/i.test(document.body.innerText)""",
+            timeout=6000,
+        )
+        self.assertIn(f"/room/{code}", deep.page.url)
+        self.browser_session.close_page(deep)
+        self._managed_pages.remove(deep)
 
         # Also verify German ß -> SS & diacritic normalization via public /api/rooms/:code lookup
         status, lookup = self.server.http_get_json("/api/rooms/gro%C3%9F_b%C3%A4r")
@@ -1345,24 +1370,39 @@ class TestTier1AreaFThemesTouchA11y(ZarkE2ETestCase):
         join_room_via_url(p1.page, self.base_url, code, "Alice")
         join_room_via_url(p2.page, self.base_url, code, "Bob")
 
-        launch_game(tv.page, "rummy")
+        launch_game(tv.page, "canasta")
         p1.page.wait_for_selector('[data-private-hand-tray="true"]', timeout=6000)
         p2.page.wait_for_selector('[data-private-hand-tray="true"]', timeout=6000)
         time.sleep(0.4)
 
-        # Verify unmistakable table-edge hand count badges (13 each) on TV
+        # Verify unmistakable table-edge hand count badges (15 each for 2-player Canasta) on TV
         tv_counts = tv.page.locator("[data-seat-hand-count]")
         expect(tv_counts).to_have_count(2, timeout=5_000)
         self.assertEqual(
             [tv_counts.nth(i).get_attribute("data-seat-hand-count") for i in range(2)],
-            ["13", "13"],
-            "Expected both Rummy players to start with 13 cards on TV edge badges",
+            ["15", "15"],
+            "Expected both Canasta players to start with 15 cards on TV edge badges",
         )
 
-        # Phone 1 is paired with TV -> starts in Hand-Only mode and sees opponent strip
+        # Phones default to Split view even when paired with a TV
+        self.assertEqual(
+            p1.page.locator('[data-mobile-view-mode]').get_attribute("data-mobile-view-mode"),
+            "split",
+            "Expected Phone 1 to default to Split mode even with TV connected",
+        )
+        self.assertEqual(
+            p2.page.locator('[data-mobile-view-mode]').get_attribute("data-mobile-view-mode"),
+            "split",
+            "Expected Phone 2 to default to Split mode even with TV connected",
+        )
+
+        # Switch phones to Hand-Only mode to test the opponent strip and ThrowAimPad
+        p1.page.locator('[data-view-mode="hand"]').click()
+        p2.page.locator('[data-view-mode="hand"]').click()
         p1_opp_strip = p1.page.locator('[data-hand-opponents-strip="true"]')
+        p1_opp_strip.wait_for(state="visible", timeout=3000)
         self.assertTrue(p1_opp_strip.is_visible(), "Expected opponent hand-count strip in Hand-Only mode")
-        self.assertIn("13", p1_opp_strip.inner_text())
+        self.assertIn("15", p1_opp_strip.inner_text())
 
         # Start steep upward drag on a card in Phone 1 Hand-Only mode -> reveals ThrowAimPad
         card1 = p1.page.locator('[data-hand-card-id]').first
@@ -1406,14 +1446,14 @@ class TestTier1AreaFThemesTouchA11y(ZarkE2ETestCase):
             """() => {
                 const counts = Array.from(document.querySelectorAll('[data-seat-hand-count]'))
                     .map((el) => el.getAttribute('data-seat-hand-count'));
-                return counts.includes('12') && counts.includes('13');
+                return counts.includes('14') && counts.includes('15');
             }""",
             timeout=4000,
         )
         p2.page.wait_for_function(
             """() => {
                 const strip = document.querySelector('[data-hand-opponents-strip]');
-                return Boolean(strip && strip.innerText.includes('12'));
+                return Boolean(strip && strip.innerText.includes('14'));
             }""",
             timeout=4000,
         )
@@ -1446,7 +1486,7 @@ class TestTier1AreaFThemesTouchA11y(ZarkE2ETestCase):
             """() => {
                 const counts = Array.from(document.querySelectorAll('[data-seat-hand-count]'))
                     .map((el) => el.getAttribute('data-seat-hand-count'));
-                return counts.length === 2 && counts.every((c) => c === '12');
+                return counts.length === 2 && counts.every((c) => c === '14');
             }""",
             timeout=4000,
         )

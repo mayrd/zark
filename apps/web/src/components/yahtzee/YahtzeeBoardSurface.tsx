@@ -65,6 +65,7 @@ interface YahtzeeBoardSurfaceProps {
   players: RoomPlayer[];
   passiveTv?: boolean;
   compact?: boolean;
+  hideControls?: boolean;
   onRollDice: () => void;
   onToggleDieLock: (dieId: string) => void;
   onScoreCategory: (category: YahtzeeCategory, targetPlayerId?: string) => void;
@@ -77,6 +78,7 @@ export function YahtzeeBoardSurface({
   players,
   passiveTv = false,
   compact = false,
+  hideControls = false,
   onRollDice,
   onToggleDieLock,
   onScoreCategory,
@@ -169,12 +171,12 @@ export function YahtzeeBoardSurface({
   return (
     <div
       data-yahtzee-board="true"
-      className={`flex h-full min-h-0 w-full flex-col gap-3 overflow-y-auto overflow-x-hidden rounded-3xl border-2 border-[var(--zark-border-strong)] bg-[var(--zark-panel-solid)]/95 p-3 shadow-xl sm:p-5 ${
-        compact ? 'text-sm' : ''
+      className={`flex h-full min-h-0 w-full flex-col overflow-y-auto overflow-x-hidden rounded-3xl border-2 border-[var(--zark-border-strong)] bg-[var(--zark-panel-solid)]/95 shadow-xl ${
+        compact ? 'gap-2 p-2 text-sm' : 'gap-3 p-3 sm:p-5'
       }`}
     >
       {/* Winner Banner */}
-      {yahtzee.finished && (
+      {!hideControls && yahtzee.finished && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border-2 border-[var(--zark-accent)] bg-[var(--zark-accent-soft)] px-4 py-3 shadow-lg">
           <div className="flex items-center gap-3">
             <Trophy className="h-7 w-7 shrink-0 text-[var(--zark-accent)]" aria-hidden="true" />
@@ -204,81 +206,83 @@ export function YahtzeeBoardSurface({
       )}
 
       {/* Top Dice Tray Strip */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border-2 border-[var(--zark-border)] bg-[var(--zark-panel-alt)] p-3 sm:p-4">
-        <div className="min-w-0">
-          <p className="text-xs font-extrabold uppercase tracking-wider text-[var(--zark-text-muted)]">
-            {t.assisted.turn}
-          </p>
-          <p className="font-display truncate text-lg font-bold text-[var(--zark-text)] sm:text-xl">
-            {activePlayerLabel}
-          </p>
-          <p className="font-mono text-xs font-extrabold text-[var(--zark-accent)] sm:text-sm">
-            {yahtzee.rollsUsed}/{yahtzee.maxRolls}
-          </p>
-        </div>
+      {!hideControls && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border-2 border-[var(--zark-border)] bg-[var(--zark-panel-alt)] p-3 sm:p-4">
+          <div className="min-w-0">
+            <p className="text-xs font-extrabold uppercase tracking-wider text-[var(--zark-text-muted)]">
+              {t.assisted.turn}
+            </p>
+            <p className="font-display truncate text-lg font-bold text-[var(--zark-text)] sm:text-xl">
+              {activePlayerLabel}
+            </p>
+            <p className="font-mono text-xs font-extrabold text-[var(--zark-accent)] sm:text-sm">
+              {yahtzee.rollsUsed}/{yahtzee.maxRolls}
+            </p>
+          </div>
 
-        <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-3">
-          {dice.dice.map((die) => {
-            const locked = die.locked;
-            const dieClass = `relative flex h-14 w-14 items-center justify-center rounded-2xl border-[3px] bg-[#fffdf7] shadow-lg transition sm:h-16 sm:w-16 ${
-              locked
-                ? 'border-[var(--zark-accent)] ring-4 ring-[var(--zark-accent)]/40'
-                : 'border-[#c7b69d]'
-            }`;
-            const dieContent = (
-              <>
-                <YahtzeeDieFace value={die.value} className="h-10 w-10 sm:h-12 sm:w-12" />
-                {locked && (
-                  <span className="absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-[var(--zark-accent)] text-[#1f1408] shadow">
-                    <Lock className="h-3 w-3" aria-hidden="true" />
-                  </span>
-                )}
-              </>
-            );
-            if (passiveTv) {
+          <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-3">
+            {dice.dice.map((die) => {
+              const locked = die.locked;
+              const dieClass = `relative flex h-14 w-14 items-center justify-center rounded-2xl border-[3px] bg-[#fffdf7] shadow-lg transition sm:h-16 sm:w-16 ${
+                locked
+                  ? 'border-[var(--zark-accent)] ring-4 ring-[var(--zark-accent)]/40'
+                  : 'border-[#c7b69d]'
+              }`;
+              const dieContent = (
+                <>
+                  <YahtzeeDieFace value={die.value} className="h-10 w-10 sm:h-12 sm:w-12" />
+                  {locked && (
+                    <span className="absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-[var(--zark-accent)] text-[#1f1408] shadow">
+                      <Lock className="h-3 w-3" aria-hidden="true" />
+                    </span>
+                  )}
+                </>
+              );
+              if (passiveTv) {
+                return (
+                  <div
+                    key={die.id}
+                    aria-label={`${t.ux.dieAriaLabel} ${die.value}${locked ? ` (${t.board.locked})` : ''}`}
+                    className={dieClass}
+                  >
+                    {dieContent}
+                  </div>
+                );
+              }
               return (
-                <div
+                <button
                   key={die.id}
+                  type="button"
+                  aria-pressed={locked}
                   aria-label={`${t.ux.dieAriaLabel} ${die.value}${locked ? ` (${t.board.locked})` : ''}`}
-                  className={dieClass}
+                  onClick={() => {
+                    play('tap');
+                    onToggleDieLock(die.id);
+                  }}
+                  className={`btn-tactile ${dieClass}`}
                 >
                   {dieContent}
-                </div>
+                </button>
               );
-            }
-            return (
-              <button
-                key={die.id}
-                type="button"
-                aria-pressed={locked}
-                aria-label={`${t.ux.dieAriaLabel} ${die.value}${locked ? ` (${t.board.locked})` : ''}`}
-                onClick={() => {
-                  play('tap');
-                  onToggleDieLock(die.id);
-                }}
-                className={`btn-tactile ${dieClass}`}
-              >
-                {dieContent}
-              </button>
-            );
-          })}
-        </div>
+            })}
+          </div>
 
-        {!passiveTv && (
-          <button
-            type="button"
-            onClick={() => {
-              play('dice');
-              setArmedCell(null);
-              onRollDice();
-            }}
-            className="btn-tactile btn-tactile-gold inline-flex min-h-[52px] min-w-[128px] items-center justify-center gap-2 rounded-2xl px-5 py-2.5 text-base font-extrabold"
-          >
-            <Dices className="h-5 w-5 shrink-0" aria-hidden="true" />
-            <span>{t.yahtzee.rollDice}</span>
-          </button>
-        )}
-      </div>
+          {!passiveTv && (
+            <button
+              type="button"
+              onClick={() => {
+                play('dice');
+                setArmedCell(null);
+                onRollDice();
+              }}
+              className="btn-tactile btn-tactile-gold inline-flex min-h-[52px] min-w-[128px] items-center justify-center gap-2 rounded-2xl px-5 py-2.5 text-base font-extrabold"
+            >
+              <Dices className="h-5 w-5 shrink-0" aria-hidden="true" />
+              <span>{t.yahtzee.rollDice}</span>
+            </button>
+          )}
+        </div>
+      )}
 
       {/* Multi-Player Scorecard Table */}
       <div className="min-w-0 flex-1 overflow-x-auto rounded-2xl border-2 border-[var(--zark-border)] bg-[var(--zark-panel-solid)] p-2 sm:p-3">

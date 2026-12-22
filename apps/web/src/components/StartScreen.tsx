@@ -15,6 +15,7 @@ import {
   MAX_SEATED_PLAYERS,
   PLAYER_AVATARS,
   SEAT_ACCENTS,
+  compactRoomCode,
   normalizeRoomCode,
   type DeviceRole,
   type PlayerAvatarId,
@@ -140,11 +141,17 @@ export function StartScreen({
   const [roomPreview, setRoomPreview] = useState<RoomPreviewState>({ status: 'idle' });
 
   const normalizedCode = useMemo(() => normalizeRoomCode(roomCode), [roomCode]);
+  const compactCode = useMemo(() => compactRoomCode(normalizedCode), [normalizedCode]);
+  const previewMatchesInput =
+    roomPreview.status === 'ready' &&
+    roomPreview.data.exists &&
+    compactRoomCode(roomPreview.data.code) === compactCode;
+  const resolvedCode = previewMatchesInput ? roomPreview.data.code : normalizedCode;
 
   const showNormalizationHint =
     roomCode.trim().length > 0 &&
-    normalizedCode.length > 0 &&
-    roomCode.trim() !== normalizedCode;
+    resolvedCode.length > 0 &&
+    roomCode.trim() !== resolvedCode;
 
   const isWaitingForTableAutoLaunch =
     ((isActiveTableDeepLink && !tableDeepLinkTriggered) ||
@@ -186,7 +193,7 @@ export function StartScreen({
 
   // Live optional GET /api/rooms/:code preview with debounce, AbortController & race guard.
   useEffect(() => {
-    if (panel !== 'join' || normalizedCode.length < 3) {
+    if (panel !== 'join' || compactCode.length < 3) {
       previewRequestIdRef.current += 1;
       setRoomPreview({ status: 'idle' });
       return;
@@ -232,7 +239,7 @@ export function StartScreen({
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [initialRoute.code, isCodeDeepLink, normalizedCode, panel]);
+  }, [compactCode.length, initialRoute.code, isCodeDeepLink, normalizedCode, panel]);
 
   const handleStartCenterScreen = () => {
     tableDeepLinkTriggered = true;
@@ -275,7 +282,7 @@ export function StartScreen({
   };
 
   const submitJoin = (overrideName?: string) => {
-    const codeToJoin = normalizedCode || roomCode.trim();
+    const codeToJoin = resolvedCode || roomCode.trim();
     if (!codeToJoin) return;
     const resolvedName = (overrideName ?? nickname).trim();
     if (role === 'player' && !resolvedName) return;
@@ -313,7 +320,7 @@ export function StartScreen({
     panel === 'join' &&
     role === 'player' &&
     savedNicknameOnMount.trim().length > 0 &&
-    normalizedCode.length >= 3;
+    compactCode.length >= 3;
 
   const effectiveQuickName = nickname.trim() || savedNicknameOnMount.trim();
 
@@ -500,9 +507,9 @@ export function StartScreen({
               <ArrowLeft className="h-5 w-5 shrink-0" aria-hidden="true" />
               <span>{t.start.backToStart}</span>
             </button>
-            {isCodeDeepLink && panel === 'join' && normalizedCode && (
+            {isCodeDeepLink && panel === 'join' && resolvedCode && (
               <span className="min-w-0 max-w-full break-words rounded-2xl border-2 border-[var(--zark-accent)] bg-[var(--zark-accent-soft)] px-3.5 py-1.5 font-mono text-sm font-extrabold tracking-wider text-[var(--zark-text)] sm:text-base">
-                {normalizedCode}
+                {resolvedCode}
               </span>
             )}
           </div>
@@ -587,7 +594,7 @@ export function StartScreen({
                   <p className="mt-2 flex flex-wrap items-center gap-1.5 text-xs font-bold text-[var(--zark-text-muted)] sm:text-sm">
                     <span>{t.ux.normalizedCodeHint}</span>
                     <span className="break-all rounded-lg border border-[var(--zark-accent)]/50 bg-[var(--zark-accent-soft)] px-2 py-0.5 font-mono font-extrabold tracking-wider text-[var(--zark-text)]">
-                      {normalizedCode}
+                      {resolvedCode}
                     </span>
                   </p>
                 )}

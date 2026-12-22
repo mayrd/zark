@@ -26,18 +26,6 @@ export const rulesFr: Record<BuiltInGamePackId, GameRulesCopy> = {
     controlsTable: 'Gros dés et feuille de score complète sur la même tablette.',
     controlsTv: 'La TV affiche les grands dés et les scores en direct.',
   },
-  'word-agents': {
-    summary: 'Deux équipes cherchent leurs mots secrets avant l’adversaire — sans toucher l’Assassin !',
-    steps: [
-      'Un joueur par équipe est Maître-Espion (il voit la grille colorée secrète sur son téléphone).',
-      'Le Maître actif donne un indice d’un mot et un chiffre (ex. OCÉAN · 2).',
-      'Les Agents touchent les mots correspondants (jusqu’à chiffre + 1 essais).',
-      'L’Assassin met fin à la partie immédiatement. Un mot neutre ou adverse passe le tour.',
-    ],
-    controlsPhone: 'Choisissez équipe et rôle. Les Maîtres utilisent l’écran de confidentialité; les Agents valident en 2 clics.',
-    controlsTable: 'Grille 5×5 publique avec confirmation en 2 clics; les rôles cachés restent secrets.',
-    controlsTv: 'La TV affiche la grande grille 5×5 et l’indice sans jamais montrer les rôles secrets.',
-  },
   'tile-rummy': {
     summary: 'Formez des suites et groupes avec vos tuiles numérotées et videz votre chevalet.',
     steps: [
@@ -110,17 +98,6 @@ export const rulesFr: Record<BuiltInGamePackId, GameRulesCopy> = {
     controlsTable: 'Déplacez librement les cartes ou inversez le sens de jeu.',
     controlsTv: 'Vue épurée avec la carte de défausse et le joueur actif.',
   },
-  rummy: {
-    summary: 'Composez des brelans et suites avec 110 cartes (2×52 + 6 Jokers).',
-    steps: [
-      'Piochez ou prenez la carte du dessus de la défausse.',
-      'Posez vos combinaisons dans la grande zone dédiée.',
-      'Défaussez une carte pour terminer votre tour.',
-    ],
-    controlsPhone: 'Triez vos 13 cartes, sélectionnez-en plusieurs pour poser ou passez en 2 rangées.',
-    controlsTable: 'Grand espace ouvert pour organiser toutes les combinaisons.',
-    controlsTv: 'Vue claire des combinaisons posées tout en gardant les mains privées.',
-  },
   canasta: {
     summary: 'Canasta table libre (108 cartes : 2×52 + 4 Jokers) avec main privée, étalages ouverts et équipes libres.',
     steps: [
@@ -131,39 +108,6 @@ export const rulesFr: Record<BuiltInGamePackId, GameRulesCopy> = {
     controlsPhone: 'Sélectionnez des cartes pour les poser dans la zone ouverte ou touchez Tas pour prendre toute la défausse.',
     controlsTable: 'Zone d’étalage spacieuse pour organiser librement les combinaisons face visible.',
     controlsTv: 'Affiche badges d’équipe, nombre de cartes, défausse et combinaisons ouvertes depuis le canapé.',
-  },
-  skat: {
-    summary: 'Classique allemand de plis à 32 cartes : 10 en main et 2 cachées au Skat.',
-    steps: [
-      'Chaque joueur reçoit 10 cartes; 2 restent cachées au Skat.',
-      'Jouez une carte par tour dans le pli central.',
-      'Touchez Ramasser le pli pour attribuer les cartes au gagnant.',
-    ],
-    controlsPhone: 'Protégez vos cartes, glissez pour jouer et notez les points.',
-    controlsTable: 'Affiche le Skat, le pli central et le choix rapide du gagnant.',
-    controlsTv: 'Bonne lisibilité des cartes posées dans le pli en cours.',
-  },
-  doppelkopf: {
-    summary: 'Jeu de plis pour 4 joueurs avec double paquet de 40 cartes (10–As).',
-    steps: [
-      'Les 4 joueurs assis reçoivent chacun 10 cartes.',
-      'Posez une carte au centre à chaque pli.',
-      'Ramassez le pli et notez les scores par manche.',
-    ],
-    controlsPhone: 'Jouez depuis votre main et ramassez les plis via TV et Table.',
-    controlsTable: 'Zone de pli centrale avec ramassage rapide et tableau des scores.',
-    controlsTv: 'Affichage géant des cartes du pli actuel.',
-  },
-  wizard: {
-    summary: 'Prédisez exactement votre nombre de plis avec 4 Magiciens, 4 Bouffons et un atout.',
-    steps: [
-      'Manche 1 : 1 carte, manche 2 : 2 cartes, etc.',
-      'Réglez votre pari avant de jouer dans la barre de main ou les scores.',
-      'Pari exact : +20 + 10/pli · Écart : -10 par pli manqué.',
-    ],
-    controlsPhone: 'Réglez votre pari sur la barre de main et jouez vos cartes.',
-    controlsTable: 'Affiche l’atout, le pli et le calcul automatique des manches.',
-    controlsTv: 'Affichez le tableau des scores géant à distance depuis un téléphone.',
   },
   sandbox: {
     summary: 'Table libre 52/32 cartes avec glisser libre, dés et tableau des scores.',

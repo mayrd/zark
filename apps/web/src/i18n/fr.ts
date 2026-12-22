@@ -205,11 +205,6 @@ export const fr: TranslationDict = {
       description:
         '5 dés, jusqu’à 3 lancers, gardez vos dés et visez le bonus +35 sur 13 cases.',
     },
-    'word-agents': {
-      title: 'Agents Secrets',
-      description:
-        'Jeu d’indices en équipe avec grille secrète sur téléphone et plateau TV 5×5.',
-    },
     'tile-rummy': {
       title: 'Rummikub / Tuiles',
       description:
@@ -237,25 +232,9 @@ export const fr: TranslationDict = {
       title: 'Mau-Mau / 8 Américain',
       description: 'Classique rapide de 32 cartes avec pioche et défausse — règles maison bienvenues.',
     },
-    rummy: {
-      title: 'Rami / Rommé',
-      description: '110 cartes (2×52 + 6 Jokers) avec grande zone de combinaisons.',
-    },
     canasta: {
       title: 'Canasta',
       description: 'Classique table libre (108 cartes) avec étalages ouverts et équipes libres.',
-    },
-    skat: {
-      title: 'Skat',
-      description: 'Jeu de plis allemand à 32 cartes avec 10 cartes en main et 2 au Skat.',
-    },
-    doppelkopf: {
-      title: 'Doppelkopf',
-      description: 'Double jeu de 40 cartes (10–As) avec ramassage de plis et scores.',
-    },
-    wizard: {
-      title: 'Wizard',
-      description: '60 cartes avec 4 Magiciens & 4 Bouffons, atout et calcul auto des paris.',
     },
     sandbox: {
       title: 'Table libre',
@@ -305,34 +284,6 @@ export const fr: TranslationDict = {
     scoreAction: 'Noter',
     extraRollHint: 'Lancer bonus',
     overwriteConfirm: 'Touchez encore pour remplacer',
-  },
-  wordAgents: {
-    redTeam: 'Équipe Rouge',
-    blueTeam: 'Équipe Bleue',
-    spymaster: 'Maître-Espion',
-    operative: 'Agent',
-    keycardTitle: 'Grille secrète',
-    privacyHide: 'Masquer',
-    privacyReveal: 'Révéler',
-    clueWordPlaceholder: 'Indice (1 mot)',
-    clueCountLabel: 'Nombre',
-    giveClue: 'Envoyer l’indice',
-    waitingClue: 'En attente de l’indice...',
-    guessesLeft: 'Essais restants',
-    unlimitedGuesses: 'Essais illimités',
-    endTurn: 'Fin du tour',
-    tapConfirmReveal: 'Touchez encore pour révéler',
-    tapConfirmHide: 'Touchez encore pour masquer',
-    outOfTurnClueHint: 'Tour de l’autre équipe — indice possible à tout moment.',
-    assassinLabel: 'Assassin',
-    neutralLabel: 'Neutre',
-    redWins: 'L’équipe Rouge gagne !',
-    blueWins: 'L’équipe Bleue gagne !',
-    assassinReason: 'L’Assassin a été révélé !',
-    allFoundReason: 'Tous les agents trouvés !',
-    teamTurn: 'Équipe active',
-    chooseTeamRole: 'Équipe & rôle',
-    spymasterHint: 'Cachez votre écran en consultant la grille secrète.',
   },
   tileRummy: {
     bagLabel: 'Sac',
