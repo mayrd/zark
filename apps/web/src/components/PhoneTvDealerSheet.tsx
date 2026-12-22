@@ -55,6 +55,8 @@ export interface PhoneTvDealerSheetProps {
   onSetDiceCount?: (count: number) => void;
   onEndWordAgentsTurn?: () => void;
   onEndTileRummyTurn?: () => void;
+  onTtrShuffleDiscard?: () => void;
+  onTtrRefreshMarket?: () => void;
 }
 
 export function PhoneTvDealerSheet({
@@ -82,6 +84,8 @@ export function PhoneTvDealerSheet({
   onSetDiceCount,
   onEndWordAgentsTurn,
   onEndTileRummyTurn,
+  onTtrShuffleDiscard,
+  onTtrRefreshMarket,
 }: PhoneTvDealerSheetProps) {
   const { t } = useI18n();
   const { play } = useSound();
@@ -402,6 +406,8 @@ export function PhoneTvDealerSheet({
             onSetDiceCount={onSetDiceCount}
             onEndWordAgentsTurn={onEndWordAgentsTurn}
             onEndTileRummyTurn={onEndTileRummyTurn}
+            onTtrShuffleDiscard={onTtrShuffleDiscard}
+            onTtrRefreshMarket={onTtrRefreshMarket}
             renderConfirmedBtn={renderConfirmedBtn}
             play={play}
           />

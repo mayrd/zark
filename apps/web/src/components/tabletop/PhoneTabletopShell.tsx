@@ -11,6 +11,8 @@ import type {
   TeamId,
   ThrowAimPreviewPayload,
   ThrowAimUpdatedEvent,
+  TrainPlayerColor,
+  TrainRouteLength,
   WordAgentsPlayerRole,
   WordAgentsTeam,
   YahtzeeCategory,
@@ -27,6 +29,8 @@ import { PrivateHandTray } from '../PrivateHandTray';
 import { ScoreboardDrawer } from '../ScoreboardDrawer';
 import { SkyjoBoardSurface } from '../skyjo/SkyjoBoardSurface';
 import { SkyjoPhoneController } from '../skyjo/SkyjoPhoneController';
+import { TicketToRideBoardSurface } from '../ticketToRide/TicketToRideBoardSurface';
+import { TicketToRidePhoneController } from '../ticketToRide/TicketToRidePhoneController';
 import { TileRummyBoardSurface } from '../tileRummy/TileRummyBoardSurface';
 import { TileRummyPhoneController } from '../tileRummy/TileRummyPhoneController';
 import { WordAgentsBoardSurface } from '../wordAgents/WordAgentsBoardSurface';
@@ -50,6 +54,7 @@ export interface PhoneTabletopShellProps {
   isWordAgentsMode: boolean;
   isTileRummyMode: boolean;
   isSkyjoMode: boolean;
+  isTicketToRideMode: boolean;
   isPhonesOnly: boolean;
   isCompactLandscape: boolean;
   phoneViewMode: PhoneViewMode;
@@ -150,6 +155,18 @@ export interface PhoneTabletopShellProps {
   onSkyjoDiscardHeld: () => void;
   onSkyjoCancelHeld: () => void;
   onSkyjoNextRound: () => void;
+  onTtrDrawPile: () => void;
+  onTtrTakeMarket: (slotIndex: number) => void;
+  onTtrDiscardCards: (cardIds: string[], routeLength?: TrainRouteLength) => void;
+  onTtrTakeDiscard: () => void;
+  onTtrShuffleDiscard: () => void;
+  onTtrRefreshMarket: () => void;
+  onTtrSortHand: () => void;
+  onTtrSetPlayerColor: (color: TrainPlayerColor, playerId?: string) => void;
+  onTtrScoreRoute: (routeLength: TrainRouteLength, playerId?: string) => void;
+  onTtrAdjustScore: (delta: number, playerId?: string) => void;
+  onTtrUndoScore: (playerId?: string) => void;
+  onTtrEndTurn: () => void;
   onNotifyInfo: (msg: string) => void;
   play: (effect: SoundEffectName) => void;
 }
@@ -167,6 +184,7 @@ export function PhoneTabletopShell({
   isWordAgentsMode,
   isTileRummyMode,
   isSkyjoMode,
+  isTicketToRideMode,
   isPhonesOnly,
   isCompactLandscape,
   phoneViewMode,
@@ -256,13 +274,30 @@ export function PhoneTabletopShell({
   onSkyjoDiscardHeld,
   onSkyjoCancelHeld,
   onSkyjoNextRound,
+  onTtrDrawPile,
+  onTtrTakeMarket,
+  onTtrDiscardCards,
+  onTtrTakeDiscard,
+  onTtrShuffleDiscard,
+  onTtrRefreshMarket,
+  onTtrSortHand,
+  onTtrSetPlayerColor,
+  onTtrScoreRoute,
+  onTtrAdjustScore,
+  onTtrUndoScore,
+  onTtrEndTurn,
   onNotifyInfo,
   play,
 }: PhoneTabletopShellProps) {
   const { t } = useI18n();
   const [localThrowAim, setLocalThrowAim] = useState<LocalThrowAim | null>(null);
   const isSpecialMode =
-    isLudoMode || isYahtzeeMode || isWordAgentsMode || isTileRummyMode || isSkyjoMode;
+    isLudoMode ||
+    isYahtzeeMode ||
+    isWordAgentsMode ||
+    isTileRummyMode ||
+    isSkyjoMode ||
+    isTicketToRideMode;
 
   useEffect(() => {
     setLocalThrowAim(null);
@@ -617,6 +652,22 @@ export function PhoneTabletopShell({
                 compact={true}
                 onNextRound={onSkyjoNextRound}
               />
+            ) : isTicketToRideMode && tabletop?.ticketToRide ? (
+              <TicketToRideBoardSurface
+                ticketToRide={tabletop.ticketToRide}
+                players={room.players}
+                compact={true}
+                onDrawPile={onTtrDrawPile}
+                onTakeMarket={onTtrTakeMarket}
+                onTakeDiscard={onTtrTakeDiscard}
+                onShuffleDiscard={onTtrShuffleDiscard}
+                onRefreshMarket={onTtrRefreshMarket}
+                onSetPlayerColor={onTtrSetPlayerColor}
+                onScoreRoute={onTtrScoreRoute}
+                onAdjustScore={onTtrAdjustScore}
+                onUndoScore={onTtrUndoScore}
+                onEndTurn={onTtrEndTurn}
+              />
             ) : (
               <AdaptiveTableCanvas
                 room={room}
@@ -760,6 +811,25 @@ export function PhoneTabletopShell({
                 onCancelHeld={onSkyjoCancelHeld}
                 onNextRound={onSkyjoNextRound}
               />
+            ) : isTicketToRideMode && tabletop?.ticketToRide ? (
+              <TicketToRidePhoneController
+                ticketToRide={tabletop.ticketToRide}
+                currentPlayerId={currentPlayerId}
+                players={room.players}
+                compact={isSplitLayout || isCompactLandscape}
+                onDrawPile={onTtrDrawPile}
+                onTakeMarket={onTtrTakeMarket}
+                onDiscardCards={onTtrDiscardCards}
+                onTakeDiscard={onTtrTakeDiscard}
+                onShuffleDiscard={onTtrShuffleDiscard}
+                onRefreshMarket={onTtrRefreshMarket}
+                onSortHand={onTtrSortHand}
+                onSetPlayerColor={onTtrSetPlayerColor}
+                onScoreRoute={onTtrScoreRoute}
+                onAdjustScore={onTtrAdjustScore}
+                onUndoScore={onTtrUndoScore}
+                onEndTurn={onTtrEndTurn}
+              />
             ) : (
               (() => {
                 const pokerChipTray =
@@ -890,6 +960,8 @@ export function PhoneTabletopShell({
         onSetDiceCount={onSetDiceCount}
         onEndWordAgentsTurn={onEndWordAgentsTurn}
         onEndTileRummyTurn={onEndTileRummyTurn}
+        onTtrShuffleDiscard={onTtrShuffleDiscard}
+        onTtrRefreshMarket={onTtrRefreshMarket}
       />
     </div>
   );

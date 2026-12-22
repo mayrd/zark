@@ -63,6 +63,19 @@ export const rulesEs: Record<BuiltInGamePackId, GameRulesCopy> = {
     controlsTable: 'Muestra el mazo, descarte y todas las cuadrículas 4×3 en vivo.',
     controlsTv: 'La TV muestra todas las cuadrículas y totales; las cartas ocultas y recién robadas permanecen secretas.',
   },
+  'ticket-to-ride': {
+    summary: 'Mesa de cartas de ¡Aventureros al Tren! (110 cartas, 8 colores + 14 comodines) con 5 visibles, rebarajado libre y pista perimetral 0–99.',
+    steps: [
+      'Cada jugador empieza con 4 cartas y elige uno de los 5 colores: Azul, Amarillo, Rojo, Verde o Negro.',
+      'En tu turno roba 2 cartas del mazo, de las 5 cartas visibles o combinado (los huecos se rellenan al instante).',
+      'Descarta cartas boca arriba — libremente o con puntuación de ruta (1–7 trenes: 1→1, 2→2, 3→4, 4→7, 5→10, 6→15, 7→18 puntos).',
+      'En cualquier momento puedes usar «Barajar descarte en mazo» para devolver y mezclar todo el descarte.',
+      'Las puntuaciones avanzan en vivo por el borde 0–99 (insignia +100 al pasar de 100); usa ± para billetes o ajustes.',
+    ],
+    controlsPhone: 'Elige tu color, roba del mazo o de las 5 visibles, descarta o puntúa rutas y rebaraja el descarte cuando quieras.',
+    controlsTable: 'Muestra el mazo, las 5 visibles, el descarte, las cartas en mano y la pista perimetral 0–99.',
+    controlsTv: 'La TV muestra la pista 0–99, mazo, 5 visibles, descarte y contadores sin revelar las manos privadas.',
+  },
   'color-match': {
     summary: 'Sé el primero en quedarte sin cartas coincidiendo en color, número o símbolo.',
     steps: [
