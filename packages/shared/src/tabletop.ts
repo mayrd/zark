@@ -2,6 +2,7 @@ import type { DiceState, LudoBoardState } from './board.js';
 import type { GamePackId } from './gamePacks.js';
 import type { PlayerAvatarId, TableEdge } from './room.js';
 import type { SkyjoState } from './skyjo.js';
+import type { TicketToRideState } from './ticketToRide.js';
 import type { TileRummyState } from './tileRummy.js';
 import type { YahtzeeState } from './yahtzee.js';
 
@@ -192,6 +193,8 @@ export interface TabletopClientState {
   tileRummy: TileRummyState | null;
   /** Active Skyjo state (when activeGameId === 'skyjo') */
   skyjo: SkyjoState | null;
+  /** Active Zug um Zug / Ticket to Ride state (when activeGameId === 'ticket-to-ride') */
+  ticketToRide: TicketToRideState | null;
   updatedAt: number;
 }
 

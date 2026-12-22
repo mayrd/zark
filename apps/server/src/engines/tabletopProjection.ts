@@ -14,10 +14,12 @@ import type {
   TableEdge,
   TabletopClientState,
   TeamId,
+  TicketToRideState,
   TileRummyState,
   YahtzeeState,
 } from '@zark/shared';
 import type { PersistedSkyjoState } from './skyjoEngine.js';
+import type { PersistedTicketToRideState } from './ticketToRideEngine.js';
 import type { PersistedTileRummyState } from './tileRummyEngine.js';
 import type { PersistedYahtzeeState } from './yahtzeeEngine.js';
 
@@ -61,6 +63,7 @@ export interface PersistedTabletopState {
   yahtzee?: PersistedYahtzeeState | null;
   tileRummy?: PersistedTileRummyState | null;
   skyjo?: PersistedSkyjoState | null;
+  ticketToRide?: PersistedTicketToRideState | null;
   nextZIndex: number;
   updatedAt: number;
   cards: Array<Omit<InternalCard, 'lockedBySocketId' | 'lockedByPlayerId' | 'lockedByAccentId'>>;
@@ -87,6 +90,7 @@ export interface TabletopProjectionInput {
   yahtzee: YahtzeeState | null;
   tileRummy: TileRummyState | null;
   skyjo: SkyjoState | null;
+  ticketToRide: TicketToRideState | null;
   nextZIndex: number;
   updatedAt: number;
   cards: Iterable<InternalCard>;
@@ -177,6 +181,7 @@ export function projectTabletopForClient(
     yahtzee: state.yahtzee,
     tileRummy: state.tileRummy,
     skyjo: state.skyjo,
+    ticketToRide: state.ticketToRide,
     updatedAt: state.updatedAt,
   };
 }
@@ -202,6 +207,7 @@ export interface TabletopSerializeInput {
   yahtzee: PersistedYahtzeeState | null;
   tileRummy: PersistedTileRummyState | null;
   skyjo: PersistedSkyjoState | null;
+  ticketToRide: PersistedTicketToRideState | null;
   nextZIndex: number;
   updatedAt: number;
   cards: Iterable<InternalCard>;
@@ -229,6 +235,7 @@ export function serializeTabletopState(state: TabletopSerializeInput): Persisted
     yahtzee: state.yahtzee,
     tileRummy: state.tileRummy,
     skyjo: state.skyjo,
+    ticketToRide: state.ticketToRide,
     nextZIndex: state.nextZIndex,
     updatedAt: state.updatedAt,
     cards: Array.from(state.cards).map((c) => ({

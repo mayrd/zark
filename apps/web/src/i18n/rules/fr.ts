@@ -51,6 +51,19 @@ export const rulesFr: Record<BuiltInGamePackId, GameRulesCopy> = {
     controlsTable: 'Affiche pioche, défausse et toutes les grilles 4×3 en direct.',
     controlsTv: 'La TV affiche les grilles et totaux ; les cartes cachées et piochées restent strictement secrètes.',
   },
+  'ticket-to-ride': {
+    summary: 'Table de cartes Les Aventuriers du Rail (110 cartes, 8 couleurs + 14 jokers) avec 5 cartes visibles, remélange libre et piste 0–99.',
+    steps: [
+      'Chaque joueur démarre avec 4 cartes et choisit l’une des 5 couleurs : Bleu, Jaune, Rouge, Vert ou Noir.',
+      'À votre tour, piochez 2 cartes dans la pioche, parmi les 5 visibles ou un mélange (remplacement immédiat).',
+      'Défaussez vos cartes face visible — librement ou avec un score de route (1–7 wagons : 1→1, 2→2, 3→4, 4→7, 5→10, 6→15, 7→18 pts).',
+      'À tout moment, « Remélanger la défausse » remet toutes les cartes défaussées face cachée dans la pioche.',
+      'Les scores avancent en direct autour de la piste 0–99 (badge +100 au-delà de 100) ; utilisez ± pour les destinations.',
+    ],
+    controlsPhone: 'Choisissez votre couleur, piochez ou prenez parmi les 5 visibles, défaussez/marquez des routes et remélangez la défausse librement.',
+    controlsTable: 'Affiche la pioche, les 5 visibles, la défausse, les nombres de cartes et la piste périphérique 0–99.',
+    controlsTv: 'La TV affiche la piste 0–99, la pioche, les 5 visibles, la défausse et les compteurs sans montrer les mains privées.',
+  },
   'color-match': {
     summary: 'Videz votre main en premier en jouant une carte de même couleur, chiffre ou symbole.',
     steps: [

@@ -83,6 +83,8 @@ export interface DealerControlsTabProps {
   onToggleDieLock?: (dieId: string) => void;
   onSetDiceCount?: (count: number) => void;
   onEndTileRummyTurn?: () => void;
+  onTtrShuffleDiscard?: () => void;
+  onTtrRefreshMarket?: () => void;
   renderConfirmedBtn: (opts: {
     id: DestructiveActionId;
     label: string;
@@ -133,6 +135,8 @@ export function DealerControlsTab({
   onToggleDieLock,
   onSetDiceCount,
   onEndTileRummyTurn,
+  onTtrShuffleDiscard,
+  onTtrRefreshMarket,
   renderConfirmedBtn,
   play,
 }: DealerControlsTabProps) {
@@ -142,6 +146,7 @@ export function DealerControlsTab({
   const isYahtzeeMode = mode === 'yahtzee';
   const isTileRummyMode = mode === 'tile-rummy';
   const isSkyjoMode = mode === 'skyjo';
+  const isTicketToRideMode = mode === 'ticket-to-ride';
 
   return (
     <div className="mt-4 flex flex-col gap-4">
@@ -214,7 +219,7 @@ export function DealerControlsTab({
           </button>
         )}
 
-        {(isLudoMode || isYahtzeeMode || isSkyjoMode) && onAdvanceTurn && (
+        {(isLudoMode || isYahtzeeMode || isSkyjoMode || isTicketToRideMode) && onAdvanceTurn && (
           <button
             type="button"
             data-dealer-action="advance_turn"
@@ -226,6 +231,41 @@ export function DealerControlsTab({
           >
             <span>{t.assisted.nextTurn}</span>
             <ChevronRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+          </button>
+        )}
+
+        {isTicketToRideMode && onTtrShuffleDiscard && (
+          <button
+            type="button"
+            data-dealer-action="ttr_shuffle_discard"
+            disabled={(tabletop?.ticketToRide?.discardCount ?? 0) === 0}
+            onClick={() => {
+              play('shuffle');
+              onTtrShuffleDiscard();
+              notify(t.ticketToRide.shuffleDiscard, 'info');
+            }}
+            className="btn-tactile btn-tactile-gold inline-flex min-h-[52px] min-w-[48px] flex-1 items-center justify-center gap-2 rounded-2xl px-4 py-2 text-sm font-extrabold disabled:opacity-40"
+          >
+            <Shuffle className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>
+              {t.ticketToRide.shuffleDiscard} ({tabletop?.ticketToRide?.discardCount ?? 0})
+            </span>
+          </button>
+        )}
+
+        {isTicketToRideMode && onTtrRefreshMarket && (
+          <button
+            type="button"
+            data-dealer-action="ttr_refresh_market"
+            onClick={() => {
+              play('shuffle');
+              onTtrRefreshMarket();
+              notify(t.ticketToRide.refreshMarket, 'info');
+            }}
+            className="btn-tactile btn-tactile-surface inline-flex min-h-[52px] min-w-[48px] flex-1 items-center justify-center gap-2 rounded-2xl px-4 py-2 text-sm font-extrabold"
+          >
+            <RefreshCw className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>{t.ticketToRide.refreshMarket}</span>
           </button>
         )}
 

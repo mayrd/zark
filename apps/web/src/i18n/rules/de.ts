@@ -51,6 +51,19 @@ export const rulesDe: Record<BuiltInGamePackId, GameRulesCopy> = {
     controlsTable: 'Zeigt Stapel, Ablage und alle 4×3-Felder live für den ganzen Tisch.',
     controlsTv: 'Der TV zeigt alle Raster und Gesamtpunkte groß an – verdeckte und frisch gezogene Karten bleiben streng geheim.',
   },
+  'ticket-to-ride': {
+    summary: 'Zug-um-Zug-Kartentisch (110 Wagenkarten, 8 Farben + 14 Joker) mit 5er-Auslage, Ablage-Einmischen & Außen-Punkteleiste 0–99.',
+    steps: [
+      'Jeder startet mit 4 verdeckten Wagenkarten und wählt eine der 5 Spielerfarben: Blau, Gelb, Rot, Grün oder Schwarz.',
+      'Am Zug ziehst du 2 Karten vom Stapel, aus der offenen 5er-Auslage oder gemischt (genommene Plätze werden sofort nachgefüllt).',
+      'Lege Karten auf den offenen Ablagestapel ab – entweder frei oder direkt mit Strecke (1–7 Züge: 1→1, 2→2, 3→4, 4→7, 5→10, 6→15, 7→18 Punkte).',
+      'Auf dem Tisch und über „Ablage einmischen“ kann der gesamte Ablagestapel jederzeit verdeckt wieder in den Stapel gemischt werden.',
+      'Alle Punkte fahren live außenrum auf der 0–99 Punkteleiste (+100-Abzeichen ab 100 Punkten); Zielkarten & Korrekturen gehen über ± Tasten.',
+    ],
+    controlsPhone: 'Wähle Farbe, ziehe vom Stapel oder aus der 5er-Auslage, markiere Karten zum Abwerfen oder Zählen und mische bei Bedarf jederzeit die Ablage ein.',
+    controlsTable: 'Zeigt Stapel, 5er-Auslage, Ablage, Handkarten-Anzahl und die 0–99 Außen-Punkteleiste mit direkten Bedien-Buttons.',
+    controlsTv: 'Der TV zeigt die komplette 0–99 Punkteleiste, Stapel, 5er-Auslage, Ablage und Handkarten-Zahlen – deine Handkarten bleiben geheim.',
+  },
   'color-match': {
     summary: 'Spiele als Erster alle Handkarten leer – passend nach Farbe, Zahl oder Aktionssymbol.',
     steps: [

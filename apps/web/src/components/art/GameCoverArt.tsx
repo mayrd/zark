@@ -156,6 +156,53 @@ export function GameCoverArt({ gameId, className = 'h-32 w-full' }: GameCoverArt
         </svg>
       );
 
+    case 'ticket-to-ride':
+      return (
+        <svg viewBox="0 0 320 140" className={className} aria-hidden="true" preserveAspectRatio="xMidYMid slice">
+          <defs>
+            <linearGradient id="ttrBg" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stopColor="#7c2d12" />
+              <stop offset="52%" stopColor="#b45309" />
+              <stop offset="100%" stopColor="#1e3a8a" />
+            </linearGradient>
+          </defs>
+          <rect width="320" height="140" fill="url(#ttrBg)" />
+          {/* Railway ties & rails */}
+          <rect x="0" y="110" width="320" height="30" fill="#1c1917" fillOpacity="0.45" />
+          {[14, 42, 70, 98, 126, 154, 182, 210, 238, 266, 294].map((x) => (
+            <rect key={x} x={x} y="109" width="12" height="16" rx="2" fill="#92400e" opacity="0.85" />
+          ))}
+          <line x1="0" y1="112" x2="320" y2="112" stroke="#fde68a" strokeWidth="3" />
+          <line x1="0" y1="122" x2="320" y2="122" stroke="#cbd5e1" strokeWidth="2.5" />
+          {/* Fanned colorful train wagon cards */}
+          {[
+            { x: 46, y: 20, rot: -14, bg: '#ea580c', stroke: '#fed7aa', label: '◆' },
+            { x: 96, y: 14, rot: -5, bg: '#2563eb', stroke: '#bfdbfe', label: '⬟' },
+            { x: 148, y: 14, rot: 4, bg: '#059669', stroke: '#a7f3d0', label: '▲' },
+            { x: 198, y: 18, rot: 12, bg: '#eab308', stroke: '#713f12', label: '★' },
+          ].map((c, idx) => (
+            <g key={idx} transform={`translate(${c.x}, ${c.y}) rotate(${c.rot})`}>
+              <rect width="54" height="82" rx="9" fill={c.bg} stroke={c.stroke} strokeWidth="3" />
+              <rect x="8" y="28" width="38" height="22" rx="4" fill="#fffdf7" fillOpacity="0.92" />
+              <circle cx="16" cy="54" r="4" fill="#1e293b" />
+              <circle cx="38" cy="54" r="4" fill="#1e293b" />
+              <text x="27" y="22" textAnchor="middle" fill="#fffdf7" fontSize="14" fontWeight="900">
+                {c.label}
+              </text>
+            </g>
+          ))}
+          {/* Mini Steam Locomotive Accent */}
+          <g transform="translate(238, 72)">
+            <rect x="10" y="10" width="34" height="16" rx="4" fill="#1e293b" stroke="#fde047" strokeWidth="2" />
+            <rect x="34" y="4" width="16" height="22" rx="2" fill="#dc2626" stroke="#fde047" strokeWidth="2" />
+            <rect x="12" y="2" width="8" height="10" rx="1" fill="#fde047" />
+            <circle cx="18" cy="30" r="5" fill="#fbbf24" stroke="#1c1917" strokeWidth="2" />
+            <circle cx="34" cy="30" r="5" fill="#fbbf24" stroke="#1c1917" strokeWidth="2" />
+            <circle cx="46" cy="30" r="6" fill="#fbbf24" stroke="#1c1917" strokeWidth="2" />
+          </g>
+        </svg>
+      );
+
     case 'color-match':
       return (
         <svg viewBox="0 0 320 140" className={className} aria-hidden="true" preserveAspectRatio="xMidYMid slice">

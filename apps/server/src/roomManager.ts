@@ -36,6 +36,8 @@ import {
   type TeamId,
   type ThrowAimPreviewPayload,
   type ThrowAimUpdatedEvent,
+  type TrainPlayerColor,
+  type TrainRouteLength,
   type TvDisplayUpdatePayload,
   type YahtzeeCategory,
 } from '@zark/shared';
@@ -1296,6 +1298,188 @@ export class RoomManager {
     if (!ctx) return { result: { ok: false, error: 'NOT_IN_ROOM' } };
 
     const result = ctx.room.tabletop.skyjoNextRound();
+    if (result.ok) {
+      ctx.room.updatedAt = Date.now();
+      this.persistRoom(ctx.room);
+    }
+    return { code: ctx.room.code, result };
+  }
+
+  ttrDrawPile(socketId: string): { code?: string; result: TabletopActionResponse } {
+    const ctx = this.resolveRoom(socketId);
+    if (!ctx) return { result: { ok: false, error: 'NOT_IN_ROOM' } };
+
+    const result = ctx.room.tabletop.ttrDrawPile(ctx.binding.playerId ?? null);
+    if (result.ok) {
+      ctx.room.updatedAt = Date.now();
+      this.persistRoom(ctx.room);
+    }
+    return { code: ctx.room.code, result };
+  }
+
+  ttrTakeMarket(
+    socketId: string,
+    slotIndex: number,
+  ): { code?: string; result: TabletopActionResponse } {
+    const ctx = this.resolveRoom(socketId);
+    if (!ctx) return { result: { ok: false, error: 'NOT_IN_ROOM' } };
+
+    const result = ctx.room.tabletop.ttrTakeMarket(ctx.binding.playerId ?? null, slotIndex);
+    if (result.ok) {
+      ctx.room.updatedAt = Date.now();
+      this.persistRoom(ctx.room);
+    }
+    return { code: ctx.room.code, result };
+  }
+
+  ttrDiscardCards(
+    socketId: string,
+    cardIds: string[],
+    routeLength?: TrainRouteLength,
+  ): { code?: string; result: TabletopActionResponse } {
+    const ctx = this.resolveRoom(socketId);
+    if (!ctx) return { result: { ok: false, error: 'NOT_IN_ROOM' } };
+
+    const result = ctx.room.tabletop.ttrDiscardCards(
+      ctx.binding.playerId ?? null,
+      cardIds,
+      routeLength,
+    );
+    if (result.ok) {
+      ctx.room.updatedAt = Date.now();
+      this.persistRoom(ctx.room);
+    }
+    return { code: ctx.room.code, result };
+  }
+
+  ttrTakeDiscard(socketId: string): { code?: string; result: TabletopActionResponse } {
+    const ctx = this.resolveRoom(socketId);
+    if (!ctx) return { result: { ok: false, error: 'NOT_IN_ROOM' } };
+
+    const result = ctx.room.tabletop.ttrTakeDiscard(ctx.binding.playerId ?? null);
+    if (result.ok) {
+      ctx.room.updatedAt = Date.now();
+      this.persistRoom(ctx.room);
+    }
+    return { code: ctx.room.code, result };
+  }
+
+  ttrShuffleDiscard(socketId: string): { code?: string; result: TabletopActionResponse } {
+    const ctx = this.resolveRoom(socketId);
+    if (!ctx) return { result: { ok: false, error: 'NOT_IN_ROOM' } };
+
+    const result = ctx.room.tabletop.ttrShuffleDiscard();
+    if (result.ok) {
+      ctx.room.updatedAt = Date.now();
+      this.persistRoom(ctx.room);
+    }
+    return { code: ctx.room.code, result };
+  }
+
+  ttrRefreshMarket(socketId: string): { code?: string; result: TabletopActionResponse } {
+    const ctx = this.resolveRoom(socketId);
+    if (!ctx) return { result: { ok: false, error: 'NOT_IN_ROOM' } };
+
+    const result = ctx.room.tabletop.ttrRefreshMarket();
+    if (result.ok) {
+      ctx.room.updatedAt = Date.now();
+      this.persistRoom(ctx.room);
+    }
+    return { code: ctx.room.code, result };
+  }
+
+  ttrSortHand(socketId: string): { code?: string; result: TabletopActionResponse } {
+    const ctx = this.resolveRoom(socketId);
+    if (!ctx) return { result: { ok: false, error: 'NOT_IN_ROOM' } };
+
+    const result = ctx.room.tabletop.ttrSortHand(ctx.binding.playerId ?? null);
+    if (result.ok) {
+      ctx.room.updatedAt = Date.now();
+      this.persistRoom(ctx.room);
+    }
+    return { code: ctx.room.code, result };
+  }
+
+  ttrSetPlayerColor(
+    socketId: string,
+    color: TrainPlayerColor,
+    playerId?: string,
+  ): { code?: string; result: TabletopActionResponse } {
+    const ctx = this.resolveRoom(socketId);
+    if (!ctx) return { result: { ok: false, error: 'NOT_IN_ROOM' } };
+
+    const result = ctx.room.tabletop.ttrSetPlayerColor(
+      ctx.binding.playerId ?? null,
+      color,
+      playerId,
+    );
+    if (result.ok) {
+      ctx.room.updatedAt = Date.now();
+      this.persistRoom(ctx.room);
+    }
+    return { code: ctx.room.code, result };
+  }
+
+  ttrScoreRoute(
+    socketId: string,
+    routeLength: TrainRouteLength,
+    playerId?: string,
+  ): { code?: string; result: TabletopActionResponse } {
+    const ctx = this.resolveRoom(socketId);
+    if (!ctx) return { result: { ok: false, error: 'NOT_IN_ROOM' } };
+
+    const result = ctx.room.tabletop.ttrScoreRoute(
+      ctx.binding.playerId ?? null,
+      routeLength,
+      playerId,
+    );
+    if (result.ok) {
+      ctx.room.updatedAt = Date.now();
+      this.persistRoom(ctx.room);
+    }
+    return { code: ctx.room.code, result };
+  }
+
+  ttrAdjustScore(
+    socketId: string,
+    delta: number,
+    playerId?: string,
+  ): { code?: string; result: TabletopActionResponse } {
+    const ctx = this.resolveRoom(socketId);
+    if (!ctx) return { result: { ok: false, error: 'NOT_IN_ROOM' } };
+
+    const result = ctx.room.tabletop.ttrAdjustScore(
+      ctx.binding.playerId ?? null,
+      delta,
+      playerId,
+    );
+    if (result.ok) {
+      ctx.room.updatedAt = Date.now();
+      this.persistRoom(ctx.room);
+    }
+    return { code: ctx.room.code, result };
+  }
+
+  ttrUndoScore(
+    socketId: string,
+    playerId?: string,
+  ): { code?: string; result: TabletopActionResponse } {
+    const ctx = this.resolveRoom(socketId);
+    if (!ctx) return { result: { ok: false, error: 'NOT_IN_ROOM' } };
+
+    const result = ctx.room.tabletop.ttrUndoScore(ctx.binding.playerId ?? null, playerId);
+    if (result.ok) {
+      ctx.room.updatedAt = Date.now();
+      this.persistRoom(ctx.room);
+    }
+    return { code: ctx.room.code, result };
+  }
+
+  ttrEndTurn(socketId: string): { code?: string; result: TabletopActionResponse } {
+    const ctx = this.resolveRoom(socketId);
+    if (!ctx) return { result: { ok: false, error: 'NOT_IN_ROOM' } };
+
+    const result = ctx.room.tabletop.ttrEndTurn();
     if (result.ok) {
       ctx.room.updatedAt = Date.now();
       this.persistRoom(ctx.room);

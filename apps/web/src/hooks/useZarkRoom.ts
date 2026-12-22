@@ -29,6 +29,8 @@ import {
   type TeamId,
   type ThrowAimPreviewPayload,
   type ThrowAimUpdatedEvent,
+  type TrainPlayerColor,
+  type TrainRouteLength,
   type TvDisplayUpdatePayload,
   type YahtzeeCategory,
 } from '@zark/shared';
@@ -1280,6 +1282,88 @@ export function useZarkRoom() {
     socketRef.current?.emit('skyjo:next_round', handleTabletopAck);
   }, [handleTabletopAck]);
 
+  const ttrDrawPile = useCallback(() => {
+    socketRef.current?.emit('ttr:draw_pile', handleTabletopAck);
+  }, [handleTabletopAck]);
+
+  const ttrTakeMarket = useCallback(
+    (slotIndex: number) => {
+      socketRef.current?.emit('ttr:take_market', { slotIndex }, handleTabletopAck);
+    },
+    [handleTabletopAck],
+  );
+
+  const ttrDiscardCards = useCallback(
+    (cardIds: string[], routeLength?: TrainRouteLength) => {
+      socketRef.current?.emit('ttr:discard_cards', { cardIds, routeLength }, handleTabletopAck);
+    },
+    [handleTabletopAck],
+  );
+
+  const ttrTakeDiscard = useCallback(() => {
+    socketRef.current?.emit('ttr:take_discard', handleTabletopAck);
+  }, [handleTabletopAck]);
+
+  const ttrShuffleDiscard = useCallback(() => {
+    socketRef.current?.emit('ttr:shuffle_discard', handleTabletopAck);
+  }, [handleTabletopAck]);
+
+  const ttrRefreshMarket = useCallback(() => {
+    socketRef.current?.emit('ttr:refresh_market', handleTabletopAck);
+  }, [handleTabletopAck]);
+
+  const ttrSortHand = useCallback(() => {
+    socketRef.current?.emit('ttr:sort_hand', handleTabletopAck);
+  }, [handleTabletopAck]);
+
+  const ttrSetPlayerColor = useCallback(
+    (color: TrainPlayerColor, targetPlayerId?: string) => {
+      socketRef.current?.emit(
+        'ttr:set_player_color',
+        { color, playerId: targetPlayerId },
+        handleTabletopAck,
+      );
+    },
+    [handleTabletopAck],
+  );
+
+  const ttrScoreRoute = useCallback(
+    (routeLength: TrainRouteLength, targetPlayerId?: string) => {
+      socketRef.current?.emit(
+        'ttr:score_route',
+        { routeLength, playerId: targetPlayerId },
+        handleTabletopAck,
+      );
+    },
+    [handleTabletopAck],
+  );
+
+  const ttrAdjustScore = useCallback(
+    (delta: number, targetPlayerId?: string) => {
+      socketRef.current?.emit(
+        'ttr:adjust_score',
+        { delta, playerId: targetPlayerId },
+        handleTabletopAck,
+      );
+    },
+    [handleTabletopAck],
+  );
+
+  const ttrUndoScore = useCallback(
+    (targetPlayerId?: string) => {
+      socketRef.current?.emit(
+        'ttr:undo_score',
+        { playerId: targetPlayerId },
+        handleTabletopAck,
+      );
+    },
+    [handleTabletopAck],
+  );
+
+  const ttrEndTurn = useCallback(() => {
+    socketRef.current?.emit('ttr:end_turn', handleTabletopAck);
+  }, [handleTabletopAck]);
+
   // --- Phase 3 Saved Games & Game-Night History Actions ---
 
   const saveGame = useCallback((label: string): Promise<boolean> => {
@@ -1386,6 +1470,7 @@ export function useZarkRoom() {
         tabletop.yahtzee !== null ||
         tabletop.tileRummy !== null ||
         tabletop.skyjo !== null ||
+        tabletop.ticketToRide !== null ||
         tabletop.communityCards.length > 0 ||
         tabletop.drawPileCount > 0 ||
         tabletop.myHand.length > 0 ||
@@ -1488,6 +1573,18 @@ export function useZarkRoom() {
     skyjoDiscardHeld,
     skyjoCancelHeld,
     skyjoNextRound,
+    ttrDrawPile,
+    ttrTakeMarket,
+    ttrDiscardCards,
+    ttrTakeDiscard,
+    ttrShuffleDiscard,
+    ttrRefreshMarket,
+    ttrSortHand,
+    ttrSetPlayerColor,
+    ttrScoreRoute,
+    ttrAdjustScore,
+    ttrUndoScore,
+    ttrEndTurn,
     getJoinUrl,
   };
 }

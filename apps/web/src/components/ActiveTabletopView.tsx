@@ -11,6 +11,8 @@ import {
   type TeamId,
   type ThrowAimPreviewPayload,
   type ThrowAimUpdatedEvent,
+  type TrainPlayerColor,
+  type TrainRouteLength,
   type YahtzeeCategory,
 } from '@zark/shared';
 import { useAppActions } from '../hooks/useAppActions';
@@ -100,6 +102,18 @@ export interface ActiveTabletopViewProps {
   onSkyjoDiscardHeld: () => void;
   onSkyjoCancelHeld: () => void;
   onSkyjoNextRound: () => void;
+  onTtrDrawPile: () => void;
+  onTtrTakeMarket: (slotIndex: number) => void;
+  onTtrDiscardCards: (cardIds: string[], routeLength?: TrainRouteLength) => void;
+  onTtrTakeDiscard: () => void;
+  onTtrShuffleDiscard: () => void;
+  onTtrRefreshMarket: () => void;
+  onTtrSortHand: () => void;
+  onTtrSetPlayerColor: (color: TrainPlayerColor, playerId?: string) => void;
+  onTtrScoreRoute: (routeLength: TrainRouteLength, playerId?: string) => void;
+  onTtrAdjustScore: (delta: number, playerId?: string) => void;
+  onTtrUndoScore: (playerId?: string) => void;
+  onTtrEndTurn: () => void;
 }
 
 interface LastSentBatch {
@@ -218,6 +232,18 @@ export function ActiveTabletopView({
   onSkyjoDiscardHeld,
   onSkyjoCancelHeld,
   onSkyjoNextRound,
+  onTtrDrawPile,
+  onTtrTakeMarket,
+  onTtrDiscardCards,
+  onTtrTakeDiscard,
+  onTtrShuffleDiscard,
+  onTtrRefreshMarket,
+  onTtrSortHand,
+  onTtrSetPlayerColor,
+  onTtrScoreRoute,
+  onTtrAdjustScore,
+  onTtrUndoScore,
+  onTtrEndTurn,
 }: ActiveTabletopViewProps) {
   const { t, locale } = useI18n();
   const appActions = useAppActions();
@@ -239,6 +265,7 @@ export function ActiveTabletopView({
   const isYahtzeeMode = mode === 'yahtzee' && Boolean(tabletop?.yahtzee);
   const isTileRummyMode = mode === 'tile-rummy' && Boolean(tabletop?.tileRummy);
   const isSkyjoMode = Boolean(tabletop?.skyjo);
+  const isTicketToRideMode = mode === 'ticket-to-ride' && Boolean(tabletop?.ticketToRide);
   const gameCopy = getGameMeta(t, locale, activePack.id, appActions.customPacks);
 
   // Mobile & tablet 3-way view mode: default to smart Split view regardless of Center Screen presence
@@ -701,6 +728,7 @@ export function ActiveTabletopView({
         isYahtzeeMode={isYahtzeeMode}
         isTileRummyMode={isTileRummyMode}
         isSkyjoMode={isSkyjoMode}
+        isTicketToRideMode={isTicketToRideMode}
         isPassiveTv={isPassiveTv}
         wakeLockActive={wakeLockActive}
         textScale={textScale}
@@ -767,6 +795,16 @@ export function ActiveTabletopView({
         onReturnTileRummyTile={onReturnTileRummyTile}
         onDrawTileRummyDiscard={onDrawTileRummyDiscard}
         onSkyjoNextRound={onSkyjoNextRound}
+        onTtrDrawPile={onTtrDrawPile}
+        onTtrTakeMarket={onTtrTakeMarket}
+        onTtrTakeDiscard={onTtrTakeDiscard}
+        onTtrShuffleDiscard={onTtrShuffleDiscard}
+        onTtrRefreshMarket={onTtrRefreshMarket}
+        onTtrSetPlayerColor={onTtrSetPlayerColor}
+        onTtrScoreRoute={onTtrScoreRoute}
+        onTtrAdjustScore={onTtrAdjustScore}
+        onTtrUndoScore={onTtrUndoScore}
+        onTtrEndTurn={onTtrEndTurn}
         onNotifyInfo={notifyInfo}
         play={play}
       />
@@ -787,6 +825,7 @@ export function ActiveTabletopView({
       isYahtzeeMode={isYahtzeeMode}
       isTileRummyMode={isTileRummyMode}
       isSkyjoMode={isSkyjoMode}
+      isTicketToRideMode={isTicketToRideMode}
       isPhonesOnly={isPhonesOnly}
       isCompactLandscape={isCompactLandscape}
       isWideSplit={isWideSplit}
@@ -873,6 +912,18 @@ export function ActiveTabletopView({
       onSkyjoDiscardHeld={onSkyjoDiscardHeld}
       onSkyjoCancelHeld={onSkyjoCancelHeld}
       onSkyjoNextRound={onSkyjoNextRound}
+      onTtrDrawPile={onTtrDrawPile}
+      onTtrTakeMarket={onTtrTakeMarket}
+      onTtrDiscardCards={onTtrDiscardCards}
+      onTtrTakeDiscard={onTtrTakeDiscard}
+      onTtrShuffleDiscard={onTtrShuffleDiscard}
+      onTtrRefreshMarket={onTtrRefreshMarket}
+      onTtrSortHand={onTtrSortHand}
+      onTtrSetPlayerColor={onTtrSetPlayerColor}
+      onTtrScoreRoute={onTtrScoreRoute}
+      onTtrAdjustScore={onTtrAdjustScore}
+      onTtrUndoScore={onTtrUndoScore}
+      onTtrEndTurn={onTtrEndTurn}
       onNotifyInfo={notifyInfo}
       play={play}
     />

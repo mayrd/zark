@@ -4,6 +4,8 @@ import type {
   SupportedLocale,
   TableEdge,
   TabletopErrorCode,
+  TrainCardColor,
+  TrainPlayerColor,
   YahtzeeCategory,
 } from '@zark/shared';
 import type { GameRulesCopy } from './rules/en';
@@ -276,6 +278,41 @@ export interface TranslationDict {
     matchWinnerBanner: string;
     nextRound: string;
     newMatch: string;
+  };
+  ticketToRide: {
+    drawPile: string;
+    market: string;
+    discardPile: string;
+    emptyDiscard: string;
+    drawCard: string;
+    takeCard: string;
+    discardSelected: string;
+    claimAndDiscard: string;
+    takeTopDiscard: string;
+    shuffleDiscard: string;
+    shuffleDiscardShort: string;
+    refreshMarket: string;
+    threeJokersHint: string;
+    drawEmptyHint: string;
+    drawnProgress: string;
+    turnDoneHint: string;
+    faceUpJokerHint: string;
+    scoreRouteTitle: string;
+    scoreButton: string;
+    trainsSingular: string;
+    trainsPlural: string;
+    manualAdjustTitle: string;
+    undoScore: string;
+    scoreForPlayer: string;
+    playerColorLabel: string;
+    pickColorHint: string;
+    perimeterTrackLabel: string;
+    lapBadge: string;
+    handColorsSummary: string;
+    emptyHand: string;
+    endTurn: string;
+    cardColors: Record<TrainCardColor, string>;
+    playerColors: Record<TrainPlayerColor, string>;
   };
   zones: Record<
     'draw' | 'discard' | 'flop' | 'turn' | 'river' | 'pot' | 'blind' | 'trump' | 'trick' | 'melds',

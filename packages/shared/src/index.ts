@@ -11,8 +11,17 @@ export * from './canasta.js';
 export * from './yahtzee.js';
 export * from './tileRummy.js';
 export * from './skyjo.js';
+export * from './ticketToRide.js';
 
 import type { SkyjoSlotPayload } from './skyjo.js';
+import type {
+  TtrAdjustScorePayload,
+  TtrDiscardCardsPayload,
+  TtrMarketSlotPayload,
+  TtrScoreRoutePayload,
+  TtrSetPlayerColorPayload,
+  TtrUndoScorePayload,
+} from './ticketToRide.js';
 
 import type {
   DragLudoPawnPayload,
@@ -358,4 +367,34 @@ export interface ClientToServerEvents {
   'skyjo:discard_held': (ack?: (response: TabletopActionResponse) => void) => void;
   'skyjo:cancel_held': (ack?: (response: TabletopActionResponse) => void) => void;
   'skyjo:next_round': (ack?: (response: TabletopActionResponse) => void) => void;
+  'ttr:draw_pile': (ack?: (response: TabletopActionResponse) => void) => void;
+  'ttr:take_market': (
+    payload: TtrMarketSlotPayload,
+    ack?: (response: TabletopActionResponse) => void,
+  ) => void;
+  'ttr:discard_cards': (
+    payload: TtrDiscardCardsPayload,
+    ack?: (response: TabletopActionResponse) => void,
+  ) => void;
+  'ttr:take_discard': (ack?: (response: TabletopActionResponse) => void) => void;
+  'ttr:shuffle_discard': (ack?: (response: TabletopActionResponse) => void) => void;
+  'ttr:refresh_market': (ack?: (response: TabletopActionResponse) => void) => void;
+  'ttr:sort_hand': (ack?: (response: TabletopActionResponse) => void) => void;
+  'ttr:set_player_color': (
+    payload: TtrSetPlayerColorPayload,
+    ack?: (response: TabletopActionResponse) => void,
+  ) => void;
+  'ttr:score_route': (
+    payload: TtrScoreRoutePayload,
+    ack?: (response: TabletopActionResponse) => void,
+  ) => void;
+  'ttr:adjust_score': (
+    payload: TtrAdjustScorePayload,
+    ack?: (response: TabletopActionResponse) => void,
+  ) => void;
+  'ttr:undo_score': (
+    payload: TtrUndoScorePayload,
+    ack?: (response: TabletopActionResponse) => void,
+  ) => void;
+  'ttr:end_turn': (ack?: (response: TabletopActionResponse) => void) => void;
 }

@@ -788,6 +788,94 @@ export async function createZarkApp(config: ServerConfig): Promise<ZarkApp> {
       ack?.(result);
     });
 
+    socket.on('ttr:draw_pile', (ack) => {
+      const { code, result } = roomManager.ttrDrawPile(socket.id);
+      if (result.ok && code) broadcastTabletop(code);
+      ack?.(result);
+    });
+
+    socket.on('ttr:take_market', (payload, ack) => {
+      const { code, result } = roomManager.ttrTakeMarket(socket.id, payload.slotIndex);
+      if (result.ok && code) broadcastTabletop(code);
+      ack?.(result);
+    });
+
+    socket.on('ttr:discard_cards', (payload, ack) => {
+      const { code, result } = roomManager.ttrDiscardCards(
+        socket.id,
+        payload.cardIds,
+        payload.routeLength,
+      );
+      if (result.ok && code) broadcastTabletop(code);
+      ack?.(result);
+    });
+
+    socket.on('ttr:take_discard', (ack) => {
+      const { code, result } = roomManager.ttrTakeDiscard(socket.id);
+      if (result.ok && code) broadcastTabletop(code);
+      ack?.(result);
+    });
+
+    socket.on('ttr:shuffle_discard', (ack) => {
+      const { code, result } = roomManager.ttrShuffleDiscard(socket.id);
+      if (result.ok && code) broadcastTabletop(code);
+      ack?.(result);
+    });
+
+    socket.on('ttr:refresh_market', (ack) => {
+      const { code, result } = roomManager.ttrRefreshMarket(socket.id);
+      if (result.ok && code) broadcastTabletop(code);
+      ack?.(result);
+    });
+
+    socket.on('ttr:sort_hand', (ack) => {
+      const { code, result } = roomManager.ttrSortHand(socket.id);
+      if (result.ok && code) broadcastTabletop(code);
+      ack?.(result);
+    });
+
+    socket.on('ttr:set_player_color', (payload, ack) => {
+      const { code, result } = roomManager.ttrSetPlayerColor(
+        socket.id,
+        payload.color,
+        payload.playerId,
+      );
+      if (result.ok && code) broadcastTabletop(code);
+      ack?.(result);
+    });
+
+    socket.on('ttr:score_route', (payload, ack) => {
+      const { code, result } = roomManager.ttrScoreRoute(
+        socket.id,
+        payload.routeLength,
+        payload.playerId,
+      );
+      if (result.ok && code) broadcastTabletop(code);
+      ack?.(result);
+    });
+
+    socket.on('ttr:adjust_score', (payload, ack) => {
+      const { code, result } = roomManager.ttrAdjustScore(
+        socket.id,
+        payload.delta,
+        payload.playerId,
+      );
+      if (result.ok && code) broadcastTabletop(code);
+      ack?.(result);
+    });
+
+    socket.on('ttr:undo_score', (payload, ack) => {
+      const { code, result } = roomManager.ttrUndoScore(socket.id, payload?.playerId);
+      if (result.ok && code) broadcastTabletop(code);
+      ack?.(result);
+    });
+
+    socket.on('ttr:end_turn', (ack) => {
+      const { code, result } = roomManager.ttrEndTurn(socket.id);
+      if (result.ok && code) broadcastTabletop(code);
+      ack?.(result);
+    });
+
     socket.on('disconnect', () => {
       clearSocketAim(socket.id);
       const detached = roomManager.detachSocket(socket.id);

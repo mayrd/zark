@@ -22,6 +22,8 @@ import type {
   TabletopClientState,
   TeamId,
   ThrowAimUpdatedEvent,
+  TrainPlayerColor,
+  TrainRouteLength,
   TvDisplayUpdatePayload,
   YahtzeeCategory,
 } from '@zark/shared';
@@ -33,6 +35,7 @@ import { CommunityTableSurface } from '../CommunityTableSurface';
 import { LudoBoardSurface } from '../LudoBoardSurface';
 import { ScoreboardDrawer } from '../ScoreboardDrawer';
 import { SkyjoBoardSurface } from '../skyjo/SkyjoBoardSurface';
+import { TicketToRideBoardSurface } from '../ticketToRide/TicketToRideBoardSurface';
 import { TileRummyBoardSurface } from '../tileRummy/TileRummyBoardSurface';
 import { YahtzeeBoardSurface } from '../yahtzee/YahtzeeBoardSurface';
 
@@ -45,6 +48,7 @@ export interface CenterTabletopShellProps {
   isYahtzeeMode: boolean;
   isTileRummyMode: boolean;
   isSkyjoMode: boolean;
+  isTicketToRideMode: boolean;
   isPassiveTv: boolean;
   wakeLockActive: boolean;
   textScale: number;
@@ -111,6 +115,16 @@ export interface CenterTabletopShellProps {
   onReturnTileRummyTile: (tileId: string, fromMeldId: string) => void;
   onDrawTileRummyDiscard?: () => void;
   onSkyjoNextRound?: () => void;
+  onTtrDrawPile?: () => void;
+  onTtrTakeMarket?: (slotIndex: number) => void;
+  onTtrTakeDiscard?: () => void;
+  onTtrShuffleDiscard?: () => void;
+  onTtrRefreshMarket?: () => void;
+  onTtrSetPlayerColor?: (color: TrainPlayerColor, playerId?: string) => void;
+  onTtrScoreRoute?: (routeLength: TrainRouteLength, playerId?: string) => void;
+  onTtrAdjustScore?: (delta: number, playerId?: string) => void;
+  onTtrUndoScore?: (playerId?: string) => void;
+  onTtrEndTurn?: () => void;
   onNotifyInfo: (msg: string) => void;
   play: (effect: SoundEffectName) => void;
 }
@@ -124,6 +138,7 @@ export function CenterTabletopShell({
   isYahtzeeMode,
   isTileRummyMode,
   isSkyjoMode,
+  isTicketToRideMode,
   isPassiveTv,
   wakeLockActive,
   textScale,
@@ -190,6 +205,16 @@ export function CenterTabletopShell({
   onReturnTileRummyTile,
   onDrawTileRummyDiscard,
   onSkyjoNextRound,
+  onTtrDrawPile,
+  onTtrTakeMarket,
+  onTtrTakeDiscard,
+  onTtrShuffleDiscard,
+  onTtrRefreshMarket,
+  onTtrSetPlayerColor,
+  onTtrScoreRoute,
+  onTtrAdjustScore,
+  onTtrUndoScore,
+  onTtrEndTurn,
   onNotifyInfo,
   play,
 }: CenterTabletopShellProps) {
@@ -545,6 +570,98 @@ export function CenterTabletopShell({
                 ? () => {
                     markLocalTableAction();
                     onSkyjoNextRound();
+                  }
+                : undefined
+            }
+          />
+        </div>
+      ) : isTicketToRideMode && tabletop?.ticketToRide ? (
+        <div
+          className={`relative flex min-h-0 w-full flex-1 flex-col overflow-hidden ${
+            zenMode && isPassiveTv ? 'pt-11' : ''
+          }`}
+        >
+          <TicketToRideBoardSurface
+            ticketToRide={tabletop.ticketToRide}
+            players={room.players}
+            passiveTv={isPassiveTv}
+            onDrawPile={
+              onTtrDrawPile
+                ? () => {
+                    markLocalTableAction();
+                    onTtrDrawPile();
+                  }
+                : undefined
+            }
+            onTakeMarket={
+              onTtrTakeMarket
+                ? (slotIndex) => {
+                    markLocalTableAction();
+                    onTtrTakeMarket(slotIndex);
+                  }
+                : undefined
+            }
+            onTakeDiscard={
+              onTtrTakeDiscard
+                ? () => {
+                    markLocalTableAction();
+                    onTtrTakeDiscard();
+                  }
+                : undefined
+            }
+            onShuffleDiscard={
+              onTtrShuffleDiscard
+                ? () => {
+                    markLocalTableAction();
+                    onTtrShuffleDiscard();
+                  }
+                : undefined
+            }
+            onRefreshMarket={
+              onTtrRefreshMarket
+                ? () => {
+                    markLocalTableAction();
+                    onTtrRefreshMarket();
+                  }
+                : undefined
+            }
+            onSetPlayerColor={
+              onTtrSetPlayerColor
+                ? (color, playerId) => {
+                    markLocalTableAction();
+                    onTtrSetPlayerColor(color, playerId);
+                  }
+                : undefined
+            }
+            onScoreRoute={
+              onTtrScoreRoute
+                ? (routeLength, playerId) => {
+                    markLocalTableAction();
+                    onTtrScoreRoute(routeLength, playerId);
+                  }
+                : undefined
+            }
+            onAdjustScore={
+              onTtrAdjustScore
+                ? (delta, playerId) => {
+                    markLocalTableAction();
+                    onTtrAdjustScore(delta, playerId);
+                  }
+                : undefined
+            }
+            onUndoScore={
+              onTtrUndoScore
+                ? (playerId) => {
+                    markLocalTableAction();
+                    onTtrUndoScore(playerId);
+                  }
+                : undefined
+            }
+            onEndTurn={
+              onTtrEndTurn
+                ? () => {
+                    markLocalTableAction();
+                    onTtrEndTurn();
                   }
                 : undefined
             }

@@ -1269,4 +1269,139 @@ class TestTier4RealWorldScenarios(ZarkE2ETestCase):
             f"Expected Canasta felt above hand on tablet_landscape: {felt_box} vs {scroller_box}",
         )
 
+    def test_s17_ticket_to_ride_cards_scoring_reshuffle_and_passive_tv(self) -> None:
+        """S17: Zug um Zug How-to-Play EN/DE/ES/FR, passive TV 0 buttons, zero-trust deck, color switch, draws, discard, 1-7 route scoring, and reshuffle."""
+        tv = self.open_device("tv_fhd", path="/tv", label="s17-tv")
+        tv.page.locator('[data-tv-passive-lobby="true"]').wait_for(state="visible", timeout=10_000)
+        code = tv.page.locator('[data-tv-room-code="true"]').inner_text().strip()
+
+        p1 = self.open_device("phone_small", label="s17-p1-360-de")
+        p2 = self.open_device("phone_portrait", label="s17-p2-en")
+        join_room_via_url(p1.page, self.base_url, code, "Oma")
+        join_room_via_url(p2.page, self.base_url, code, "Leo")
+        time.sleep(0.3)
+
+        # Verify How-to-Play modal for Ticket to Ride across all 4 locales at 360px
+        for locale in ("en", "de", "es", "fr"):
+            switch_language(p1.page, locale)
+            p1.page.locator('[data-rules-game="ticket-to-ride"]').click()
+            dlg = p1.page.locator('[data-how-to-play-modal="true"]')
+            dlg.wait_for(state="visible", timeout=5_000)
+            self.assertEqual(dlg.get_attribute("data-how-to-play-game"), "ticket-to-ride")
+            assert_no_horizontal_overflow(p1.page, label=f"s17 TTR HowToPlay 360px {locale}")
+            close_active_modal(p1.page, via_escape=True)
+            dlg.wait_for(state="hidden", timeout=5_000)
+
+        switch_language(p1.page, "de")
+        launch_game(p1.page, "ticket-to-ride")
+        tv.page.locator('[data-ttr-board="true"]').wait_for(state="visible", timeout=8_000)
+        p1.page.locator('[data-ttr-phone="true"]').wait_for(state="visible", timeout=8_000)
+        p2.page.locator('[data-ttr-phone="true"]').wait_for(state="visible", timeout=8_000)
+
+        # Passive TV invariant: ZERO buttons inside TicketToRideBoardSurface
+        self.assertEqual(tv.page.locator('[data-ttr-board="true"] button').count(), 0)
+        tv.page.locator('[data-ttr-perimeter-track="full"]').wait_for(state="visible", timeout=5_000)
+        self.assertEqual(tv.page.locator('[data-ttr-market-slot]').count(), 5)
+        self.assertEqual(tv.page.locator('[data-ttr-draw-count="true"]').inner_text().strip(), "97")
+
+        # Zero-trust check via raw Socket.IO
+        obs = self.open_socket()
+        self.assertTrue(obs.emit("room:join", {"code": code, "role": "table"})["ok"])
+        tv_ts = obs.wait_for_event("tabletop:state", predicate=lambda s: bool(s.get("ticketToRide")))
+        self.assertEqual(tv_ts["ticketToRide"]["myHand"], [])
+        self.assertNotIn("drawPile", tv_ts["ticketToRide"])
+
+        rm = obs.wait_for_event("room:state", predicate=lambda r: len(r.get("players", [])) == 2)
+        p1_pid = next(p["id"] for p in rm["players"] if p["name"] == "Oma")
+
+        assert_no_horizontal_overflow(p1.page, label="s17 TTR 360px DE initial")
+        assert_no_horizontal_overflow(tv.page, label="s17 TTR passive TV initial")
+
+        # Switch p1 player color to black
+        p1.page.locator('[data-ttr-color-picker-toggle="true"]').click()
+        p1.page.locator('[data-ttr-pick-color="black"]').click()
+        obs.wait_for_event(
+            "tabletop:state",
+            predicate=lambda s: ((s.get("ticketToRide") or {}).get("playerColors") or {}).get(p1_pid)
+            == "black",
+            timeout=5.0,
+        )
+
+        # Draw 1 card from open market (slot 0) and 1 card from draw pile
+        p1.page.locator('[data-ttr-phone-market-slot="0"]').click()
+        obs.wait_for_event(
+            "tabletop:state",
+            predicate=lambda s: ((s.get("ticketToRide") or {}).get("drawCount") == 96),
+            timeout=5.0,
+        )
+        p1.page.locator('[data-ttr-phone-draw="true"]').click()
+        after_draw = obs.wait_for_event(
+            "tabletop:state",
+            predicate=lambda s: ((s.get("ticketToRide") or {}).get("drawCount") == 95),
+            timeout=5.0,
+        )
+        self.assertEqual(after_draw["ticketToRide"]["handCounts"][p1_pid], 6)
+        self.assertEqual(after_draw["ticketToRide"]["drawnThisTurn"], 2)
+        self.assertEqual(p1.page.locator('[data-ttr-hand-card]').count(), 6)
+        self.assertEqual(tv.page.locator('[data-ttr-market-slot]').count(), 5)
+
+        # Select 2 hand cards and discard them onto discard pile
+        hand_cards = p1.page.locator('[data-ttr-hand-card]')
+        hand_cards.nth(0).click()
+        hand_cards.nth(1).click()
+        p1.page.locator('[data-ttr-discard-selected="true"]').click()
+        after_discard = obs.wait_for_event(
+            "tabletop:state",
+            predicate=lambda s: ((s.get("ticketToRide") or {}).get("discardCount") == 2),
+            timeout=5.0,
+        )
+        self.assertEqual(after_discard["ticketToRide"]["handCounts"][p1_pid], 4)
+
+        # Open route scorer and score a 4-train route (+7 pts)
+        p1.page.locator('[data-ttr-toggle-scorer="true"]').click()
+        p1.page.locator('[data-ttr-scorer-panel="true"]').wait_for(state="visible", timeout=5_000)
+        assert_no_horizontal_overflow(p1.page, label="s17 TTR 360px DE scorer open")
+        p1.page.locator('[data-ttr-score-route="4"]').click()
+        obs.wait_for_event(
+            "tabletop:state",
+            predicate=lambda s: ((s.get("ticketToRide") or {}).get("scores") or {}).get(p1_pid) == 7,
+            timeout=5.0,
+        )
+        self.assertIn("7", p1.page.locator('[data-ttr-my-score="true"]').inner_text())
+        self.assertIn("7", tv.page.locator(f'[data-ttr-score="{p1_pid}"]').inner_text())
+        tv.page.locator(f'[data-ttr-track-cell="7"] [data-ttr-track-marker="{p1_pid}"]').wait_for(
+            state="visible", timeout=5_000
+        )
+
+        # Anytime discard-to-draw reshuffle via phone button
+        p1.page.locator('[data-ttr-phone-shuffle-discard="true"]').click()
+        after_shuffle = obs.wait_for_event(
+            "tabletop:state",
+            predicate=lambda s: ((s.get("ticketToRide") or {}).get("discardCount") == 0),
+            timeout=5.0,
+        )
+        self.assertEqual(after_shuffle["ticketToRide"]["drawCount"], 97)
+
+        # Discard 1 card again and reshuffle via DealerControlsTab
+        p1.page.locator('[data-ttr-hand-card]').nth(0).click()
+        p1.page.locator('[data-ttr-discard-selected="true"]').click()
+        obs.wait_for_event(
+            "tabletop:state",
+            predicate=lambda s: ((s.get("ticketToRide") or {}).get("discardCount") == 1),
+            timeout=5.0,
+        )
+        p1.page.locator('[data-phone-tv-dealer-btn="true"]').click()
+        p1.page.locator('[data-dealer-action="ttr_shuffle_discard"]').wait_for(
+            state="visible", timeout=5_000
+        )
+        p1.page.locator('[data-dealer-action="ttr_shuffle_discard"]').click()
+        obs.wait_for_event(
+            "tabletop:state",
+            predicate=lambda s: ((s.get("ticketToRide") or {}).get("discardCount") == 0),
+            timeout=5.0,
+        )
+
+        self.assertEqual(tv.page.locator('[data-ttr-board="true"] button').count(), 0)
+        assert_no_horizontal_overflow(p1.page, label="s17 TTR 360px DE final")
+        assert_no_horizontal_overflow(tv.page, label="s17 TTR passive TV final")
 
