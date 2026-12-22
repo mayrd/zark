@@ -7,6 +7,7 @@ export type BuiltInGamePackId =
   | 'word-agents'
   | 'tile-rummy'
   | 'skyjo'
+  | 'ticket-to-ride'
   | 'color-match'
   | 'texas-holdem'
   | 'mau-mau'
@@ -55,7 +56,7 @@ export interface TableZoneDef {
 }
 
 export interface GamePackModules {
-  mode?: 'cards' | 'ludo' | 'yahtzee' | 'word-agents' | 'tile-rummy' | 'skyjo';
+  mode?: 'cards' | 'ludo' | 'yahtzee' | 'word-agents' | 'tile-rummy' | 'skyjo' | 'ticket-to-ride';
   turnTracker?: boolean;
   reverseDirection?: boolean;
   chipsPot?: boolean;
@@ -175,6 +176,21 @@ export const GAME_PACKS: readonly GamePackDef[] = [
     zones: [],
     modules: {
       mode: 'skyjo',
+      turnTracker: true,
+    },
+  },
+  {
+    id: 'ticket-to-ride',
+    category: 'board',
+    accentId: 'amber',
+    minPlayers: 2,
+    maxPlayers: 5,
+    durationMinutes: '30–60',
+    deckPreset: 'standard-52',
+    initialDealCount: 0,
+    zones: [],
+    modules: {
+      mode: 'ticket-to-ride',
       turnTracker: true,
     },
   },

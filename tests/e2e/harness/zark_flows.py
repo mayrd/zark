@@ -64,6 +64,7 @@ GAME_TITLE_REGEXES: dict[str, re.Pattern[str]] = {
     "word-agents": re.compile(r"word agents|wort-agenten|agentes|agents secrets", re.I),
     "tile-rummy": re.compile(r"tile rummy|zahlen-rommé|rummy de fichas|rami de tuiles", re.I),
     "skyjo": re.compile(r"\bskyjo\b", re.I),
+    "ticket-to-ride": re.compile(r"zug um zug|ticket to ride|aventureros al tren|aventuriers du rail", re.I),
     "color-match": re.compile(r"color match|farbmatch", re.I),
     "texas-holdem": re.compile(r"texas hold'em|hold'em", re.I),
     "mau-mau": re.compile(r"mau-mau|crazy eights|ocho loco|8 américain", re.I),

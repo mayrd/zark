@@ -15,6 +15,8 @@ import {
   type TabletopActionResponse,
   type TabletopClientState,
   type TeamId,
+  type TrainPlayerColor,
+  type TrainRouteLength,
   type WordAgentsPlayerRole,
   type WordAgentsTeam,
   type YahtzeeCategory,
@@ -34,6 +36,7 @@ import {
   type PersistedTabletopState,
 } from './engines/tabletopProjection.js';
 import { SkyjoEngine } from './engines/skyjoEngine.js';
+import { TicketToRideEngine } from './engines/ticketToRideEngine.js';
 import { TileRummyEngine } from './engines/tileRummyEngine.js';
 import { WordAgentsEngine } from './engines/wordAgentsEngine.js';
 import { YahtzeeEngine } from './engines/yahtzeeEngine.js';
@@ -66,6 +69,7 @@ export class TabletopEngine {
   private wordAgentsEngine: WordAgentsEngine | null = null;
   private tileRummyEngine: TileRummyEngine | null = null;
   private skyjoEngine: SkyjoEngine | null = null;
+  private ticketToRideEngine: TicketToRideEngine | null = null;
   private nextZIndex = 1;
   private updatedAt = Date.now();
   private cards = new Map<string, InternalCard>();
@@ -103,6 +107,9 @@ export class TabletopEngine {
         : null;
       this.tileRummyEngine = persisted.tileRummy ? new TileRummyEngine(persisted.tileRummy) : null;
       this.skyjoEngine = persisted.skyjo ? new SkyjoEngine(persisted.skyjo) : null;
+      this.ticketToRideEngine = persisted.ticketToRide
+        ? new TicketToRideEngine(persisted.ticketToRide)
+        : null;
       this.nextZIndex = persisted.nextZIndex;
       this.updatedAt = persisted.updatedAt;
       for (const card of persisted.cards) {
@@ -122,7 +129,8 @@ export class TabletopEngine {
         this.yahtzeeEngine ||
         this.wordAgentsEngine ||
         this.tileRummyEngine ||
-        this.skyjoEngine,
+        this.skyjoEngine ||
+        this.ticketToRideEngine,
     );
   }
 
@@ -229,6 +237,7 @@ export class TabletopEngine {
     this.wordAgentsEngine = null;
     this.tileRummyEngine = null;
     this.skyjoEngine = null;
+    this.ticketToRideEngine = null;
 
     // Ludo / Mensch ärgere dich nicht board setup
     if (pack.modules.mode === 'ludo') {
@@ -286,6 +295,18 @@ export class TabletopEngine {
       this.skyjoEngine.setup(seatedPlayerIds);
       this.diceEngine.clearActiveRoll();
       this.turnPlayerId = this.skyjoEngine.getTurnPlayerId();
+      this.updatedAt = Date.now();
+      return;
+    }
+
+    // Zug um Zug / Ticket to Ride card & score-track setup
+    if (pack.modules.mode === 'ticket-to-ride') {
+      this.cards.clear();
+      this.ticketToRideEngine = new TicketToRideEngine();
+      this.ticketToRideEngine.setup(seatedPlayerIds);
+      this.diceEngine.clearActiveRoll();
+      this.turnPlayerId = this.ticketToRideEngine.getTurnPlayerId();
+      this.scores = this.ticketToRideEngine.getScores();
       this.updatedAt = Date.now();
       return;
     }
@@ -383,6 +404,14 @@ export class TabletopEngine {
       this.updatedAt = Date.now();
       return;
     }
+    if (this.ticketToRideEngine) {
+      this.ticketToRideEngine.startNewGame();
+      this.roundNumber = this.ticketToRideEngine.getRoundNumber();
+      this.turnPlayerId = this.ticketToRideEngine.getTurnPlayerId();
+      this.scores = this.ticketToRideEngine.getScores();
+      this.updatedAt = Date.now();
+      return;
+    }
     this.roundNumber += 1;
     // Rotate starting turn to the next seated player for the new round
     if (seatedPlayerIds.length > 0 && this.turnPlayerId) {
@@ -428,6 +457,11 @@ export class TabletopEngine {
     if (this.skyjoEngine) {
       this.skyjoEngine.ensurePlayer(playerId);
       this.turnPlayerId = this.skyjoEngine.getTurnPlayerId();
+    }
+    if (this.ticketToRideEngine) {
+      this.ticketToRideEngine.ensurePlayer(playerId);
+      this.turnPlayerId = this.ticketToRideEngine.getTurnPlayerId();
+      this.scores = this.ticketToRideEngine.getScores();
     }
   }
 
@@ -594,6 +628,14 @@ export class TabletopEngine {
       return { ok: true };
     }
 
+    if (this.ticketToRideEngine) {
+      this.ticketToRideEngine.endTurn();
+      this.turnPlayerId = this.ticketToRideEngine.getTurnPlayerId();
+      this.diceEngine.clearActiveRoll();
+      this.updatedAt = Date.now();
+      return { ok: true };
+    }
+
     if (this.yahtzeeEngine) {
       this.yahtzeeEngine.advanceTurn();
       const curr = this.diceEngine.serialize();
@@ -709,6 +751,12 @@ export class TabletopEngine {
     if (this.skyjoEngine) {
       this.skyjoEngine.handlePlayerRemoved(departingPlayerId);
       this.turnPlayerId = this.skyjoEngine.getTurnPlayerId();
+      changed = true;
+    }
+    if (this.ticketToRideEngine) {
+      this.ticketToRideEngine.handlePlayerRemoved(departingPlayerId);
+      this.turnPlayerId = this.ticketToRideEngine.getTurnPlayerId();
+      this.scores = this.ticketToRideEngine.getScores();
       changed = true;
     }
 
@@ -1643,6 +1691,121 @@ export class TabletopEngine {
     return { ok: true };
   }
 
+  ttrDrawPile(actorPlayerId: string | null): TabletopActionResponse {
+    if (!this.ticketToRideEngine) return { ok: false, error: 'INVALID_MOVE' };
+    const res = this.ticketToRideEngine.drawFromPile(actorPlayerId);
+    if (res.ok) this.updatedAt = Date.now();
+    return res;
+  }
+
+  ttrTakeMarket(actorPlayerId: string | null, slotIndex: number): TabletopActionResponse {
+    if (!this.ticketToRideEngine) return { ok: false, error: 'INVALID_MOVE' };
+    const res = this.ticketToRideEngine.takeMarketCard(actorPlayerId, slotIndex);
+    if (res.ok) this.updatedAt = Date.now();
+    return res;
+  }
+
+  ttrDiscardCards(
+    actorPlayerId: string | null,
+    cardIds: string[],
+    routeLength?: TrainRouteLength,
+  ): TabletopActionResponse {
+    if (!this.ticketToRideEngine) return { ok: false, error: 'INVALID_MOVE' };
+    const res = this.ticketToRideEngine.discardCards(actorPlayerId, cardIds, routeLength);
+    if (res.ok) {
+      this.scores = this.ticketToRideEngine.getScores();
+      this.updatedAt = Date.now();
+    }
+    return res;
+  }
+
+  ttrTakeDiscard(actorPlayerId: string | null): TabletopActionResponse {
+    if (!this.ticketToRideEngine) return { ok: false, error: 'INVALID_MOVE' };
+    const res = this.ticketToRideEngine.takeTopDiscard(actorPlayerId);
+    if (res.ok) this.updatedAt = Date.now();
+    return res;
+  }
+
+  ttrShuffleDiscard(): TabletopActionResponse {
+    if (!this.ticketToRideEngine) return { ok: false, error: 'INVALID_MOVE' };
+    const res = this.ticketToRideEngine.shuffleDiscardIntoDraw();
+    if (res.ok) this.updatedAt = Date.now();
+    return res;
+  }
+
+  ttrRefreshMarket(): TabletopActionResponse {
+    if (!this.ticketToRideEngine) return { ok: false, error: 'INVALID_MOVE' };
+    const res = this.ticketToRideEngine.refreshMarket();
+    if (res.ok) this.updatedAt = Date.now();
+    return res;
+  }
+
+  ttrSortHand(actorPlayerId: string | null): TabletopActionResponse {
+    if (!this.ticketToRideEngine) return { ok: false, error: 'INVALID_MOVE' };
+    const res = this.ticketToRideEngine.sortHand(actorPlayerId);
+    if (res.ok) this.updatedAt = Date.now();
+    return res;
+  }
+
+  ttrSetPlayerColor(
+    actorPlayerId: string | null,
+    color: TrainPlayerColor,
+    targetPlayerId?: string,
+  ): TabletopActionResponse {
+    if (!this.ticketToRideEngine) return { ok: false, error: 'INVALID_MOVE' };
+    const res = this.ticketToRideEngine.setPlayerColor(actorPlayerId, color, targetPlayerId);
+    if (res.ok) this.updatedAt = Date.now();
+    return res;
+  }
+
+  ttrScoreRoute(
+    actorPlayerId: string | null,
+    routeLength: TrainRouteLength,
+    targetPlayerId?: string,
+  ): TabletopActionResponse {
+    if (!this.ticketToRideEngine) return { ok: false, error: 'INVALID_MOVE' };
+    const res = this.ticketToRideEngine.scoreRoute(actorPlayerId, routeLength, targetPlayerId);
+    if (res.ok) {
+      this.scores = this.ticketToRideEngine.getScores();
+      this.updatedAt = Date.now();
+    }
+    return res;
+  }
+
+  ttrAdjustScore(
+    actorPlayerId: string | null,
+    delta: number,
+    targetPlayerId?: string,
+  ): TabletopActionResponse {
+    if (!this.ticketToRideEngine) return { ok: false, error: 'INVALID_MOVE' };
+    const res = this.ticketToRideEngine.adjustScore(actorPlayerId, delta, targetPlayerId);
+    if (res.ok) {
+      this.scores = this.ticketToRideEngine.getScores();
+      this.updatedAt = Date.now();
+    }
+    return res;
+  }
+
+  ttrUndoScore(actorPlayerId: string | null, targetPlayerId?: string): TabletopActionResponse {
+    if (!this.ticketToRideEngine) return { ok: false, error: 'INVALID_MOVE' };
+    const res = this.ticketToRideEngine.undoLastScore(actorPlayerId, targetPlayerId);
+    if (res.ok) {
+      this.scores = this.ticketToRideEngine.getScores();
+      this.updatedAt = Date.now();
+    }
+    return res;
+  }
+
+  ttrEndTurn(): TabletopActionResponse {
+    if (!this.ticketToRideEngine) return { ok: false, error: 'INVALID_MOVE' };
+    const res = this.ticketToRideEngine.endTurn();
+    if (res.ok) {
+      this.turnPlayerId = this.ticketToRideEngine.getTurnPlayerId();
+      this.updatedAt = Date.now();
+    }
+    return res;
+  }
+
   moveLudoPawn(pawnId: string, seatedPlayerIds: string[]): TabletopActionResponse {
     if (!this.ludoEngine) return { ok: false, error: 'INVALID_MOVE' };
     const activeRoll = this.diceEngine.getActiveRollValue();
@@ -1709,6 +1872,9 @@ export class TabletopEngine {
         skyjo: this.skyjoEngine
           ? this.skyjoEngine.projectForClient(role, viewerPlayerId)
           : null,
+        ticketToRide: this.ticketToRideEngine
+          ? this.ticketToRideEngine.projectForClient(role, viewerPlayerId)
+          : null,
         nextZIndex: this.nextZIndex,
         updatedAt: this.updatedAt,
         cards: this.cards.values(),
@@ -1742,6 +1908,7 @@ export class TabletopEngine {
       wordAgents: this.wordAgentsEngine ? this.wordAgentsEngine.serialize() : null,
       tileRummy: this.tileRummyEngine ? this.tileRummyEngine.serialize() : null,
       skyjo: this.skyjoEngine ? this.skyjoEngine.serialize() : null,
+      ticketToRide: this.ticketToRideEngine ? this.ticketToRideEngine.serialize() : null,
       nextZIndex: this.nextZIndex,
       updatedAt: this.updatedAt,
       cards: this.cards.values(),

@@ -26,6 +26,11 @@ interface FoleySnapshot {
   skyjoRevealedCount: number;
   skyjoClearedCols: number;
   skyjoPhase: string | null;
+  ttrScoreSum: number;
+  ttrDiscardCount: number;
+  ttrDrawCount: number;
+  ttrHandTotal: number;
+  ttrTurnPlayerId: string | null;
 }
 
 function buildFoleySnapshot(tabletop: TabletopClientState): FoleySnapshot {
@@ -82,6 +87,17 @@ function buildFoleySnapshot(tabletop: TabletopClientState): FoleySnapshot {
     }
   }
 
+  let ttrScoreSum = 0;
+  let ttrHandTotal = 0;
+  if (tabletop.ticketToRide) {
+    for (const score of Object.values(tabletop.ticketToRide.scores)) {
+      ttrScoreSum += score;
+    }
+    for (const count of Object.values(tabletop.ticketToRide.handCounts)) {
+      ttrHandTotal += count;
+    }
+  }
+
   return {
     gameId: tabletop.activeGameId,
     roundNumber: tabletop.roundNumber,
@@ -106,6 +122,11 @@ function buildFoleySnapshot(tabletop: TabletopClientState): FoleySnapshot {
     skyjoRevealedCount,
     skyjoClearedCols,
     skyjoPhase: tabletop.skyjo?.phase ?? null,
+    ttrScoreSum,
+    ttrDiscardCount: tabletop.ticketToRide?.discardCount ?? 0,
+    ttrDrawCount: tabletop.ticketToRide?.drawCount ?? 0,
+    ttrHandTotal,
+    ttrTurnPlayerId: tabletop.ticketToRide?.turnPlayerId ?? null,
   };
 }
 
@@ -179,6 +200,36 @@ export function useTabletopFoley(
     if (snap.tileRummyMeldTiles < prev.tileRummyMeldTiles) {
       play('undo');
       return;
+    }
+    if (snap.gameId === 'ticket-to-ride') {
+      if (
+        prev.ttrDiscardCount > 0 &&
+        snap.ttrDiscardCount === 0 &&
+        snap.ttrDrawCount > prev.ttrDrawCount
+      ) {
+        play('shuffle');
+        return;
+      }
+      if (snap.ttrScoreSum !== prev.ttrScoreSum) {
+        play('chip');
+        return;
+      }
+      if (
+        snap.ttrHandTotal !== prev.ttrHandTotal ||
+        snap.ttrDiscardCount !== prev.ttrDiscardCount ||
+        snap.ttrDrawCount !== prev.ttrDrawCount
+      ) {
+        play('card');
+        return;
+      }
+      if (
+        snap.ttrTurnPlayerId &&
+        prev.ttrTurnPlayerId &&
+        snap.ttrTurnPlayerId !== prev.ttrTurnPlayerId
+      ) {
+        play('turn');
+        return;
+      }
     }
 
     // Priority 1: Remote Poker pot award -> 'win'

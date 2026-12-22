@@ -70,6 +70,19 @@ export const rulesEn: Record<BuiltInGamePackId, GameRulesCopy> = {
     controlsTable: 'Shows the shared Draw & Discard piles and every player’s 4×3 grid live.',
     controlsTv: 'TV displays all grids and totals clearly; face-down cards and drawn cards stay strictly secret until placed.',
   },
+  'ticket-to-ride': {
+    summary: 'Ticket to Ride card table (110 train cards, 8 colors + 14 Jokers) with 5-card display, anytime discard reshuffle & 0–99 perimeter score track.',
+    steps: [
+      'Each player starts with 4 train cards and picks one of the 5 colors: Blue, Yellow, Red, Green, or Black.',
+      'On your turn draw 2 cards from the Draw Pile, the 5-Card Display, or mixed (taken slots refill immediately).',
+      'Discard cards face-up onto the Discard Pile — freely, or together with a route score (1–7 trains: 1→1, 2→2, 3→4, 4→7, 5→10, 6→15, 7→18 points).',
+      'Anytime during play, use “Shuffle Discard into Draw” to turn all discarded cards face-down and shuffle them back into the Draw Pile.',
+      'Scores move live around the 0–99 perimeter track (+100 lap badge past 100); use ± buttons for destination tickets or corrections.',
+    ],
+    controlsPhone: 'Pick your color, draw from the pile or 5-card display, select cards to discard or score a route, and reshuffle discard anytime.',
+    controlsTable: 'Shows the Draw Pile, 5-Card Display, Discard Pile, hand counts, and the 0–99 outer score track with live controls.',
+    controlsTv: 'TV shows the full 0–99 score track, Draw Pile, 5-Card Display, Discard Pile, and hand counts while hands stay secret.',
+  },
   'color-match': {
     summary: 'Be the first player to empty your hand by matching the top card by color, number, or action symbol.',
     steps: [
