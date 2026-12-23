@@ -2,7 +2,7 @@ interface SkyjoCardProps {
   value: number | null;
   faceUp: boolean;
   cleared?: boolean;
-  size?: 'xxs' | 'xs' | 'sm' | 'md' | 'lg' | 'fill';
+  size?: 'xxs' | 'xs' | 'sm' | 'md' | 'lg' | 'fill' | 'fill-board';
   highlighted?: boolean;
   disabled?: boolean;
   ariaLabel?: string;
@@ -95,6 +95,11 @@ const SIZE_CLASSES: Readonly<
   },
   fill: {
     box: 'skyjo-card-fill h-full w-full min-h-[48px] min-w-[48px] px-1 py-1 rounded-xl sm:rounded-2xl border-2 border-b-[3px] sm:border-b-4',
+    main: 'skyjo-card-fill-main',
+    corner: 'skyjo-card-fill-corner',
+  },
+  'fill-board': {
+    box: 'skyjo-card-fill h-full w-full min-h-[24px] min-w-[20px] px-0.5 py-0.5 rounded-lg sm:rounded-xl border border-b-2 sm:border-2 sm:border-b-[3px]',
     main: 'skyjo-card-fill-main',
     corner: 'skyjo-card-fill-corner',
   },

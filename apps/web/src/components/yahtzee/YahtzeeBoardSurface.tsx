@@ -66,6 +66,8 @@ interface YahtzeeBoardSurfaceProps {
   passiveTv?: boolean;
   compact?: boolean;
   hideControls?: boolean;
+  splitMode?: boolean;
+  wideSplit?: boolean;
   onRollDice: () => void;
   onToggleDieLock: (dieId: string) => void;
   onScoreCategory: (category: YahtzeeCategory, targetPlayerId?: string) => void;
@@ -79,6 +81,8 @@ export function YahtzeeBoardSurface({
   passiveTv = false,
   compact = false,
   hideControls = false,
+  splitMode = false,
+  wideSplit = false,
   onRollDice,
   onToggleDieLock,
   onScoreCategory,
@@ -100,6 +104,9 @@ export function YahtzeeBoardSurface({
     pid === 'solo' ? t.yahtzee.soloSheet : (playerMap.get(pid)?.name ?? pid);
   const activePlayerLabel = yahtzee.currentPlayerId ? getPlayerLabel(yahtzee.currentPlayerId) : '';
   const winnerLabels = yahtzee.winnerPlayerIds.map(getPlayerLabel).join(' & ');
+  const totalCategories = YAHTZEE_UPPER_CATEGORIES.length + YAHTZEE_LOWER_CATEGORIES.length;
+  const showCompactStandings = splitMode && !wideSplit;
+  const splitTvColumns = !compact && yahtzee.playerOrder.length <= 4;
 
   const handleBoardCellClick = (cat: YahtzeeCategory, pid: string, filled: boolean) => {
     const cellKey = `${pid}:${cat}`;
@@ -127,7 +134,9 @@ export function YahtzeeBoardSurface({
       <tr key={cat} className="border-b border-[var(--zark-border)]/60">
         <th
           scope="row"
-          className="sticky left-0 z-10 whitespace-nowrap bg-[var(--zark-panel-solid)] py-1.5 pr-3 text-left text-xs font-bold text-[var(--zark-text)] sm:text-sm"
+          className={`sticky left-0 z-10 whitespace-nowrap bg-[var(--zark-panel-solid)] pr-2.5 text-left text-xs font-bold text-[var(--zark-text)] sm:text-sm ${
+            splitTvColumns ? 'py-0.5' : 'py-1.5'
+          }`}
         >
           {t.yahtzee.categories[cat]}
         </th>
@@ -137,10 +146,15 @@ export function YahtzeeBoardSurface({
           const isArmed = armedCell === `${pid}:${cat}`;
 
           return (
-            <td key={pid} className="px-1.5 py-1 text-center font-mono text-xs sm:text-sm">
+            <td
+              key={pid}
+              className={`px-1 text-center font-mono text-xs sm:text-sm ${
+                splitTvColumns ? 'py-0.5' : 'py-1'
+              }`}
+            >
               {passiveTv ? (
                 filled ? (
-                  <span className="inline-flex min-w-[44px] justify-center rounded-lg bg-[var(--zark-panel-alt)] px-2 py-1 font-extrabold text-[var(--zark-text)]">
+                  <span className="inline-flex min-w-[44px] justify-center rounded-lg bg-[var(--zark-panel-alt)] px-2 py-0.5 font-extrabold text-[var(--zark-text)]">
                     {sheet[cat]}
                   </span>
                 ) : (
@@ -151,7 +165,7 @@ export function YahtzeeBoardSurface({
                   type="button"
                   onClick={() => handleBoardCellClick(cat, pid, filled)}
                   title={filled ? t.yahtzee.overwriteConfirm : t.yahtzee.scoreAction}
-                  className={`btn-tactile inline-flex min-h-[48px] min-w-[52px] items-center justify-center rounded-xl px-2 font-extrabold ${
+                  className={`btn-tactile inline-flex min-h-[48px] min-w-[48px] items-center justify-center rounded-xl px-2 font-extrabold ${
                     isArmed
                       ? 'btn-tactile-rose'
                       : filled
@@ -168,16 +182,49 @@ export function YahtzeeBoardSurface({
       </tr>
     ));
 
+  const renderPlayerHeadCells = (heading: string) => (
+    <tr className="border-b-2 border-[var(--zark-border-strong)]">
+      <th className="sticky left-0 z-10 bg-[var(--zark-panel-solid)] pb-1.5 pr-2.5 text-left font-display text-xs font-bold uppercase tracking-wider text-[var(--zark-text-muted)] sm:text-sm">
+        {heading}
+      </th>
+      {yahtzee.playerOrder.map((pid) => {
+        const player = playerMap.get(pid);
+        const accent = getSeatAccent(player?.accentId ?? 'amber');
+        const active = !yahtzee.finished && yahtzee.currentPlayerId === pid;
+        return (
+          <th
+            key={pid}
+            className={`min-w-[76px] px-1 pb-1.5 text-center font-display text-xs font-bold sm:text-sm ${
+              active ? 'text-[var(--zark-accent)]' : 'text-[var(--zark-text)]'
+            }`}
+          >
+            <div className="inline-flex flex-col items-center gap-0.5">
+              {player && (
+                <span
+                  className="flex h-6 w-6 items-center justify-center rounded-lg border border-white/70 shadow sm:h-7 sm:w-7 sm:rounded-xl"
+                  style={{ backgroundColor: accent.hex }}
+                >
+                  <PlayerAvatarIcon avatarId={player.avatarId} className="h-4 w-4 sm:h-5 sm:w-5" />
+                </span>
+              )}
+              <span className="max-w-[92px] truncate">{getPlayerLabel(pid)}</span>
+            </div>
+          </th>
+        );
+      })}
+    </tr>
+  );
+
   return (
     <div
       data-yahtzee-board="true"
-      className={`flex h-full min-h-0 w-full flex-col overflow-y-auto overflow-x-hidden rounded-3xl border-2 border-[var(--zark-border-strong)] bg-[var(--zark-panel-solid)]/95 shadow-xl ${
-        compact ? 'gap-2 p-2 text-sm' : 'gap-3 p-3 sm:p-5'
+      className={`flex h-full min-h-0 w-full flex-col overflow-y-auto overflow-x-hidden rounded-2xl border-2 border-[var(--zark-border-strong)] bg-[var(--zark-panel-solid)]/95 shadow-xl sm:rounded-3xl ${
+        compact ? 'gap-1.5 p-1.5 text-sm' : 'gap-2.5 p-2.5 sm:p-3.5'
       }`}
     >
       {/* Winner Banner */}
       {!hideControls && yahtzee.finished && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border-2 border-[var(--zark-accent)] bg-[var(--zark-accent-soft)] px-4 py-3 shadow-lg">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2.5 rounded-2xl border-2 border-[var(--zark-accent)] bg-[var(--zark-accent-soft)] px-4 py-2.5 shadow-lg">
           <div className="flex items-center gap-3">
             <Trophy className="h-7 w-7 shrink-0 text-[var(--zark-accent)]" aria-hidden="true" />
             <div>
@@ -207,7 +254,7 @@ export function YahtzeeBoardSurface({
 
       {/* Top Dice Tray Strip */}
       {!hideControls && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border-2 border-[var(--zark-border)] bg-[var(--zark-panel-alt)] p-3 sm:p-4">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2.5 rounded-2xl border-2 border-[var(--zark-border)] bg-[var(--zark-panel-alt)] px-3 py-2 sm:px-4 sm:py-2.5">
           <div className="min-w-0">
             <p className="text-xs font-extrabold uppercase tracking-wider text-[var(--zark-text-muted)]">
               {t.assisted.turn}
@@ -223,14 +270,14 @@ export function YahtzeeBoardSurface({
           <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-3">
             {dice.dice.map((die) => {
               const locked = die.locked;
-              const dieClass = `relative flex h-14 w-14 items-center justify-center rounded-2xl border-[3px] bg-[#fffdf7] shadow-lg transition sm:h-16 sm:w-16 ${
+              const dieClass = `relative flex h-12 w-12 items-center justify-center rounded-2xl border-[3px] bg-[#fffdf7] shadow-lg transition sm:h-14 sm:w-14 ${
                 locked
                   ? 'border-[var(--zark-accent)] ring-4 ring-[var(--zark-accent)]/40'
                   : 'border-[#c7b69d]'
               }`;
               const dieContent = (
                 <>
-                  <YahtzeeDieFace value={die.value} className="h-10 w-10 sm:h-12 sm:w-12" />
+                  <YahtzeeDieFace value={die.value} className="h-9 w-9 sm:h-10 sm:w-10" />
                   {locked && (
                     <span className="absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-[var(--zark-accent)] text-[#1f1408] shadow">
                       <Lock className="h-3 w-3" aria-hidden="true" />
@@ -275,7 +322,7 @@ export function YahtzeeBoardSurface({
                 setArmedCell(null);
                 onRollDice();
               }}
-              className="btn-tactile btn-tactile-gold inline-flex min-h-[52px] min-w-[128px] items-center justify-center gap-2 rounded-2xl px-5 py-2.5 text-base font-extrabold"
+              className="btn-tactile btn-tactile-gold inline-flex min-h-[48px] min-w-[128px] items-center justify-center gap-2 rounded-2xl px-5 py-2 text-base font-extrabold"
             >
               <Dices className="h-5 w-5 shrink-0" aria-hidden="true" />
               <span>{t.yahtzee.rollDice}</span>
@@ -284,95 +331,185 @@ export function YahtzeeBoardSurface({
         </div>
       )}
 
-      {/* Multi-Player Scorecard Table */}
-      <div className="min-w-0 flex-1 overflow-x-auto rounded-2xl border-2 border-[var(--zark-border)] bg-[var(--zark-panel-solid)] p-2 sm:p-3">
-        <table className="w-full border-collapse">
-          <thead>
-            <tr className="border-b-2 border-[var(--zark-border-strong)]">
-              <th className="sticky left-0 z-10 bg-[var(--zark-panel-solid)] pb-2 pr-3 text-left font-display text-xs font-bold uppercase tracking-wider text-[var(--zark-text-muted)] sm:text-sm">
-                {t.yahtzee.upperSection}
-              </th>
-              {yahtzee.playerOrder.map((pid) => {
-                const player = playerMap.get(pid);
-                const accent = getSeatAccent(player?.accentId ?? 'amber');
-                const active = !yahtzee.finished && yahtzee.currentPlayerId === pid;
-                return (
-                  <th
-                    key={pid}
-                    className={`min-w-[84px] px-1.5 pb-2 text-center font-display text-xs font-bold sm:text-sm ${
-                      active ? 'text-[var(--zark-accent)]' : 'text-[var(--zark-text)]'
-                    }`}
-                  >
-                    <div className="inline-flex flex-col items-center gap-1">
-                      {player && (
-                        <span
-                          className="flex h-7 w-7 items-center justify-center rounded-xl border border-white/70 shadow"
-                          style={{ backgroundColor: accent.hex }}
-                        >
-                          <PlayerAvatarIcon avatarId={player.avatarId} className="h-5 w-5" />
-                        </span>
-                      )}
-                      <span className="max-w-[96px] truncate">{getPlayerLabel(pid)}</span>
-                    </div>
+      {/* Portrait Split: Compact Live Standings Overview Cards */}
+      {showCompactStandings ? (
+        <div
+          data-yahtzee-standings="true"
+          className="grid min-h-0 flex-1 grid-cols-2 content-start gap-1.5 overflow-y-auto sm:grid-cols-3"
+        >
+          {yahtzee.playerOrder.map((pid) => {
+            const player = playerMap.get(pid);
+            const accent = getSeatAccent(player?.accentId ?? 'amber');
+            const active = !yahtzee.finished && yahtzee.currentPlayerId === pid;
+            const totals = yahtzee.totals[pid];
+            const sheet = yahtzee.sheets[pid] ?? {};
+            const filledCount = [...YAHTZEE_UPPER_CATEGORIES, ...YAHTZEE_LOWER_CATEGORIES].filter(
+              (cat) => typeof sheet[cat] === 'number',
+            ).length;
+
+            return (
+              <div
+                key={pid}
+                className={`flex min-w-0 flex-col gap-1 rounded-2xl border-2 px-2.5 py-2 shadow-sm ${
+                  active
+                    ? 'border-[var(--zark-accent)] bg-[var(--zark-accent-soft)] ring-1 ring-[var(--zark-accent)]/40'
+                    : 'border-[var(--zark-border)] bg-[var(--zark-panel-alt)]/80'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-1.5">
+                  <div className="flex min-w-0 items-center gap-1.5">
+                    {player && (
+                      <span
+                        className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border border-white/70"
+                        style={{ backgroundColor: accent.hex }}
+                      >
+                        <PlayerAvatarIcon avatarId={player.avatarId} className="h-4 w-4" />
+                      </span>
+                    )}
+                    <span className="truncate font-display text-xs font-bold text-[var(--zark-text)] sm:text-sm">
+                      {getPlayerLabel(pid)}
+                    </span>
+                  </div>
+                  <span className="shrink-0 rounded-lg bg-[var(--zark-panel-solid)] px-2 py-0.5 font-mono text-sm font-black tabular-nums text-[var(--zark-accent)]">
+                    {totals?.grandTotal ?? 0}
+                  </span>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-1 font-mono text-[10px] font-bold text-[var(--zark-text-muted)] tabular-nums sm:text-[11px]">
+                  <span>
+                    {totals?.upperSubtotal ?? 0}/{YAHTZEE_UPPER_BONUS_THRESHOLD} (+
+                    {totals?.upperBonus ?? 0})
+                  </span>
+                  <span>
+                    {filledCount}/{totalCategories}
+                  </span>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      ) : splitTvColumns ? (
+        /* TV / Desktop <= 4 Players: Upper & Lower Side-by-Side (fits 1080p with zero scroll!) */
+        <div className="grid min-h-0 flex-1 grid-cols-1 gap-2.5 overflow-y-auto xl:grid-cols-2">
+          <div className="min-w-0 overflow-x-auto rounded-2xl border-2 border-[var(--zark-border)] bg-[var(--zark-panel-solid)] p-2">
+            <table className="w-full border-collapse">
+              <thead>{renderPlayerHeadCells(t.yahtzee.upperSection)}</thead>
+              <tbody>
+                {renderCategoryRows(YAHTZEE_UPPER_CATEGORIES)}
+                <tr className="border-b border-[var(--zark-border)] bg-[var(--zark-panel-alt)]/70 font-extrabold">
+                  <th className="sticky left-0 z-10 bg-[var(--zark-panel-alt)] py-1 pr-2.5 text-left text-xs text-[var(--zark-text)] sm:text-sm">
+                    {t.yahtzee.upperSubtotal}
                   </th>
-                );
-              })}
-            </tr>
-          </thead>
-          <tbody>
-            {renderCategoryRows(YAHTZEE_UPPER_CATEGORIES)}
+                  {yahtzee.playerOrder.map((pid) => (
+                    <td key={pid} className="px-1 py-1 text-center font-mono text-xs tabular-nums sm:text-sm">
+                      {yahtzee.totals[pid]?.upperSubtotal ?? 0}/{YAHTZEE_UPPER_BONUS_THRESHOLD}
+                    </td>
+                  ))}
+                </tr>
+                <tr className="bg-[var(--zark-accent-soft)]/50 font-extrabold">
+                  <th className="sticky left-0 z-10 bg-[var(--zark-panel-alt)] py-1 pr-2.5 text-left text-xs text-[var(--zark-text)] sm:text-sm">
+                    {t.yahtzee.upperBonus}
+                  </th>
+                  {yahtzee.playerOrder.map((pid) => (
+                    <td key={pid} className="px-1 py-1 text-center font-mono text-xs tabular-nums text-[var(--zark-accent)] sm:text-sm">
+                      +{yahtzee.totals[pid]?.upperBonus ?? 0}
+                    </td>
+                  ))}
+                </tr>
+              </tbody>
+            </table>
+          </div>
 
-            {/* Upper Subtotal & Bonus */}
-            <tr className="border-b border-[var(--zark-border)] bg-[var(--zark-panel-alt)]/70 font-extrabold">
-              <th className="sticky left-0 z-10 bg-[var(--zark-panel-alt)] py-1.5 pr-3 text-left text-xs text-[var(--zark-text)] sm:text-sm">
-                {t.yahtzee.upperSubtotal}
-              </th>
-              {yahtzee.playerOrder.map((pid) => (
-                <td key={pid} className="px-1.5 py-1.5 text-center font-mono text-xs tabular-nums sm:text-sm">
-                  {yahtzee.totals[pid]?.upperSubtotal ?? 0}/{YAHTZEE_UPPER_BONUS_THRESHOLD}
-                </td>
-              ))}
-            </tr>
-            <tr className="border-b-2 border-[var(--zark-border-strong)] bg-[var(--zark-accent-soft)]/50 font-extrabold">
-              <th className="sticky left-0 z-10 bg-[var(--zark-panel-alt)] py-1.5 pr-3 text-left text-xs text-[var(--zark-text)] sm:text-sm">
-                {t.yahtzee.upperBonus}
-              </th>
-              {yahtzee.playerOrder.map((pid) => (
-                <td key={pid} className="px-1.5 py-1.5 text-center font-mono text-xs tabular-nums text-[var(--zark-accent)] sm:text-sm">
-                  +{yahtzee.totals[pid]?.upperBonus ?? 0}
-                </td>
-              ))}
-            </tr>
+          <div className="min-w-0 overflow-x-auto rounded-2xl border-2 border-[var(--zark-border)] bg-[var(--zark-panel-solid)] p-2">
+            <table className="w-full border-collapse">
+              <thead>{renderPlayerHeadCells(t.yahtzee.lowerSection)}</thead>
+              <tbody>
+                {renderCategoryRows(YAHTZEE_LOWER_CATEGORIES)}
+                <tr className="border-t-2 border-[var(--zark-border-strong)] bg-[var(--zark-panel-alt)]/70 font-extrabold">
+                  <th className="sticky left-0 z-10 bg-[var(--zark-panel-alt)] py-1 pr-2.5 text-left text-xs text-[var(--zark-text)] sm:text-sm">
+                    {t.yahtzee.lowerTotal}
+                  </th>
+                  {yahtzee.playerOrder.map((pid) => (
+                    <td key={pid} className="px-1 py-1 text-center font-mono text-xs tabular-nums sm:text-sm">
+                      {yahtzee.totals[pid]?.lowerTotal ?? 0}
+                    </td>
+                  ))}
+                </tr>
+                <tr className="bg-[var(--zark-secondary-soft)]/80 font-extrabold">
+                  <th className="sticky left-0 z-10 bg-[var(--zark-secondary-soft)] py-1.5 pr-2.5 text-left font-display text-sm text-[var(--zark-text)] sm:text-base">
+                    {t.yahtzee.grandTotal}
+                  </th>
+                  {yahtzee.playerOrder.map((pid) => (
+                    <td
+                      key={pid}
+                      className="px-1 py-1.5 text-center font-mono text-base font-black tabular-nums text-[var(--zark-text)] sm:text-lg"
+                    >
+                      {yahtzee.totals[pid]?.grandTotal ?? 0}
+                    </td>
+                  ))}
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      ) : (
+        /* Multi-Player Scorecard Table (Wide Split or 5+ players) */
+        <div className="min-w-0 flex-1 overflow-x-auto rounded-2xl border-2 border-[var(--zark-border)] bg-[var(--zark-panel-solid)] p-2 sm:p-2.5">
+          <table className="w-full border-collapse">
+            <thead>{renderPlayerHeadCells(t.yahtzee.upperSection)}</thead>
+            <tbody>
+              {renderCategoryRows(YAHTZEE_UPPER_CATEGORIES)}
 
-            {renderCategoryRows(YAHTZEE_LOWER_CATEGORIES)}
+              <tr className="border-b border-[var(--zark-border)] bg-[var(--zark-panel-alt)]/70 font-extrabold">
+                <th className="sticky left-0 z-10 bg-[var(--zark-panel-alt)] py-1.5 pr-3 text-left text-xs text-[var(--zark-text)] sm:text-sm">
+                  {t.yahtzee.upperSubtotal}
+                </th>
+                {yahtzee.playerOrder.map((pid) => (
+                  <td key={pid} className="px-1.5 py-1.5 text-center font-mono text-xs tabular-nums sm:text-sm">
+                    {yahtzee.totals[pid]?.upperSubtotal ?? 0}/{YAHTZEE_UPPER_BONUS_THRESHOLD}
+                  </td>
+                ))}
+              </tr>
+              <tr className="border-b-2 border-[var(--zark-border-strong)] bg-[var(--zark-accent-soft)]/50 font-extrabold">
+                <th className="sticky left-0 z-10 bg-[var(--zark-panel-alt)] py-1.5 pr-3 text-left text-xs text-[var(--zark-text)] sm:text-sm">
+                  {t.yahtzee.upperBonus}
+                </th>
+                {yahtzee.playerOrder.map((pid) => (
+                  <td key={pid} className="px-1.5 py-1.5 text-center font-mono text-xs tabular-nums text-[var(--zark-accent)] sm:text-sm">
+                    +{yahtzee.totals[pid]?.upperBonus ?? 0}
+                  </td>
+                ))}
+              </tr>
 
-            {/* Lower Total & Grand Total */}
-            <tr className="border-t-2 border-[var(--zark-border-strong)] bg-[var(--zark-panel-alt)]/70 font-extrabold">
-              <th className="sticky left-0 z-10 bg-[var(--zark-panel-alt)] py-1.5 pr-3 text-left text-xs text-[var(--zark-text)] sm:text-sm">
-                {t.yahtzee.lowerTotal}
-              </th>
-              {yahtzee.playerOrder.map((pid) => (
-                <td key={pid} className="px-1.5 py-1.5 text-center font-mono text-xs tabular-nums sm:text-sm">
-                  {yahtzee.totals[pid]?.lowerTotal ?? 0}
-                </td>
-              ))}
-            </tr>
-            <tr className="bg-[var(--zark-secondary-soft)]/80 font-extrabold">
-              <th className="sticky left-0 z-10 bg-[var(--zark-secondary-soft)] py-2 pr-3 text-left font-display text-sm text-[var(--zark-text)] sm:text-base">
-                {t.yahtzee.grandTotal}
-              </th>
-              {yahtzee.playerOrder.map((pid) => (
-                <td
-                  key={pid}
-                  className="px-1.5 py-2 text-center font-mono text-base font-black tabular-nums text-[var(--zark-text)] sm:text-lg"
-                >
-                  {yahtzee.totals[pid]?.grandTotal ?? 0}
-                </td>
-              ))}
-            </tr>
-          </tbody>
-        </table>
-      </div>
+              {renderCategoryRows(YAHTZEE_LOWER_CATEGORIES)}
+
+              <tr className="border-t-2 border-[var(--zark-border-strong)] bg-[var(--zark-panel-alt)]/70 font-extrabold">
+                <th className="sticky left-0 z-10 bg-[var(--zark-panel-alt)] py-1.5 pr-3 text-left text-xs text-[var(--zark-text)] sm:text-sm">
+                  {t.yahtzee.lowerTotal}
+                </th>
+                {yahtzee.playerOrder.map((pid) => (
+                  <td key={pid} className="px-1.5 py-1.5 text-center font-mono text-xs tabular-nums sm:text-sm">
+                    {yahtzee.totals[pid]?.lowerTotal ?? 0}
+                  </td>
+                ))}
+              </tr>
+              <tr className="bg-[var(--zark-secondary-soft)]/80 font-extrabold">
+                <th className="sticky left-0 z-10 bg-[var(--zark-secondary-soft)] py-2 pr-3 text-left font-display text-sm text-[var(--zark-text)] sm:text-base">
+                  {t.yahtzee.grandTotal}
+                </th>
+                {yahtzee.playerOrder.map((pid) => (
+                  <td
+                    key={pid}
+                    className="px-1.5 py-2 text-center font-mono text-base font-black tabular-nums text-[var(--zark-text)] sm:text-lg"
+                  >
+                    {yahtzee.totals[pid]?.grandTotal ?? 0}
+                  </td>
+                ))}
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      )}
     </div>
   );
 }

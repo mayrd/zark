@@ -1,7 +1,6 @@
 import { Clock, Gamepad2, HelpCircle, Play, Users } from 'lucide-react';
 import {
   type CustomGamePackDef,
-  type DeviceRole,
   type GameCategory,
   type GamePackDef,
   type GamePackId,
@@ -23,7 +22,6 @@ function getPackReadiness(pack: GamePackDef, seatedCount: number): ReadinessKind
 }
 
 export interface GameLibrarySectionProps {
-  role: DeviceRole;
   categories: readonly GameCategory[];
   selectedCategory: 'all' | GameCategory;
   onSelectCategory: (cat: 'all' | GameCategory) => void;
@@ -35,7 +33,6 @@ export interface GameLibrarySectionProps {
 }
 
 export function GameLibrarySection({
-  role,
   categories,
   selectedCategory,
   onSelectCategory,
@@ -104,12 +101,8 @@ export function GameLibrarySection({
         </div>
       </div>
 
-      {/* Illustrated Game Box Cards Grid (3 cols on xl for Center Screen) */}
-      <div
-        className={`grid gap-4 sm:grid-cols-2 ${
-          role === 'table' ? 'xl:grid-cols-3' : ''
-        }`}
-      >
+      {/* Illustrated Game Box Cards Grid (up to 4 cols on 2xl for full-width TV/Desktop) */}
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
         {filteredPacks.map((pack) => {
           const copy = getGameMeta(t, locale, pack.id, customPacks);
           const readiness = getPackReadiness(pack, seatedCount);
@@ -142,7 +135,7 @@ export function GameLibrarySection({
                 className="btn-tactile flex h-full min-w-0 flex-col justify-between overflow-hidden rounded-3xl border-2 border-b-[5px] border-[var(--zark-border)] bg-[var(--zark-panel-alt)] text-left shadow-lg hover:border-[var(--zark-accent)]"
               >
                 {/* Handcrafted Box Cover Illustration */}
-                <div className="relative h-24 w-full overflow-hidden border-b-2 border-[var(--zark-border)] sm:h-32">
+                <div className="relative h-24 w-full overflow-hidden border-b-2 border-[var(--zark-border)] sm:h-28">
                   <GameCoverArt
                     gameId={pack.id}
                     className="h-full w-full transition duration-300 group-hover:scale-105"
@@ -159,7 +152,7 @@ export function GameLibrarySection({
                   </div>
                 </div>
 
-                <div className="flex min-w-0 flex-1 flex-col justify-between p-3.5 sm:p-4">
+                <div className="flex min-w-0 flex-1 flex-col justify-between p-3 sm:p-3.5">
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <h3 className="font-display min-w-0 text-xl font-bold leading-tight text-[var(--zark-text)]">

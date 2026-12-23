@@ -72,32 +72,7 @@ export function SkyjoBoardSurface({
           : skyjo.playerOrder.length >= 5
             ? 'grid-cols-2 lg:grid-cols-3'
             : 'grid-cols-1 sm:grid-cols-2';
-  const cardSize: 'xxs' | 'xs' | 'sm' | 'md' | 'lg' = wideSplit
-    ? displayedPlayerIds.length <= 2
-      ? 'sm'
-      : 'xs'
-    : splitMode
-      ? 'xxs'
-      : compact
-        ? 'xs'
-        : skyjo.playerOrder.length <= 2
-          ? 'lg'
-          : skyjo.playerOrder.length <= 4
-            ? 'md'
-            : 'sm';
-  const gridWrapperClass = wideSplit
-    ? displayedPlayerIds.length <= 2
-      ? 'mx-auto grid w-full max-w-[260px] grid-cols-4 gap-1.5'
-      : 'mx-auto grid w-full max-w-[176px] grid-cols-4 justify-items-center gap-1'
-    : splitMode
-      ? 'mx-auto grid w-full max-w-[128px] sm:max-w-[176px] grid-cols-4 justify-items-center gap-1'
-      : compact
-        ? 'mx-auto grid w-full max-w-[184px] grid-cols-4 justify-items-center gap-1'
-        : skyjo.playerOrder.length <= 2
-          ? 'mx-auto grid w-full max-w-[390px] grid-cols-4 gap-2.5'
-          : skyjo.playerOrder.length <= 4
-            ? 'mx-auto grid w-full max-w-[290px] grid-cols-4 gap-2'
-            : 'mx-auto grid w-full max-w-[240px] grid-cols-4 gap-1.5';
+  const useScrollFallback = displayedPlayerIds.length >= 6 && splitMode && !wideSplit;
 
   const statusText = (() => {
     if (skyjo.phase === 'setup') return t.skyjo.phaseSetup;
@@ -112,24 +87,26 @@ export function SkyjoBoardSurface({
     <div
       data-skyjo-board="true"
       data-skyjo-split-opponents={opponentsOnly ? 'true' : 'false'}
-      className={`flex h-full min-h-0 w-full flex-col overflow-y-auto overflow-x-hidden rounded-3xl border-2 border-[var(--zark-border-strong)] bg-[var(--zark-panel-solid)]/95 shadow-xl ${
+      className={`flex h-full min-h-0 w-full flex-col overflow-x-hidden rounded-2xl border-2 border-[var(--zark-border-strong)] bg-[var(--zark-panel-solid)]/95 shadow-xl sm:rounded-3xl ${
+        useScrollFallback ? 'overflow-y-auto' : 'overflow-hidden'
+      } ${
         splitMode && !wideSplit
-          ? 'gap-1.5 p-1.5 text-sm'
+          ? 'gap-1 p-1 text-sm'
           : compact
-            ? 'gap-2 p-2 text-sm'
-            : 'gap-3 p-3 sm:p-4'
+            ? 'gap-1.5 p-1.5 text-sm'
+            : 'gap-2 p-2 sm:p-3'
       }`}
     >
       {/* Top Center Stage: Draw Pile, Discard Pile, Live Held Card & Phase Pill */}
       {showCenterStage && (
       <div
-        className={`flex flex-wrap items-center justify-between rounded-2xl border-2 border-[var(--zark-border)] bg-[var(--zark-panel-alt)] ${
-          compact ? 'gap-2 px-2.5 py-1.5' : 'gap-3 px-3.5 py-2.5'
+        className={`flex shrink-0 flex-wrap items-center justify-between rounded-2xl border-2 border-[var(--zark-border)] bg-[var(--zark-panel-alt)] ${
+          compact ? 'gap-1.5 px-2 py-1' : 'gap-2 px-3 py-1.5'
         }`}
       >
         <div className="flex flex-wrap items-center gap-3">
           {/* Draw Pile */}
-          <div className="flex items-center gap-2 rounded-2xl border border-[var(--zark-border-strong)] bg-[var(--zark-panel-solid)] px-3 py-1.5">
+          <div className="flex items-center gap-2 rounded-2xl border border-[var(--zark-border-strong)] bg-[var(--zark-panel-solid)] px-3 py-1">
             <SkyjoCard value={null} faceUp={false} size="xs" />
             <div className="flex flex-col leading-tight">
               <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--zark-text-muted)]">
@@ -148,7 +125,7 @@ export function SkyjoBoardSurface({
           {/* Discard Pile */}
           <div
             data-skyjo-discard-top="true"
-            className="flex items-center gap-2 rounded-2xl border border-[var(--zark-border-strong)] bg-[var(--zark-panel-solid)] px-3 py-1.5"
+            className="flex items-center gap-2 rounded-2xl border border-[var(--zark-border-strong)] bg-[var(--zark-panel-solid)] px-3 py-1"
           >
             {skyjo.discardTop ? (
               <SkyjoCard value={skyjo.discardTop.value} faceUp={true} size="xs" />
@@ -167,7 +144,7 @@ export function SkyjoBoardSurface({
 
           {/* Live Held Card (Zero-Trust: face-down back when source==='draw') */}
           {skyjo.heldCard && skyjo.heldByPlayerId && (
-            <div className="flex items-center gap-2 rounded-2xl border-2 border-[var(--zark-accent)] bg-[var(--zark-accent-soft)] px-3 py-1.5">
+            <div className="flex items-center gap-2 rounded-2xl border-2 border-[var(--zark-accent)] bg-[var(--zark-accent-soft)] px-3 py-1">
               <SkyjoCard
                 value={skyjo.heldCard.value}
                 faceUp={skyjo.heldCard.value !== null}
@@ -193,7 +170,7 @@ export function SkyjoBoardSurface({
 
       {/* Round-Over / Match-Over Summary Banner */}
       {showRoundOverBanner && isRoundOver && (
-        <div className="flex flex-col gap-2.5 rounded-2xl border-2 border-[var(--zark-accent)] bg-[var(--zark-accent-soft)] p-3.5 shadow-lg">
+        <div className="flex shrink-0 flex-col gap-2 rounded-2xl border-2 border-[var(--zark-accent)] bg-[var(--zark-accent-soft)] p-3 shadow-lg">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2.5">
               <Trophy className="h-6 w-6 shrink-0 text-[var(--zark-accent)]" aria-hidden="true" />
@@ -261,9 +238,9 @@ export function SkyjoBoardSurface({
       {/* Players' 4×3 Skyjo Grids (Read-Only on Center/TV; Opponents-only in Split) */}
       {displayedPlayerIds.length > 0 && (
         <div
-          className={`grid min-h-0 flex-1 content-start ${
-            splitMode && !wideSplit ? 'gap-1.5' : 'gap-3'
-          } ${gridColsClass}`}
+          className={`grid min-h-0 flex-1 ${
+            useScrollFallback ? 'content-start' : 'auto-rows-fr'
+          } ${splitMode && !wideSplit ? 'gap-1' : 'gap-2 sm:gap-2.5'} ${gridColsClass}`}
         >
           {displayedPlayerIds.map((pid) => {
             const player = playerMap.get(pid);
@@ -284,17 +261,15 @@ export function SkyjoBoardSurface({
               <div
                 key={pid}
                 data-skyjo-player-panel={pid}
-                className={`flex flex-col rounded-2xl border-2 bg-[var(--zark-panel-alt)]/70 shadow-md ${
-                  splitMode && !wideSplit && displayedPlayerIds.length === 1
-                    ? 'mx-auto w-full max-w-[216px] sm:max-w-[260px]'
-                    : ''
-                } ${compact ? 'gap-1 p-1.5' : 'gap-2 p-2.5'} ${
+                className={`flex min-h-0 min-w-0 flex-col overflow-hidden rounded-2xl border-2 bg-[var(--zark-panel-alt)]/70 shadow-md ${
+                  compact ? 'gap-1 p-1' : 'gap-1.5 p-2'
+                } ${
                   isActive
                     ? 'border-[var(--zark-accent)] ring-2 ring-[var(--zark-accent)]/40'
                     : 'border-[var(--zark-border)]'
                 }`}
               >
-                <div className="flex flex-wrap items-center justify-between gap-1 px-0.5">
+                <div className="flex shrink-0 flex-wrap items-center justify-between gap-1 px-0.5">
                   <div className="flex min-w-0 items-center gap-1.5">
                     {player && (
                       <span
@@ -343,16 +318,22 @@ export function SkyjoBoardSurface({
                   </div>
                 </div>
 
-                <div className={gridWrapperClass}>
-                  {grid.map((slot, idx) => (
-                    <SkyjoCard
-                      key={slot ? slot.id : `empty_${pid}_${idx}`}
-                      value={slot ? slot.value : null}
-                      faceUp={Boolean(slot?.faceUp)}
-                      cleared={slot === null}
-                      size={cardSize}
-                    />
-                  ))}
+                <div className="skyjo-grid-stage flex min-h-0 flex-1 items-center justify-center">
+                  <div
+                    className={`grid grid-cols-4 grid-rows-3 ${
+                      compact ? 'skyjo-grid-box-compact gap-1' : 'skyjo-grid-box gap-1.5 sm:gap-2'
+                    }`}
+                  >
+                    {grid.map((slot, idx) => (
+                      <SkyjoCard
+                        key={slot ? slot.id : `empty_${pid}_${idx}`}
+                        value={slot ? slot.value : null}
+                        faceUp={Boolean(slot?.faceUp)}
+                        cleared={slot === null}
+                        size="fill-board"
+                      />
+                    ))}
+                  </div>
                 </div>
               </div>
             );

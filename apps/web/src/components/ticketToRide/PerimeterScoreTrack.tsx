@@ -71,11 +71,11 @@ export function PerimeterScoreTrack({
   // Compact mobile horizontal 0–100 rail (zero horizontal overflow at 360px)
   if (compact) {
     return (
-      <div className="flex min-h-0 flex-1 flex-col gap-2">
+      <div className="flex min-h-0 flex-1 flex-col gap-1">
         <div
           data-ttr-perimeter-track="compact"
           aria-label={t.ticketToRide.perimeterTrackLabel}
-          className="relative shrink-0 rounded-2xl border-2 border-amber-500/45 bg-[#1b140d]/90 px-3 pb-2 pt-3 shadow-inner"
+          className="relative shrink-0 rounded-2xl border-2 border-amber-500/45 bg-[#1b140d]/90 px-2.5 pb-1.5 pt-2.5 shadow-inner"
         >
           <div className="relative h-6 w-full">
             {/* Horizontal track line */}
@@ -198,7 +198,7 @@ export function PerimeterScoreTrack({
     <div
       data-ttr-perimeter-track="full"
       aria-label={t.ticketToRide.perimeterTrackLabel}
-      className="zark-wood-frame relative flex h-full min-h-0 w-full flex-1 flex-col overflow-hidden rounded-[1.75rem] border-[3px] p-1.5 shadow-2xl sm:p-2"
+      className="zark-wood-frame relative flex h-full min-h-0 w-full flex-1 flex-col overflow-hidden rounded-2xl border-[3px] p-1 shadow-2xl sm:rounded-3xl sm:p-1.5"
     >
       {/* Top Rail: 0..29 left → right */}
       <div className="flex w-full shrink-0 gap-px overflow-hidden rounded-t-xl border-x border-t border-amber-400/50 bg-[#23190f] p-0.5">
@@ -211,7 +211,7 @@ export function PerimeterScoreTrack({
           {LEFT_CELLS.map((cell) => renderCell(cell, 'v'))}
         </div>
 
-        <div className="zark-felt-mat relative flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto overflow-x-hidden border-2 border-[var(--zark-felt-ring)] p-2.5 sm:p-4">
+        <div className="zark-felt-mat relative flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto overflow-x-hidden border-2 border-[var(--zark-felt-ring)] p-2 sm:p-3">
           {children}
         </div>
 

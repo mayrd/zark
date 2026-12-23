@@ -372,7 +372,7 @@ class TestTier4RealWorldScenarios(ZarkE2ETestCase):
         )
 
         # Phones continue playing and finish round cleanly without Center Screen
-        p1.page.get_by_role("button", name=re.compile(r"next turn", re.I)).first.click()
+        p1.page.get_by_role("button", name=re.compile(r"next turn|end turn", re.I)).first.click()
         time.sleep(0.3)
         p2.page.get_by_role("button", name=re.compile(r"draw", re.I)).first.click()
         time.sleep(0.3)
@@ -1419,3 +1419,113 @@ class TestTier4RealWorldScenarios(ZarkE2ETestCase):
         assert_no_horizontal_overflow(p1.page, label="s17 TTR 360px DE final")
         assert_no_horizontal_overflow(tv.page, label="s17 TTR passive TV final")
 
+    def test_s19_full_viewport_edge_to_edge_ux(self) -> None:
+        """S19: Full-viewport edge-to-edge UX on TV FHD, tablet landscape, and phone portrait."""
+        # 1) TV FHD (1920x1080) Ludo: edge-to-edge shell, right-side HUD, board >= 78% viewport height
+        tv = self.open_device("tv_fhd", label="s19-tv")
+        code = create_center_screen_room(tv.page)
+        launch_game(tv.page, "ludo")
+        tv.page.locator('[data-ludo-board="true"]').wait_for(state="visible", timeout=5_000)
+        assert_no_horizontal_overflow(tv.page, label="s19 TV FHD Ludo")
+
+        ludo_metrics = tv.page.evaluate(
+            """() => {
+                const shell = document.querySelector('[data-zen-mode]');
+                const board = document.querySelector('[data-ludo-board="true"]');
+                const hud = document.querySelector('[data-ludo-toolbar="true"]');
+                const sr = shell ? shell.getBoundingClientRect() : null;
+                const br = board ? board.getBoundingClientRect() : null;
+                const hr = hud ? hud.getBoundingClientRect() : null;
+                return {
+                    vw: window.innerWidth,
+                    vh: window.innerHeight,
+                    shellW: sr ? sr.width : 0,
+                    boardW: br ? br.width : 0,
+                    boardH: br ? br.height : 0,
+                    boardRight: br ? br.right : 0,
+                    hudLeft: hr ? hr.left : 0,
+                };
+            }"""
+        )
+        self.assertGreaterEqual(
+            ludo_metrics["shellW"],
+            ludo_metrics["vw"] - 20,
+            f"Expected edge-to-edge TV shell width: {ludo_metrics}",
+        )
+        self.assertGreaterEqual(
+            ludo_metrics["boardH"],
+            ludo_metrics["vh"] * 0.78,
+            f"Expected TV FHD Ludo board height >= 78% vh: {ludo_metrics}",
+        )
+        self.assertGreaterEqual(
+            ludo_metrics["hudLeft"],
+            ludo_metrics["boardRight"] - 2,
+            f"Expected Ludo toolbar on the right side on TV FHD: {ludo_metrics}",
+        )
+
+        # 2) Tablet Landscape (1024x768) Skyjo: full-width shell & uncapped own 4x3 grid
+        tab = self.open_device("tablet_landscape", label="s19-tab")
+        join_room_via_url(tab.page, self.base_url, code, "Alice")
+        p_phone = self.open_device("phone_portrait", label="s19-phone")
+        join_room_via_url(p_phone.page, self.base_url, code, "Bob")
+        return_to_lobby(tv.page)
+        launch_game(tv.page, "skyjo")
+        tab.page.locator('[data-skyjo-my-grid="true"]').wait_for(state="visible", timeout=5_000)
+        assert_no_horizontal_overflow(tab.page, label="s19 tablet landscape Skyjo")
+
+        skyjo_metrics = tab.page.evaluate(
+            """() => {
+                const shell = document.querySelector('[data-mobile-view-mode]');
+                const grid = document.querySelector('[data-skyjo-my-grid="true"]');
+                const sr = shell ? shell.getBoundingClientRect() : null;
+                const gr = grid ? grid.getBoundingClientRect() : null;
+                return {
+                    vw: window.innerWidth,
+                    shellW: sr ? sr.width : 0,
+                    gridW: gr ? gr.width : 0,
+                    gridH: gr ? gr.height : 0,
+                };
+            }"""
+        )
+        self.assertGreaterEqual(
+            skyjo_metrics["shellW"],
+            skyjo_metrics["vw"] - 20,
+            f"Expected edge-to-edge tablet Split shell width: {skyjo_metrics}",
+        )
+        self.assertGreater(
+            skyjo_metrics["gridW"],
+            520,
+            f"Expected uncapped tablet landscape Skyjo grid > 520px wide: {skyjo_metrics}",
+        )
+
+        # 3) Tile Rummy Split: single [data-tile-melds-carousel="true"] inside board pane (no duplicate)
+        return_to_lobby(tv.page)
+        launch_game(tv.page, "tile-rummy")
+        p_phone.page.locator('[data-tile-rummy-board="true"]').wait_for(state="visible", timeout=5_000)
+        assert_no_horizontal_overflow(p_phone.page, label="s19 phone portrait Tile Rummy Split")
+        self.assertEqual(
+            p_phone.page.locator('[data-tile-melds-carousel="true"]').count(),
+            1,
+            "Expected exactly one melds carousel in Tile Rummy Split mode",
+        )
+        self.assertEqual(
+            p_phone.page.locator('[data-tile-rummy-phone="true"] [data-tile-melds-carousel="true"]').count(),
+            0,
+            "Expected no duplicate melds carousel inside TileRummyPhoneController in Split mode",
+        )
+
+        # 4) Yahtzee Portrait Split: compact standings cards + 2-column category grid
+        return_to_lobby(tv.page)
+        launch_game(tv.page, "yahtzee")
+        p_phone.page.locator('[data-yahtzee-standings="true"]').wait_for(state="visible", timeout=5_000)
+        assert_no_horizontal_overflow(p_phone.page, label="s19 phone portrait Yahtzee Split")
+        cat_cols = p_phone.page.evaluate(
+            """() => {
+                const btn = document.querySelector('[data-yahtzee-cat="ones"]');
+                const grid = btn ? btn.parentElement : null;
+                if (!grid) return 0;
+                const cols = getComputedStyle(grid).gridTemplateColumns.trim().split(/\\s+/).filter(Boolean);
+                return cols.length;
+            }"""
+        )
+        self.assertEqual(cat_cols, 2, f"Expected 2-column Yahtzee category grid in Split, got {cat_cols}")

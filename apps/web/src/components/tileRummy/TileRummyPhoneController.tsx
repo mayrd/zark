@@ -23,6 +23,9 @@ interface TileRummyPhoneControllerProps {
   currentPlayerId: string | null;
   players: RoomPlayer[];
   compact?: boolean;
+  selectedIds?: string[];
+  onSelectedIdsChange?: (ids: string[]) => void;
+  hideMeldsCarousel?: boolean;
   onDrawTile: () => void;
   onDiscardTile: (tileId: string) => void;
   onDrawDiscard: () => void;
@@ -40,6 +43,9 @@ export function TileRummyPhoneController({
   currentPlayerId,
   players,
   compact = false,
+  selectedIds: controlledSelectedIds,
+  onSelectedIdsChange,
+  hideMeldsCarousel = false,
   onDrawTile,
   onDiscardTile,
   onDrawDiscard,
@@ -55,7 +61,18 @@ export function TileRummyPhoneController({
   const { play } = useSound();
 
   const [rackLayout, setRackLayout] = useState<'rows' | 'strip'>('rows');
-  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [internalSelectedIds, setInternalSelectedIds] = useState<string[]>([]);
+  const isControlledSelection =
+    controlledSelectedIds !== undefined && onSelectedIdsChange !== undefined;
+  const selectedIds = isControlledSelection ? controlledSelectedIds : internalSelectedIds;
+  const setSelectedIds = (updater: string[] | ((prev: string[]) => string[])) => {
+    const next = typeof updater === 'function' ? updater(selectedIds) : updater;
+    if (isControlledSelection) {
+      onSelectedIdsChange(next);
+    } else {
+      setInternalSelectedIds(next);
+    }
+  };
 
   const isSolo = tileRummy.playerOrder.length === 1 && tileRummy.playerOrder[0] === 'solo';
   const isMyTurn =
@@ -67,13 +84,14 @@ export function TileRummyPhoneController({
     [tileRummy.myRack],
   );
 
-  // Drop stale selections whenever the rack changes (draw/undo/meld/discard)
+  // Drop stale selections whenever the rack changes (uncontrolled fallback)
   useEffect(() => {
-    setSelectedIds((prev) => {
+    if (isControlledSelection) return;
+    setInternalSelectedIds((prev) => {
       const next = prev.filter((id) => rackById.has(id));
       return next.length === prev.length ? prev : next;
     });
-  }, [rackById]);
+  }, [isControlledSelection, rackById]);
 
   const activeSelectedIds = selectedIds.filter((id) => rackById.has(id));
   const hasSelection = activeSelectedIds.length > 0;
@@ -136,12 +154,14 @@ export function TileRummyPhoneController({
   };
 
   const canFinish = tileRummy.myRack.length === 0;
-  const showMeldsCarousel = !(compact && tileRummy.melds.length === 0);
+  const showMeldsCarousel = !hideMeldsCarousel && !(compact && tileRummy.melds.length === 0);
 
   return (
     <div
       data-tile-rummy-phone="true"
-      className="zark-panel flex min-h-0 flex-1 flex-col gap-2 overflow-hidden rounded-3xl border-2 p-2.5 backdrop-blur-md"
+      className={`zark-panel flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border-2 backdrop-blur-md sm:rounded-3xl ${
+        compact ? 'gap-1.5 p-1.5' : 'gap-2 p-2.5'
+      }`}
     >
       {/* Winner Banner */}
       {tileRummy.winnerPlayerId && (
@@ -340,8 +360,12 @@ export function TileRummyPhoneController({
       )}
 
       {/* Zone 3: Private Tile Rack (lower thumb zone) */}
-      <div className="mt-auto flex shrink-0 flex-col gap-1.5">
-        <div className="flex flex-wrap items-center justify-between gap-1">
+      <div
+        className={`flex min-h-0 flex-col gap-1.5 ${
+          showMeldsCarousel ? 'mt-auto shrink-0' : 'flex-1'
+        }`}
+      >
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-1">
           <div className="min-w-0 px-0.5">
             {hasSelection ? (
               <span className="inline-flex items-center rounded-xl border border-[var(--zark-accent)] bg-[var(--zark-accent-soft)] px-2.5 py-1 text-xs font-extrabold text-[var(--zark-text)]">
@@ -403,7 +427,13 @@ export function TileRummyPhoneController({
 
         <div
           data-tile-rack-scroll="true"
-          className="flex w-full justify-start overflow-x-auto overflow-y-hidden rounded-2xl border-2 border-[var(--zark-border-strong)] bg-[var(--zark-panel-solid)]/90 px-2.5 py-2.5"
+          className={`flex w-full rounded-2xl border-2 border-[var(--zark-border-strong)] bg-[var(--zark-panel-solid)]/90 px-2 py-2 ${
+            showMeldsCarousel ? '' : 'min-h-0 flex-1'
+          } ${
+            rackLayout === 'rows'
+              ? 'items-start justify-center overflow-y-auto overflow-x-hidden'
+              : 'items-center justify-start overflow-x-auto overflow-y-hidden'
+          }`}
         >
           {tileRummy.myRack.length === 0 ? (
             <div className="mx-auto flex min-h-[54px] items-center justify-center gap-2 px-4 text-sm font-extrabold text-[var(--zark-accent)]">
@@ -414,7 +444,7 @@ export function TileRummyPhoneController({
             <div
               className={
                 rackLayout === 'rows'
-                  ? 'mx-auto grid w-max grid-flow-col grid-rows-2 gap-1.5'
+                  ? 'flex w-full flex-wrap content-start justify-center gap-1.5'
                   : 'mx-auto flex w-max flex-nowrap gap-1.5'
               }
             >

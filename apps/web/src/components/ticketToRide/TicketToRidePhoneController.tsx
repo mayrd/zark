@@ -38,6 +38,7 @@ interface TicketToRidePhoneControllerProps {
   currentPlayerId: string | null;
   players: RoomPlayer[];
   compact?: boolean;
+  wideSplit?: boolean;
   onDrawPile: () => void;
   onTakeMarket: (slotIndex: number) => void;
   onDiscardCards: (cardIds: string[], routeLength?: TrainRouteLength) => void;
@@ -59,6 +60,7 @@ export function TicketToRidePhoneController({
   currentPlayerId,
   players,
   compact = false,
+  wideSplit = false,
   onDrawPile,
   onTakeMarket,
   onDiscardCards,
@@ -200,8 +202,8 @@ export function TicketToRidePhoneController({
   return (
     <div
       data-ttr-phone="true"
-      className={`zark-panel flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto overflow-x-hidden rounded-3xl border-2 backdrop-blur-md ${
-        compact ? 'p-2' : 'p-2.5'
+      className={`zark-panel flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden rounded-2xl border-2 backdrop-blur-md sm:rounded-3xl ${
+        compact ? 'gap-1.5 p-1.5' : 'gap-2 p-2.5'
       }`}
     >
       {/* Zone 1: Status Strip + Player Color Toggle + Score Pill + End Turn */}
@@ -636,11 +638,11 @@ export function TicketToRidePhoneController({
                 className="rounded-2xl pt-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
               >
                 {privacyShield ? (
-                  <TrainCardBack size={compact ? 'xs' : 'sm'} />
+                  <TrainCardBack size={compact && !wideSplit ? 'xs' : 'sm'} />
                 ) : (
                   <TrainCard
                     color={card.color}
-                    size={compact ? 'xs' : 'sm'}
+                    size={compact && !wideSplit ? 'xs' : 'sm'}
                     selected={isSelected}
                     newlyDrawn={isNew}
                   />

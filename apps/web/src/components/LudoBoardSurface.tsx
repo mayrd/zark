@@ -417,27 +417,61 @@ export function LudoBoardSurface({
     }
   };
 
+  const useSideHud = !compact && !hideControls && !zenMode;
+  const cornerProgressRows = LUDO_CORNER_META.map((meta) => {
+    const cStyle = LUDO_CORNER_STYLE[meta.corner];
+    const ownerId = ludo.corners[meta.corner];
+    const owner = ownerId ? playerMap.get(ownerId) : null;
+    const pawns = ludo.pawns.filter((p) => p.corner === meta.corner);
+    const finishCount = pawns.filter((p) => p.pos.kind === 'finish').length;
+    const homeCount = pawns.filter((p) => p.pos.kind === 'home').length;
+    const trackCount = pawns.filter((p) => p.pos.kind === 'track').length;
+    return {
+      corner: meta.corner,
+      cStyle,
+      owner,
+      label: owner?.name ?? getLudoCornerLabel(meta.corner, t),
+      total: pawns.length,
+      finishCount,
+      homeCount,
+      trackCount,
+      isActive: !hasWinner && resolvedActiveCorner === meta.corner,
+    };
+  });
+
   return (
     <div
       className={
         minBoardSize
           ? 'flex w-full flex-1 flex-col'
-          : 'flex h-full min-h-0 w-full flex-1 flex-col'
+          : useSideHud
+            ? 'flex h-full min-h-0 w-full flex-1 flex-col lg:flex-row'
+            : 'flex h-full min-h-0 w-full flex-1 flex-col'
       }
     >
       <ConfettiBurst active={hasWinner} />
 
-      {/* Big All-Ages Ludo Control Toolbar (hidden when paired with LudoPhoneController or in Zen Mode) */}
+      {/* Big All-Ages Ludo Control Toolbar / TV Right-Side HUD (hidden when paired or Zen) */}
       {!hideControls && !zenMode && (
         <div
           data-ludo-toolbar="true"
-          className="zark-panel relative z-30 flex shrink-0 flex-wrap items-center justify-between gap-2 border-b-2 px-3 py-2 backdrop-blur-md sm:px-3.5 sm:py-2.5"
+          className={`zark-panel relative z-30 flex shrink-0 flex-wrap items-center justify-between gap-2 border-b-2 px-3 py-2 backdrop-blur-md sm:px-3.5 sm:py-2.5 ${
+            useSideHud
+              ? 'order-1 lg:order-2 lg:w-[280px] lg:flex-col lg:flex-nowrap lg:items-stretch lg:justify-between lg:gap-3 lg:overflow-y-auto lg:border-b-0 lg:border-l-2 lg:p-3 xl:w-[320px]'
+              : ''
+          }`}
         >
-          <div className="flex flex-wrap items-center gap-2">
+          <div
+            className={`flex flex-wrap items-center gap-2 ${
+              useSideHud ? 'lg:flex-col lg:items-stretch lg:gap-2.5' : ''
+            }`}
+          >
             <button
               type="button"
               onClick={handleRoll}
-              className="btn-tactile btn-tactile-gold inline-flex min-h-[56px] min-w-[56px] items-center gap-2 rounded-2xl px-5 py-2 text-[clamp(0.95rem,1.4vw,1.15rem)] font-extrabold"
+              className={`btn-tactile btn-tactile-gold inline-flex min-h-[56px] min-w-[56px] items-center justify-center gap-2 rounded-2xl px-5 py-2 text-[clamp(0.95rem,1.4vw,1.15rem)] font-extrabold ${
+                useSideHud ? 'lg:w-full' : ''
+              }`}
             >
               <Dices className="h-5 w-5 shrink-0" aria-hidden="true" />
               <span>{t.board.rollDie}</span>
@@ -446,7 +480,9 @@ export function LudoBoardSurface({
             {!hasWinner && (
               <span
                 data-ludo-active-corner={resolvedActiveCorner}
-                className="inline-flex min-h-[48px] items-center gap-2 rounded-2xl border-2 px-3.5 py-1.5 text-[clamp(0.875rem,1.2vw,1.05rem)] font-extrabold shadow-md"
+                className={`inline-flex min-h-[48px] items-center gap-2 rounded-2xl border-2 px-3.5 py-1.5 text-[clamp(0.875rem,1.2vw,1.05rem)] font-extrabold shadow-md ${
+                  useSideHud ? 'lg:w-full lg:justify-center' : ''
+                }`}
                 style={{
                   borderColor: activeCornerColors.border,
                   backgroundColor: activeCornerColors.pillBg,
@@ -465,21 +501,80 @@ export function LudoBoardSurface({
                     style={{ backgroundColor: activeCornerColors.light }}
                   />
                 )}
-                <span>
+                <span className="truncate">
                   {t.assisted.turn}: {activeTurnLabel}
                 </span>
               </span>
             )}
+
+            {/* Compact 4-Corner Live Pawn Progress List (TV Side-HUD on lg+) */}
+            {useSideHud && (
+              <div className="hidden lg:grid lg:grid-cols-1 lg:gap-1.5 lg:pt-1">
+                {cornerProgressRows.map((row) => (
+                  <div
+                    key={row.corner}
+                    className={`flex items-center justify-between gap-2 rounded-xl border-2 px-2.5 py-1.5 text-xs font-extrabold ${
+                      row.isActive
+                        ? 'bg-[var(--zark-panel-solid)] ring-2 ring-[var(--zark-accent)]/45'
+                        : 'border-[var(--zark-border)] bg-[var(--zark-panel-alt)]/75'
+                    }`}
+                    style={row.isActive ? { borderColor: row.cStyle.border } : undefined}
+                  >
+                    <div className="flex min-w-0 items-center gap-2">
+                      {row.owner ? (
+                        <span
+                          className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border border-white/70"
+                          style={{ backgroundColor: row.cStyle.pillBg }}
+                        >
+                          <PlayerAvatarIcon
+                            avatarId={row.owner.avatarId}
+                            className="h-4 w-4"
+                          />
+                        </span>
+                      ) : (
+                        <span
+                          aria-hidden="true"
+                          className="h-3.5 w-3.5 shrink-0 rounded-full border-2 border-white/70"
+                          style={{ backgroundColor: row.cStyle.fill }}
+                        />
+                      )}
+                      <span className="truncate text-[var(--zark-text)]">{row.label}</span>
+                    </div>
+
+                    <div className="flex shrink-0 items-center gap-1 font-mono text-[11px] tabular-nums">
+                      <span
+                        className="rounded-md px-1.5 py-0.5 font-black"
+                        style={{
+                          backgroundColor: row.cStyle.pillBg,
+                          color: row.cStyle.pillText,
+                        }}
+                      >
+                        {row.finishCount}/{Math.max(1, row.total)}
+                      </span>
+                      <span className="text-[var(--zark-text-muted)]">
+                        {row.trackCount}•{row.homeCount}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div
+            className={`flex flex-wrap items-center gap-2 ${
+              useSideHud ? 'lg:flex-col lg:items-stretch lg:gap-2' : ''
+            }`}
+          >
             <button
               type="button"
               onClick={() => {
                 play('tap');
                 onAdvanceTurn();
               }}
-              className="btn-tactile btn-tactile-emerald inline-flex min-h-[48px] min-w-[48px] items-center gap-1.5 rounded-2xl px-4 py-2 text-sm font-extrabold"
+              className={`btn-tactile btn-tactile-emerald inline-flex min-h-[48px] min-w-[48px] items-center justify-center gap-1.5 rounded-2xl px-4 py-2 text-sm font-extrabold ${
+                useSideHud ? 'lg:w-full' : ''
+              }`}
             >
               <span>{t.assisted.nextTurn}</span>
               <ChevronRight className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -491,7 +586,9 @@ export function LudoBoardSurface({
                 play('shuffle');
                 onNewRound();
               }}
-              className="btn-tactile btn-tactile-surface inline-flex min-h-[48px] min-w-[48px] items-center gap-1.5 rounded-2xl px-4 py-2 text-sm font-bold"
+              className={`btn-tactile btn-tactile-surface inline-flex min-h-[48px] min-w-[48px] items-center justify-center gap-1.5 rounded-2xl px-4 py-2 text-sm font-bold ${
+                useSideHud ? 'lg:w-full' : ''
+              }`}
             >
               <RefreshCw
                 className="h-4 w-4 shrink-0 text-[var(--zark-accent)]"
@@ -501,14 +598,30 @@ export function LudoBoardSurface({
             </button>
 
             {!compact && (
-              <div className="hidden md:inline-flex">
+              <div className={`hidden md:inline-flex ${useSideHud ? 'lg:justify-center' : ''}`}>
                 <QuickItemScaleButtons />
+              </div>
+            )}
+
+            {useSideHud && (
+              <div className="hidden items-start gap-1.5 rounded-xl border border-[var(--zark-border)] bg-[var(--zark-panel-alt)]/60 px-2.5 py-2 text-xs font-semibold leading-snug text-[var(--zark-text-muted)] lg:flex">
+                <Sparkles
+                  className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--zark-accent)]"
+                  aria-hidden="true"
+                />
+                <span>{t.board.dragHint}</span>
               </div>
             )}
           </div>
         </div>
       )}
 
+      {/* Primary Board Column */}
+      <div
+        className={`flex min-h-0 min-w-0 flex-1 flex-col ${
+          useSideHud ? 'order-2 lg:order-1' : ''
+        }`}
+      >
       {/* Passive TV Non-Interactive Turn Strip (zero dead buttons, 10-foot living-room clarity) */}
       {!hideControls && zenMode && passiveTv && !hasWinner && (
         <div
@@ -601,7 +714,7 @@ export function LudoBoardSurface({
         className={
           compact
             ? `relative flex ${minBoardSize ? '' : 'min-h-0 '}flex-1 flex-col items-center justify-center p-[6px]`
-            : 'relative flex min-h-0 flex-1 flex-col items-center justify-center p-2 sm:p-3'
+            : 'relative flex min-h-0 flex-1 flex-col items-center justify-center p-1.5 sm:p-2'
         }
       >
         {/* Non-Blocking Post-Capture Callout */}
@@ -945,9 +1058,9 @@ export function LudoBoardSurface({
         </div>
       </div>
 
-      {/* Clear Elder-Friendly Hint Footer */}
+      {/* Clear Elder-Friendly Hint Footer (below lg; moves into TV Side-HUD on lg+) */}
       {!compact && !hideControls && !zenMode && (
-        <div className="zark-panel flex shrink-0 items-center justify-center gap-2 border-t-2 px-4 py-2 text-sm font-semibold text-[var(--zark-text-muted)]">
+        <div className="zark-panel flex shrink-0 items-center justify-center gap-2 border-t-2 px-4 py-2 text-sm font-semibold text-[var(--zark-text-muted)] lg:hidden">
           <Sparkles
             className="h-4 w-4 shrink-0 text-[var(--zark-accent)]"
             aria-hidden="true"
@@ -955,6 +1068,7 @@ export function LudoBoardSurface({
           <span>{t.board.dragHint}</span>
         </div>
       )}
+      </div>
     </div>
   );
 }

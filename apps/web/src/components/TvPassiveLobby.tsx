@@ -37,10 +37,10 @@ export function TvPassiveLobby({
   return (
     <div
       data-tv-passive-lobby="true"
-      className="mx-auto flex h-full min-h-0 w-full max-w-[1760px] flex-1 flex-col gap-4 overflow-hidden p-2 sm:p-4"
+      className="flex h-full min-h-0 w-full flex-1 flex-col gap-3 overflow-hidden"
     >
       {/* Top Living-Room Brand Strip (non-interactive status only) */}
-      <div className="zark-panel flex shrink-0 flex-wrap items-center justify-between gap-3 rounded-3xl border-2 px-5 py-3 backdrop-blur-md">
+      <div className="zark-panel flex shrink-0 flex-wrap items-center justify-between gap-3 rounded-3xl border-2 px-4 py-2.5 backdrop-blur-md">
         <div className="flex items-center gap-3">
           <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border-2 border-amber-300 bg-gradient-to-br from-amber-400 via-orange-500 to-rose-500 shadow-lg">
             <Tv className="h-6 w-6 text-[#1f1408]" aria-hidden="true" />
@@ -78,9 +78,9 @@ export function TvPassiveLobby({
       </div>
 
       {/* Main 10-Foot Living-Room Split: Giant QR + Pair Code (Left) | Live Table & Roster (Right) */}
-      <div className="grid min-h-0 flex-1 grid-cols-1 gap-5 lg:grid-cols-12">
+      <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 sm:gap-4 lg:grid-cols-[minmax(360px,38%)_minmax(0,1fr)]">
         {/* Left: Giant Scannable QR & Room Code + Standby 4-Digit Pair Code */}
-        <section className="zark-panel flex min-h-0 flex-col items-center justify-center gap-4 rounded-3xl border-2 p-6 text-center backdrop-blur-md lg:col-span-5">
+        <section className="zark-panel flex min-h-0 flex-col items-center justify-center gap-3.5 rounded-3xl border-2 p-4 sm:p-5 text-center backdrop-blur-md">
           <div className="inline-flex items-center gap-2 rounded-full border-2 border-[var(--zark-accent)]/60 bg-[var(--zark-accent-soft)] px-4 py-1.5 text-sm font-extrabold uppercase tracking-wider text-[var(--zark-text)]">
             <QrCode className="h-4 w-4 shrink-0 text-[var(--zark-accent)]" aria-hidden="true" />
             <span>{t.lobby.roomCodeLabel}</span>
@@ -88,19 +88,19 @@ export function TvPassiveLobby({
 
           <div
             data-tv-room-code="true"
-            className="font-display select-all break-words text-[clamp(2.25rem,4.2vw,3.75rem)] font-bold leading-none tracking-[0.08em] text-[var(--zark-accent)]"
+            className="font-display select-all break-words text-[clamp(2.25rem,4.4vw,4rem)] font-bold leading-none tracking-[0.08em] text-[var(--zark-accent)]"
           >
             {room.code}
           </div>
 
-          <div className="inline-flex rounded-[2rem] border-4 border-[var(--zark-accent)] bg-white p-4 shadow-2xl">
+          <div className="inline-flex rounded-[2rem] border-4 border-[var(--zark-accent)] bg-white p-3.5 shadow-2xl">
             <QRCodeSVG
               value={joinUrl}
-              size={280}
+              size={380}
               level="M"
               bgColor="#ffffff"
               fgColor="#1c140f"
-              className="h-[220px] w-[220px] max-w-full xl:h-[280px] xl:w-[280px]"
+              className="h-[clamp(200px,min(26vw,40vh),380px)] w-[clamp(200px,min(26vw,40vh),380px)] max-w-full"
               role="img"
               aria-label={room.code}
             />
@@ -127,7 +127,7 @@ export function TvPassiveLobby({
         </section>
 
         {/* Right: Live Table Seats + Prompt */}
-        <section className="flex min-h-0 flex-col gap-4 lg:col-span-7">
+        <section className="flex min-h-0 flex-col gap-3">
           <div className="flex min-h-0 flex-1 flex-col">
             <AdaptiveTableCanvas
               room={room}

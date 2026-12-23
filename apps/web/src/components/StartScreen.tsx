@@ -339,7 +339,7 @@ export function StartScreen({
   }
 
   return (
-    <div className="zark-landscape-tight mx-auto flex w-full max-w-5xl flex-col gap-3 py-0.5 sm:gap-5 sm:py-2">
+    <div className="zark-landscape-tight flex w-full flex-1 flex-col justify-center gap-3 py-0.5 sm:gap-5 sm:py-2">
       {/* High-Contrast Localized Error Banner */}
       {errorCode && (
         <div
@@ -381,19 +381,19 @@ export function StartScreen({
             <h2 className="font-display text-xl font-bold leading-tight tracking-tight text-[var(--zark-text)] sm:mt-2 sm:text-3xl lg:text-4xl">
               {t.start.heroTitle}
             </h2>
-            <p className="zark-landscape-compact-hide mx-auto mt-1 max-w-2xl text-sm font-medium leading-snug text-[var(--zark-text-muted)] sm:mt-2 sm:text-base">
+            <p className="zark-landscape-compact-hide mx-auto mt-1 max-w-3xl text-sm font-medium leading-snug text-[var(--zark-text-muted)] sm:mt-2 sm:text-base">
               {t.start.heroDescription}
             </p>
           </div>
 
           {/* 3-Mode Onboarding Grid: Center Screen (1-tap), Join Room, Play Phones-Only */}
-          <div className="grid grid-cols-1 gap-2.5 md:grid-cols-3 md:gap-4">
+          <div className="grid grid-cols-1 gap-2.5 md:grid-cols-3 md:gap-4 lg:gap-5">
             {/* Mode 1: Start Center Screen (1-tap instant launch) */}
             <button
               type="button"
               onClick={handleStartCenterScreen}
               disabled={isBusy}
-              className="btn-tactile zark-panel group flex min-h-[84px] min-w-0 items-center gap-3.5 overflow-hidden rounded-3xl border-2 border-b-[6px] border-[var(--zark-accent)]/70 p-3.5 text-left hover:border-[var(--zark-accent)] disabled:opacity-60 md:min-h-[216px] md:flex-col md:items-stretch md:justify-between md:p-5"
+              className="btn-tactile zark-panel group flex min-h-[84px] min-w-0 items-center gap-3.5 overflow-hidden rounded-3xl border-2 border-b-[6px] border-[var(--zark-accent)]/70 p-3.5 text-left hover:border-[var(--zark-accent)] disabled:opacity-60 md:min-h-[250px] md:flex-col md:items-stretch md:justify-between md:p-5 lg:min-h-[290px] lg:p-6"
             >
               <div className="flex min-w-0 flex-1 items-center gap-3.5 md:flex-col md:items-start md:gap-3">
                 <div className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border-2 border-[var(--zark-accent)] bg-gradient-to-br from-amber-400 to-orange-500 text-[#1f1408] shadow-lg md:h-14 md:w-14">
@@ -404,12 +404,12 @@ export function StartScreen({
                   )}
                 </div>
                 <div className="w-full min-w-0 flex-1">
-                  <h3 className="font-display w-full min-w-0 break-words hyphens-auto text-lg font-bold leading-tight text-[var(--zark-text)] md:text-xl">
+                  <h3 className="font-display w-full min-w-0 break-words hyphens-auto text-lg font-bold leading-tight text-[var(--zark-text)] md:text-xl lg:text-2xl">
                     {isBusy || isWaitingForTableAutoLaunch
                       ? t.start.creating
                       : t.ux.startCenterScreen}
                   </h3>
-                  <p className="mt-0.5 w-full min-w-0 break-words hyphens-auto text-xs font-medium leading-snug text-[var(--zark-text-muted)] md:mt-1.5 md:text-sm">
+                  <p className="mt-0.5 w-full min-w-0 break-words hyphens-auto text-xs font-medium leading-snug text-[var(--zark-text-muted)] md:mt-1.5 md:text-sm lg:text-base">
                     {t.ux.startCenterScreenDesc}
                   </p>
                 </div>
@@ -435,17 +435,17 @@ export function StartScreen({
             <button
               type="button"
               onClick={() => handleOpenPanel('join')}
-              className="btn-tactile zark-panel group flex min-h-[84px] min-w-0 items-center gap-3.5 overflow-hidden rounded-3xl border-2 border-b-[6px] p-3.5 text-left hover:border-[var(--zark-secondary)] md:min-h-[216px] md:flex-col md:items-stretch md:justify-between md:p-5"
+              className="btn-tactile zark-panel group flex min-h-[84px] min-w-0 items-center gap-3.5 overflow-hidden rounded-3xl border-2 border-b-[6px] p-3.5 text-left hover:border-[var(--zark-secondary)] md:min-h-[250px] md:flex-col md:items-stretch md:justify-between md:p-5 lg:min-h-[290px] lg:p-6"
             >
               <div className="flex min-w-0 flex-1 items-center gap-3.5 md:flex-col md:items-start md:gap-3">
                 <div className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border-2 border-[var(--zark-secondary)]/70 bg-gradient-to-br from-emerald-400 to-teal-600 text-[#05261a] shadow-lg md:h-14 md:w-14">
                   <LogIn className="h-6 w-6 md:h-7 md:w-7" aria-hidden="true" />
                 </div>
                 <div className="w-full min-w-0 flex-1">
-                  <h3 className="font-display w-full min-w-0 break-words hyphens-auto text-lg font-bold leading-tight text-[var(--zark-text)] md:text-xl">
+                  <h3 className="font-display w-full min-w-0 break-words hyphens-auto text-lg font-bold leading-tight text-[var(--zark-text)] md:text-xl lg:text-2xl">
                     {t.start.joinRoomTitle}
                   </h3>
-                  <p className="mt-0.5 w-full min-w-0 break-words hyphens-auto text-xs font-medium leading-snug text-[var(--zark-text-muted)] md:mt-1.5 md:text-sm">
+                  <p className="mt-0.5 w-full min-w-0 break-words hyphens-auto text-xs font-medium leading-snug text-[var(--zark-text-muted)] md:mt-1.5 md:text-sm lg:text-base">
                     {t.start.joinRoomDescription}
                   </p>
                 </div>
@@ -467,17 +467,17 @@ export function StartScreen({
             <button
               type="button"
               onClick={() => handleOpenPanel('create')}
-              className="btn-tactile zark-panel group flex min-h-[84px] min-w-0 items-center gap-3.5 overflow-hidden rounded-3xl border-2 border-b-[6px] p-3.5 text-left hover:border-[var(--zark-secondary)] md:min-h-[216px] md:flex-col md:items-stretch md:justify-between md:p-5"
+              className="btn-tactile zark-panel group flex min-h-[84px] min-w-0 items-center gap-3.5 overflow-hidden rounded-3xl border-2 border-b-[6px] p-3.5 text-left hover:border-[var(--zark-secondary)] md:min-h-[250px] md:flex-col md:items-stretch md:justify-between md:p-5 lg:min-h-[290px] lg:p-6"
             >
               <div className="flex min-w-0 flex-1 items-center gap-3.5 md:flex-col md:items-start md:gap-3">
                 <div className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border-2 border-[var(--zark-border-strong)] bg-gradient-to-br from-sky-400 to-blue-600 text-white shadow-lg md:h-14 md:w-14">
                   <Smartphone className="h-6 w-6 md:h-7 md:w-7" aria-hidden="true" />
                 </div>
                 <div className="w-full min-w-0 flex-1">
-                  <h3 className="font-display w-full min-w-0 break-words hyphens-auto text-lg font-bold leading-tight text-[var(--zark-text)] md:text-xl">
+                  <h3 className="font-display w-full min-w-0 break-words hyphens-auto text-lg font-bold leading-tight text-[var(--zark-text)] md:text-xl lg:text-2xl">
                     {t.ux.startPhonesOnly}
                   </h3>
-                  <p className="mt-0.5 w-full min-w-0 break-words hyphens-auto text-xs font-medium leading-snug text-[var(--zark-text-muted)] md:mt-1.5 md:text-sm">
+                  <p className="mt-0.5 w-full min-w-0 break-words hyphens-auto text-xs font-medium leading-snug text-[var(--zark-text-muted)] md:mt-1.5 md:text-sm lg:text-base">
                     {t.ux.startPhonesOnlyDesc}
                   </p>
                 </div>
@@ -497,7 +497,7 @@ export function StartScreen({
           </div>
         </>
       ) : (
-        <div className="zark-panel mx-auto w-full max-w-xl min-w-0 rounded-3xl border-2 p-4 sm:p-7">
+        <div className="zark-panel mx-auto w-full max-w-5xl min-w-0 rounded-3xl border-2 p-4 sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <button
               type="button"
@@ -565,228 +565,333 @@ export function StartScreen({
             onSubmit={panel === 'create' ? handleCreateSubmit : handleJoinSubmit}
             className="mt-5 space-y-5"
           >
-            {/* Room Code Input + Normalization Preview + Live Room Lookup */}
-            {panel === 'join' && (
-              <div className="min-w-0">
-                <label
-                  htmlFor={roomCodeId}
-                  className="block text-base font-bold text-[var(--zark-text)]"
-                >
-                  {t.start.roomCodeLabel}
-                </label>
-                <input
-                  id={roomCodeId}
-                  type="text"
-                  value={roomCode}
-                  onChange={(e) => setRoomCode(e.target.value)}
-                  placeholder={t.start.roomCodePlaceholder}
-                  autoComplete="off"
-                  autoCapitalize="characters"
-                  autoCorrect="off"
-                  spellCheck={false}
-                  enterKeyHint="go"
-                  required
-                  className="mt-2 min-h-[56px] w-full rounded-2xl border-2 border-[var(--zark-border-strong)] bg-[var(--zark-panel-alt)] px-4 py-3 font-mono text-lg font-extrabold tracking-[0.08em] text-[var(--zark-text)] placeholder:font-sans placeholder:text-base placeholder:font-normal placeholder:tracking-normal placeholder:text-[var(--zark-text-muted)]/85 focus:border-[var(--zark-accent)] sm:text-xl sm:tracking-[0.12em]"
-                />
+            {role === 'player' ? (
+              <div className="grid grid-cols-1 gap-5 lg:grid-cols-2 lg:gap-6">
+                {/* Left column: Room Code + Preview + Nickname + Spectator / PIN */}
+                <div className="min-w-0 space-y-5">
+                  {panel === 'join' && (
+                    <div className="min-w-0">
+                      <label
+                        htmlFor={roomCodeId}
+                        className="block text-base font-bold text-[var(--zark-text)]"
+                      >
+                        {t.start.roomCodeLabel}
+                      </label>
+                      <input
+                        id={roomCodeId}
+                        type="text"
+                        value={roomCode}
+                        onChange={(e) => setRoomCode(e.target.value)}
+                        placeholder={t.start.roomCodePlaceholder}
+                        autoComplete="off"
+                        autoCapitalize="characters"
+                        autoCorrect="off"
+                        spellCheck={false}
+                        enterKeyHint="go"
+                        required
+                        className="mt-2 min-h-[56px] w-full rounded-2xl border-2 border-[var(--zark-border-strong)] bg-[var(--zark-panel-alt)] px-4 py-3 font-mono text-lg font-extrabold tracking-[0.08em] text-[var(--zark-text)] placeholder:font-sans placeholder:text-base placeholder:font-normal placeholder:tracking-normal placeholder:text-[var(--zark-text-muted)]/85 focus:border-[var(--zark-accent)] sm:text-xl sm:tracking-[0.12em]"
+                      />
 
-                {/* Forgiving Code Normalization Hint */}
-                {showNormalizationHint && (
-                  <p className="mt-2 flex flex-wrap items-center gap-1.5 text-xs font-bold text-[var(--zark-text-muted)] sm:text-sm">
-                    <span>{t.ux.normalizedCodeHint}</span>
-                    <span className="break-all rounded-lg border border-[var(--zark-accent)]/50 bg-[var(--zark-accent-soft)] px-2 py-0.5 font-mono font-extrabold tracking-wider text-[var(--zark-text)]">
-                      {resolvedCode}
-                    </span>
-                  </p>
-                )}
-
-                {/* Live Room Preview Region */}
-                <div aria-live="polite" aria-atomic="true" className="mt-2.5">
-                  {roomPreview.status === 'checking' && (
-                    <div className="inline-flex items-center gap-2 rounded-xl border border-[var(--zark-border)] bg-[var(--zark-panel-solid)] px-3 py-1.5 text-xs font-bold text-[var(--zark-text-muted)] sm:text-sm">
-                      <Loader2 className="h-4 w-4 animate-spin text-[var(--zark-accent)]" aria-hidden="true" />
-                      <span>{t.ux.roomPreviewChecking}</span>
-                    </div>
-                  )}
-
-                  {roomPreview.status === 'ready' && !roomPreview.data.exists && (
-                    <div className="rounded-xl border border-[var(--zark-border-strong)] bg-[var(--zark-panel-solid)] px-3.5 py-2 text-xs font-bold text-[var(--zark-text-muted)] sm:text-sm">
-                      {t.ux.roomPreviewNotFound}
-                    </div>
-                  )}
-
-                  {roomPreview.status === 'ready' && roomPreview.data.exists && (
-                    <div className="flex flex-wrap items-center gap-2 rounded-2xl border-2 border-[var(--zark-secondary)]/70 bg-[var(--zark-panel-solid)] px-3.5 py-2.5 text-xs font-extrabold text-[var(--zark-text)] sm:text-sm">
-                      {(roomPreview.data.tableScreenCount ?? 0) > 0 ? (
-                        <span className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--zark-secondary)] bg-[var(--zark-secondary-soft)] px-2.5 py-1 text-[var(--zark-text)]">
-                          <Tv className="h-4 w-4 shrink-0 text-[var(--zark-secondary)]" aria-hidden="true" />
-                          <span>{t.ux.roomPreviewOnline}</span>
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--zark-accent)] bg-[var(--zark-accent-soft)] px-2.5 py-1 text-[var(--zark-text)]">
-                          <Smartphone className="h-4 w-4 shrink-0 text-[var(--zark-accent)]" aria-hidden="true" />
-                          <span>{t.ux.roomPreviewPhonesOnly}</span>
-                        </span>
+                      {/* Forgiving Code Normalization Hint */}
+                      {showNormalizationHint && (
+                        <p className="mt-2 flex flex-wrap items-center gap-1.5 text-xs font-bold text-[var(--zark-text-muted)] sm:text-sm">
+                          <span>{t.ux.normalizedCodeHint}</span>
+                          <span className="break-all rounded-lg border border-[var(--zark-accent)]/50 bg-[var(--zark-accent-soft)] px-2 py-0.5 font-mono font-extrabold tracking-wider text-[var(--zark-text)]">
+                            {resolvedCode}
+                          </span>
+                        </p>
                       )}
 
-                      <span className="rounded-xl border border-[var(--zark-border)] bg-[var(--zark-panel-alt)] px-2.5 py-1 text-[var(--zark-text)]">
-                        {roomPreview.data.phase === 'tabletop'
-                          ? t.ux.roomPreviewInGame
-                          : t.ux.roomPreviewInLobby}
-                      </span>
+                      {/* Live Room Preview Region */}
+                      <div aria-live="polite" aria-atomic="true" className="mt-2.5">
+                        {roomPreview.status === 'checking' && (
+                          <div className="inline-flex items-center gap-2 rounded-xl border border-[var(--zark-border)] bg-[var(--zark-panel-solid)] px-3 py-1.5 text-xs font-bold text-[var(--zark-text-muted)] sm:text-sm">
+                            <Loader2 className="h-4 w-4 animate-spin text-[var(--zark-accent)]" aria-hidden="true" />
+                            <span>{t.ux.roomPreviewChecking}</span>
+                          </div>
+                        )}
 
-                      <span className="inline-flex items-center gap-1 rounded-xl border border-[var(--zark-border)] bg-[var(--zark-panel-alt)] px-2.5 py-1 tabular-nums text-[var(--zark-text-muted)]">
-                        <Users className="h-3.5 w-3.5 shrink-0 text-[var(--zark-accent)]" aria-hidden="true" />
-                        <span>
-                          {roomPreview.data.seatedCount ?? 0}/
-                          {roomPreview.data.maxSeated ?? MAX_SEATED_PLAYERS}
-                        </span>
-                      </span>
+                        {roomPreview.status === 'ready' && !roomPreview.data.exists && (
+                          <div className="rounded-xl border border-[var(--zark-border-strong)] bg-[var(--zark-panel-solid)] px-3.5 py-2 text-xs font-bold text-[var(--zark-text-muted)] sm:text-sm">
+                            {t.ux.roomPreviewNotFound}
+                          </div>
+                        )}
+
+                        {roomPreview.status === 'ready' && roomPreview.data.exists && (
+                          <div className="flex flex-wrap items-center gap-2 rounded-2xl border-2 border-[var(--zark-secondary)]/70 bg-[var(--zark-panel-solid)] px-3.5 py-2.5 text-xs font-extrabold text-[var(--zark-text)] sm:text-sm">
+                            {(roomPreview.data.tableScreenCount ?? 0) > 0 ? (
+                              <span className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--zark-secondary)] bg-[var(--zark-secondary-soft)] px-2.5 py-1 text-[var(--zark-text)]">
+                                <Tv className="h-4 w-4 shrink-0 text-[var(--zark-secondary)]" aria-hidden="true" />
+                                <span>{t.ux.roomPreviewOnline}</span>
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--zark-accent)] bg-[var(--zark-accent-soft)] px-2.5 py-1 text-[var(--zark-text)]">
+                                <Smartphone className="h-4 w-4 shrink-0 text-[var(--zark-accent)]" aria-hidden="true" />
+                                <span>{t.ux.roomPreviewPhonesOnly}</span>
+                              </span>
+                            )}
+
+                            <span className="rounded-xl border border-[var(--zark-border)] bg-[var(--zark-panel-alt)] px-2.5 py-1 text-[var(--zark-text)]">
+                              {roomPreview.data.phase === 'tabletop'
+                                ? t.ux.roomPreviewInGame
+                                : t.ux.roomPreviewInLobby}
+                            </span>
+
+                            <span className="inline-flex items-center gap-1 rounded-xl border border-[var(--zark-border)] bg-[var(--zark-panel-alt)] px-2.5 py-1 tabular-nums text-[var(--zark-text-muted)]">
+                              <Users className="h-3.5 w-3.5 shrink-0 text-[var(--zark-accent)]" aria-hidden="true" />
+                              <span>
+                                {roomPreview.data.seatedCount ?? 0}/
+                                {roomPreview.data.maxSeated ?? MAX_SEATED_PLAYERS}
+                              </span>
+                            </span>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="min-w-0">
+                    <label
+                      htmlFor={nicknameId}
+                      className="block text-base font-bold text-[var(--zark-text)]"
+                    >
+                      {t.start.nicknameLabel}
+                    </label>
+                    <input
+                      id={nicknameId}
+                      type="text"
+                      value={nickname}
+                      onChange={(e) => setNickname(e.target.value)}
+                      placeholder={t.start.nicknamePlaceholder}
+                      maxLength={24}
+                      autoComplete="nickname"
+                      enterKeyHint="go"
+                      required
+                      autoFocus={isCodeDeepLink && !savedNicknameOnMount.trim()}
+                      className="mt-2 min-h-[56px] w-full rounded-2xl border-2 border-[var(--zark-border-strong)] bg-[var(--zark-panel-alt)] px-4 py-3 text-lg font-bold text-[var(--zark-text)] placeholder:font-normal placeholder:text-[var(--zark-text-muted)]/85 focus:border-[var(--zark-accent)]"
+                    />
+                  </div>
+
+                  {panel === 'join' && (
+                    <label className="flex min-h-[52px] cursor-pointer items-center gap-3 rounded-2xl border-2 border-[var(--zark-border)] bg-[var(--zark-panel-alt)] px-4 py-3 text-base font-semibold text-[var(--zark-text)]">
+                      <input
+                        type="checkbox"
+                        checked={spectate}
+                        onChange={(e) => setSpectate(e.target.checked)}
+                        className="h-[24px] w-[24px] shrink-0 rounded-lg accent-[var(--zark-accent)]"
+                      />
+                      <span className="min-w-0">{t.start.joinAsSpectator}</span>
+                    </label>
+                  )}
+
+                  {panel === 'create' && pinRequired && (
+                    <div className="min-w-0">
+                      <label
+                        htmlFor={lobbyPinId}
+                        className="block text-base font-bold text-[var(--zark-text)]"
+                      >
+                        {t.ux.lobbyPinLabel}
+                      </label>
+                      <input
+                        id={lobbyPinId}
+                        type="password"
+                        inputMode="text"
+                        autoComplete="off"
+                        value={lobbyPin}
+                        onChange={(e) => setLobbyPin(e.target.value)}
+                        placeholder={t.ux.lobbyPinPlaceholder}
+                        required
+                        className="mt-2 min-h-[56px] w-full rounded-2xl border-2 border-[var(--zark-border-strong)] bg-[var(--zark-panel-alt)] px-4 py-3 text-lg font-bold tracking-widest text-[var(--zark-text)] placeholder:font-sans placeholder:text-base placeholder:font-normal placeholder:tracking-normal placeholder:text-[var(--zark-text-muted)]/85 focus:border-[var(--zark-accent)]"
+                      />
                     </div>
                   )}
                 </div>
-              </div>
-            )}
 
-            {/* Player Profile: Name, Family Avatar & Color */}
-            {role === 'player' && (
-              <>
-                <div className="min-w-0">
-                  <label
-                    htmlFor={nicknameId}
-                    className="block text-base font-bold text-[var(--zark-text)]"
-                  >
-                    {t.start.nicknameLabel}
-                  </label>
-                  <input
-                    id={nicknameId}
-                    type="text"
-                    value={nickname}
-                    onChange={(e) => setNickname(e.target.value)}
-                    placeholder={t.start.nicknamePlaceholder}
-                    maxLength={24}
-                    autoComplete="nickname"
-                    enterKeyHint="go"
-                    required
-                    autoFocus={isCodeDeepLink && !savedNicknameOnMount.trim()}
-                    className="mt-2 min-h-[56px] w-full rounded-2xl border-2 border-[var(--zark-border-strong)] bg-[var(--zark-panel-alt)] px-4 py-3 text-lg font-bold text-[var(--zark-text)] placeholder:font-normal placeholder:text-[var(--zark-text-muted)]/85 focus:border-[var(--zark-accent)]"
-                  />
-                </div>
-
-                {/* Family Avatar Picker — 2-col on <sm prevents DE "Schildkröte" overflow at 360px & 160% */}
-                <fieldset className="min-w-0">
-                  <legend className="block text-base font-bold text-[var(--zark-text)]">
-                    {t.avatars.pickerLabel}
-                  </legend>
-                  <div className="mt-2.5 grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-2.5">
-                    {PLAYER_AVATARS.map((av) => {
-                      const selected = av.id === avatarId;
-                      return (
-                        <button
-                          key={av.id}
-                          type="button"
-                          aria-pressed={selected}
-                          onClick={() => {
-                            play('tap');
-                            setAvatarId(av.id);
-                          }}
-                          className={`btn-tactile flex min-h-[68px] min-w-[48px] w-full flex-col items-center justify-center gap-1 overflow-hidden rounded-2xl border-2 border-b-4 px-2 py-2 text-center transition ${
-                            selected
-                              ? 'border-[var(--zark-accent)] bg-[var(--zark-accent-soft)] ring-2 ring-[var(--zark-accent)]/40'
-                              : 'border-[var(--zark-border)] bg-[var(--zark-panel-alt)] hover:border-[var(--zark-accent)]/60'
-                          }`}
-                        >
-                          <PlayerAvatarIcon avatarId={av.id} className="h-9 w-9 shrink-0" />
-                          <span
-                            title={t.avatars[av.id]}
-                            className="w-full min-w-0 break-words hyphens-auto text-center text-xs font-extrabold leading-tight text-[var(--zark-text)]"
+                {/* Right column: Family Avatar Picker & Accessible Color Picker */}
+                <div className="min-w-0 space-y-5">
+                  <fieldset className="min-w-0">
+                    <legend className="block text-base font-bold text-[var(--zark-text)]">
+                      {t.avatars.pickerLabel}
+                    </legend>
+                    <div className="mt-2.5 grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-2.5">
+                      {PLAYER_AVATARS.map((av) => {
+                        const selected = av.id === avatarId;
+                        return (
+                          <button
+                            key={av.id}
+                            type="button"
+                            aria-pressed={selected}
+                            onClick={() => {
+                              play('tap');
+                              setAvatarId(av.id);
+                            }}
+                            className={`btn-tactile flex min-h-[68px] min-w-[48px] w-full flex-col items-center justify-center gap-1 overflow-hidden rounded-2xl border-2 border-b-4 px-2 py-2 text-center transition ${
+                              selected
+                                ? 'border-[var(--zark-accent)] bg-[var(--zark-accent-soft)] ring-2 ring-[var(--zark-accent)]/40'
+                                : 'border-[var(--zark-border)] bg-[var(--zark-panel-alt)] hover:border-[var(--zark-accent)]/60'
+                            }`}
                           >
-                            {t.avatars[av.id]}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </fieldset>
+                            <PlayerAvatarIcon avatarId={av.id} className="h-9 w-9 shrink-0" />
+                            <span
+                              title={t.avatars[av.id]}
+                              className="w-full min-w-0 break-words hyphens-auto text-center text-xs font-extrabold leading-tight text-[var(--zark-text)]"
+                            >
+                              {t.avatars[av.id]}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </fieldset>
 
-                {/* Accessible Color Picker */}
-                <fieldset className="min-w-0">
-                  <legend className="block text-base font-bold text-[var(--zark-text)]">
-                    {t.start.accentColorLabel}
-                  </legend>
-                  <div className="mt-2.5 grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-2.5">
-                    {SEAT_ACCENTS.map((accent) => {
-                      const selected = accent.id === accentId;
-                      return (
-                        <button
-                          key={accent.id}
-                          type="button"
-                          aria-pressed={selected}
-                          onClick={() => {
-                            play('tap');
-                            setAccentId(accent.id);
-                          }}
-                          className={`btn-tactile flex min-h-[48px] min-w-[48px] w-full items-center gap-2 rounded-2xl border-2 px-3 py-2 text-sm font-bold transition ${
-                            selected
-                              ? 'bg-[var(--zark-panel-solid)] text-[var(--zark-text)] ring-2'
-                              : 'border-[var(--zark-border)] bg-[var(--zark-panel-alt)] text-[var(--zark-text-muted)]'
-                          }`}
-                          style={
-                            selected
-                              ? {
-                                  borderColor: accent.hex,
-                                  boxShadow: `0 0 14px ${accent.glow}`,
-                                }
-                              : undefined
-                          }
-                        >
-                          <span
-                            className="h-5 w-5 shrink-0 rounded-full border-2 border-[var(--zark-panel-solid)] ring-1 ring-[var(--zark-border-strong)] shadow"
-                            style={{ backgroundColor: accent.hex }}
-                            aria-hidden="true"
-                          />
-                          <span className="min-w-0 truncate">
-                            {t.accents[accent.id] ?? accent.label}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </fieldset>
-
+                  <fieldset className="min-w-0">
+                    <legend className="block text-base font-bold text-[var(--zark-text)]">
+                      {t.start.accentColorLabel}
+                    </legend>
+                    <div className="mt-2.5 grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-2.5">
+                      {SEAT_ACCENTS.map((accent) => {
+                        const selected = accent.id === accentId;
+                        return (
+                          <button
+                            key={accent.id}
+                            type="button"
+                            aria-pressed={selected}
+                            onClick={() => {
+                              play('tap');
+                              setAccentId(accent.id);
+                            }}
+                            className={`btn-tactile flex min-h-[48px] min-w-[48px] w-full items-center gap-2 rounded-2xl border-2 px-3 py-2 text-sm font-bold transition ${
+                              selected
+                                ? 'bg-[var(--zark-panel-solid)] text-[var(--zark-text)] ring-2'
+                                : 'border-[var(--zark-border)] bg-[var(--zark-panel-alt)] text-[var(--zark-text-muted)]'
+                            }`}
+                            style={
+                              selected
+                                ? {
+                                    borderColor: accent.hex,
+                                    boxShadow: `0 0 14px ${accent.glow}`,
+                                  }
+                                : undefined
+                            }
+                          >
+                            <span
+                              className="h-5 w-5 shrink-0 rounded-full border-2 border-[var(--zark-panel-solid)] ring-1 ring-[var(--zark-border-strong)] shadow"
+                              style={{ backgroundColor: accent.hex }}
+                              aria-hidden="true"
+                            />
+                            <span className="min-w-0 truncate">
+                              {t.accents[accent.id] ?? accent.label}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </fieldset>
+                </div>
+              </div>
+            ) : (
+              <>
                 {panel === 'join' && (
-                  <label className="flex min-h-[52px] cursor-pointer items-center gap-3 rounded-2xl border-2 border-[var(--zark-border)] bg-[var(--zark-panel-alt)] px-4 py-3 text-base font-semibold text-[var(--zark-text)]">
+                  <div className="min-w-0">
+                    <label
+                      htmlFor={roomCodeId}
+                      className="block text-base font-bold text-[var(--zark-text)]"
+                    >
+                      {t.start.roomCodeLabel}
+                    </label>
                     <input
-                      type="checkbox"
-                      checked={spectate}
-                      onChange={(e) => setSpectate(e.target.checked)}
-                      className="h-[24px] w-[24px] shrink-0 rounded-lg accent-[var(--zark-accent)]"
+                      id={roomCodeId}
+                      type="text"
+                      value={roomCode}
+                      onChange={(e) => setRoomCode(e.target.value)}
+                      placeholder={t.start.roomCodePlaceholder}
+                      autoComplete="off"
+                      autoCapitalize="characters"
+                      autoCorrect="off"
+                      spellCheck={false}
+                      enterKeyHint="go"
+                      required
+                      className="mt-2 min-h-[56px] w-full rounded-2xl border-2 border-[var(--zark-border-strong)] bg-[var(--zark-panel-alt)] px-4 py-3 font-mono text-lg font-extrabold tracking-[0.08em] text-[var(--zark-text)] placeholder:font-sans placeholder:text-base placeholder:font-normal placeholder:tracking-normal placeholder:text-[var(--zark-text-muted)]/85 focus:border-[var(--zark-accent)] sm:text-xl sm:tracking-[0.12em]"
                     />
-                    <span className="min-w-0">{t.start.joinAsSpectator}</span>
-                  </label>
+
+                    {showNormalizationHint && (
+                      <p className="mt-2 flex flex-wrap items-center gap-1.5 text-xs font-bold text-[var(--zark-text-muted)] sm:text-sm">
+                        <span>{t.ux.normalizedCodeHint}</span>
+                        <span className="break-all rounded-lg border border-[var(--zark-accent)]/50 bg-[var(--zark-accent-soft)] px-2 py-0.5 font-mono font-extrabold tracking-wider text-[var(--zark-text)]">
+                          {resolvedCode}
+                        </span>
+                      </p>
+                    )}
+
+                    <div aria-live="polite" aria-atomic="true" className="mt-2.5">
+                      {roomPreview.status === 'checking' && (
+                        <div className="inline-flex items-center gap-2 rounded-xl border border-[var(--zark-border)] bg-[var(--zark-panel-solid)] px-3 py-1.5 text-xs font-bold text-[var(--zark-text-muted)] sm:text-sm">
+                          <Loader2 className="h-4 w-4 animate-spin text-[var(--zark-accent)]" aria-hidden="true" />
+                          <span>{t.ux.roomPreviewChecking}</span>
+                        </div>
+                      )}
+
+                      {roomPreview.status === 'ready' && !roomPreview.data.exists && (
+                        <div className="rounded-xl border border-[var(--zark-border-strong)] bg-[var(--zark-panel-solid)] px-3.5 py-2 text-xs font-bold text-[var(--zark-text-muted)] sm:text-sm">
+                          {t.ux.roomPreviewNotFound}
+                        </div>
+                      )}
+
+                      {roomPreview.status === 'ready' && roomPreview.data.exists && (
+                        <div className="flex flex-wrap items-center gap-2 rounded-2xl border-2 border-[var(--zark-secondary)]/70 bg-[var(--zark-panel-solid)] px-3.5 py-2.5 text-xs font-extrabold text-[var(--zark-text)] sm:text-sm">
+                          {(roomPreview.data.tableScreenCount ?? 0) > 0 ? (
+                            <span className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--zark-secondary)] bg-[var(--zark-secondary-soft)] px-2.5 py-1 text-[var(--zark-text)]">
+                              <Tv className="h-4 w-4 shrink-0 text-[var(--zark-secondary)]" aria-hidden="true" />
+                              <span>{t.ux.roomPreviewOnline}</span>
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--zark-accent)] bg-[var(--zark-accent-soft)] px-2.5 py-1 text-[var(--zark-text)]">
+                              <Smartphone className="h-4 w-4 shrink-0 text-[var(--zark-accent)]" aria-hidden="true" />
+                              <span>{t.ux.roomPreviewPhonesOnly}</span>
+                            </span>
+                          )}
+
+                          <span className="rounded-xl border border-[var(--zark-border)] bg-[var(--zark-panel-alt)] px-2.5 py-1 text-[var(--zark-text)]">
+                            {roomPreview.data.phase === 'tabletop'
+                              ? t.ux.roomPreviewInGame
+                              : t.ux.roomPreviewInLobby}
+                          </span>
+
+                          <span className="inline-flex items-center gap-1 rounded-xl border border-[var(--zark-border)] bg-[var(--zark-panel-alt)] px-2.5 py-1 tabular-nums text-[var(--zark-text-muted)]">
+                            <Users className="h-3.5 w-3.5 shrink-0 text-[var(--zark-accent)]" aria-hidden="true" />
+                            <span>
+                              {roomPreview.data.seatedCount ?? 0}/
+                              {roomPreview.data.maxSeated ?? MAX_SEATED_PLAYERS}
+                            </span>
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {panel === 'create' && pinRequired && (
+                  <div className="min-w-0">
+                    <label
+                      htmlFor={lobbyPinId}
+                      className="block text-base font-bold text-[var(--zark-text)]"
+                    >
+                      {t.ux.lobbyPinLabel}
+                    </label>
+                    <input
+                      id={lobbyPinId}
+                      type="password"
+                      inputMode="text"
+                      autoComplete="off"
+                      value={lobbyPin}
+                      onChange={(e) => setLobbyPin(e.target.value)}
+                      placeholder={t.ux.lobbyPinPlaceholder}
+                      required
+                      className="mt-2 min-h-[56px] w-full rounded-2xl border-2 border-[var(--zark-border-strong)] bg-[var(--zark-panel-alt)] px-4 py-3 text-lg font-bold tracking-widest text-[var(--zark-text)] placeholder:font-sans placeholder:text-base placeholder:font-normal placeholder:tracking-normal placeholder:text-[var(--zark-text-muted)]/85 focus:border-[var(--zark-accent)]"
+                    />
+                  </div>
                 )}
               </>
-            )}
-
-            {panel === 'create' && pinRequired && (
-              <div className="min-w-0">
-                <label
-                  htmlFor={lobbyPinId}
-                  className="block text-base font-bold text-[var(--zark-text)]"
-                >
-                  {t.ux.lobbyPinLabel}
-                </label>
-                <input
-                  id={lobbyPinId}
-                  type="password"
-                  inputMode="text"
-                  autoComplete="off"
-                  value={lobbyPin}
-                  onChange={(e) => setLobbyPin(e.target.value)}
-                  placeholder={t.ux.lobbyPinPlaceholder}
-                  required
-                  className="mt-2 min-h-[56px] w-full rounded-2xl border-2 border-[var(--zark-border-strong)] bg-[var(--zark-panel-alt)] px-4 py-3 text-lg font-bold tracking-widest text-[var(--zark-text)] placeholder:font-sans placeholder:text-base placeholder:font-normal placeholder:tracking-normal placeholder:text-[var(--zark-text-muted)]/85 focus:border-[var(--zark-accent)]"
-                />
-              </div>
             )}
 
             <button
