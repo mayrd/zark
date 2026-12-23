@@ -231,7 +231,7 @@ export function CenterTabletopShell({
   return (
     <div
       data-zen-mode={zenMode ? 'true' : 'false'}
-      className="relative flex h-full min-h-0 w-full flex-1 flex-col gap-[6px] overflow-hidden"
+      className="relative flex h-full min-h-0 w-full flex-1 flex-col gap-[4px] overflow-hidden"
     >
       {/* Single Clean Top Bar (hidden in Clean / Zen Mode) */}
       {!zenMode && (
@@ -239,7 +239,7 @@ export function CenterTabletopShell({
           className={`zark-panel relative z-40 flex shrink-0 flex-wrap items-center justify-between border-2 backdrop-blur-md ${
             compactCenterBarChrome
               ? 'gap-[6px] rounded-[20px] px-[10px] py-[4px]'
-              : 'gap-2 rounded-3xl px-3 py-1.5 sm:px-3.5 sm:py-2'
+              : 'gap-2 rounded-2xl px-2.5 py-1 sm:px-3 sm:py-1.5'
           }`}
         >
           <div
@@ -468,7 +468,7 @@ export function CenterTabletopShell({
 
       {/* Bypass outer seat rails for board/dice/party/tile games on Center Screen so content maximizes 10-foot size */}
       {isLudoMode && tabletop?.ludo ? (
-        <div className="zark-wood-frame relative flex min-h-0 w-full flex-1 flex-col overflow-hidden rounded-[2rem] border-[3px] p-1.5 sm:p-2">
+        <div className="zark-wood-frame relative flex min-h-0 w-full flex-1 flex-col overflow-hidden rounded-2xl border-[3px] p-1 sm:rounded-3xl sm:p-1.5">
           <LudoBoardSurface
             ludo={tabletop.ludo}
             dice={tabletop.dice}

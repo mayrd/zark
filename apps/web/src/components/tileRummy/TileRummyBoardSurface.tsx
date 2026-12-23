@@ -15,6 +15,9 @@ interface TileRummyBoardSurfaceProps {
   passiveTv?: boolean;
   compact?: boolean;
   hideControls?: boolean;
+  splitMode?: boolean;
+  selectedTileIds?: string[];
+  onAddSelectedToMeld?: (meldId: string) => void;
   onReturnTile?: (tileId: string, fromMeldId: string) => void;
   onDrawDiscard?: () => void;
   onNewRound?: () => void;
@@ -26,6 +29,9 @@ export function TileRummyBoardSurface({
   passiveTv = false,
   compact = false,
   hideControls = false,
+  splitMode = false,
+  selectedTileIds = [],
+  onAddSelectedToMeld,
   onReturnTile,
   onDrawDiscard,
   onNewRound,
@@ -43,12 +49,15 @@ export function TileRummyBoardSurface({
   const discardPile = tileRummy.discardPile ?? [];
   const topDiscard = discardPile.length > 0 ? discardPile[discardPile.length - 1] : null;
   const clearedMeldsCount = tileRummy.clearedMeldsCount ?? 0;
+  const canAddSelected =
+    splitMode && !passiveTv && selectedTileIds.length > 0 && Boolean(onAddSelectedToMeld);
+  const chipSize = compact ? 'sm' : tileRummy.melds.length <= 6 ? 'lg' : 'md';
 
   return (
     <div
       data-tile-rummy-board="true"
-      className={`flex h-full min-h-0 w-full flex-col overflow-y-auto overflow-x-hidden rounded-3xl border-2 border-[var(--zark-border-strong)] bg-[var(--zark-panel-solid)]/95 shadow-xl ${
-        compact ? 'gap-2 p-2 text-sm' : 'gap-3 p-3 sm:p-5'
+      className={`flex h-full min-h-0 w-full flex-col overflow-y-auto overflow-x-hidden rounded-2xl border-2 border-[var(--zark-border-strong)] bg-[var(--zark-panel-solid)]/95 shadow-xl sm:rounded-3xl ${
+        compact ? 'gap-1.5 p-1.5 text-sm' : 'gap-2.5 p-2.5 sm:p-3.5'
       }`}
     >
       {/* Winner Banner */}
@@ -82,11 +91,11 @@ export function TileRummyBoardSurface({
       {/* Top Status Strip: Bag Count + Discard Pile + Cleared 4-Sets + Player Rack Counts */}
       <div
         className={`flex flex-wrap items-center justify-between rounded-2xl border-2 border-[var(--zark-border)] bg-[var(--zark-panel-alt)] ${
-          compact ? 'gap-1.5 px-2.5 py-1.5' : 'gap-2.5 px-3.5 py-2.5'
+          compact ? 'gap-1.5 px-2 py-1' : 'gap-2.5 px-3 py-2'
         }`}
       >
         <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex items-center gap-2 rounded-2xl border border-[var(--zark-border-strong)] bg-[var(--zark-panel-solid)] px-3 py-1.5 font-mono text-sm font-black text-[var(--zark-text)]">
+          <div className="inline-flex items-center gap-2 rounded-2xl border border-[var(--zark-border-strong)] bg-[var(--zark-panel-solid)] px-3 py-1 font-mono text-sm font-black text-[var(--zark-text)]">
             <Layers className="h-4 w-4 shrink-0 text-[var(--zark-accent)]" aria-hidden="true" />
             <span>{t.tileRummy.bagLabel}:</span>
             <span data-tile-bag-count="true" className="text-[var(--zark-accent)] tabular-nums">
@@ -127,7 +136,7 @@ export function TileRummyBoardSurface({
           {clearedMeldsCount > 0 && (
             <div
               data-tile-cleared-count="true"
-              className="inline-flex items-center gap-1.5 rounded-2xl border border-[var(--zark-border)] bg-[var(--zark-panel-solid)] px-3 py-1.5 text-xs font-extrabold text-[var(--zark-text)] sm:text-sm"
+              className="inline-flex items-center gap-1.5 rounded-2xl border border-[var(--zark-border)] bg-[var(--zark-panel-solid)] px-3 py-1 text-xs font-extrabold text-[var(--zark-text)] sm:text-sm"
             >
               <CheckCircle2 className="h-4 w-4 shrink-0 text-[var(--zark-secondary)]" aria-hidden="true" />
               <span>{t.tileRummy.clearedSetsLabel}:</span>
@@ -136,7 +145,7 @@ export function TileRummyBoardSurface({
           )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
           {tileRummy.playerOrder.map((pid) => {
             const player = playerMap.get(pid);
             const accent = getSeatAccent(player?.accentId ?? 'amber');
@@ -145,7 +154,7 @@ export function TileRummyBoardSurface({
             return (
               <div
                 key={pid}
-                className={`inline-flex items-center gap-2 rounded-2xl border-2 px-3 py-1 text-xs font-extrabold sm:text-sm ${
+                className={`inline-flex items-center gap-1.5 rounded-2xl border-2 px-2.5 py-1 text-xs font-extrabold sm:text-sm ${
                   isActive
                     ? 'border-[var(--zark-accent)] bg-[var(--zark-accent-soft)] text-[var(--zark-text)] ring-2 ring-[var(--zark-accent)]/40'
                     : 'border-[var(--zark-border)] bg-[var(--zark-panel-solid)] text-[var(--zark-text-muted)]'
@@ -153,10 +162,10 @@ export function TileRummyBoardSurface({
               >
                 {player && (
                   <span
-                    className="flex h-6 w-6 items-center justify-center rounded-lg border border-white/70"
+                    className="flex h-5 w-5 items-center justify-center rounded-lg border border-white/70 sm:h-6 sm:w-6"
                     style={{ backgroundColor: accent.hex }}
                   >
-                    <PlayerAvatarIcon avatarId={player.avatarId} className="h-4 w-4" />
+                    <PlayerAvatarIcon avatarId={player.avatarId} className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
                   </span>
                 )}
                 <span className="max-w-[100px] truncate">{getPlayerLabel(pid)}</span>
@@ -169,49 +178,91 @@ export function TileRummyBoardSurface({
         </div>
       </div>
 
-      {/* Table Melds Area */}
+      {/* Table Melds Area (Single authoritative interactive carousel in Split mode) */}
       <div
-        className={`flex min-h-0 flex-1 flex-col gap-2 rounded-2xl border-2 border-[var(--zark-border)] bg-[var(--zark-panel-alt)]/50 ${
-          compact ? 'p-2' : 'p-3'
+        data-tile-melds-carousel={splitMode ? 'true' : undefined}
+        className={`flex min-h-0 flex-1 flex-col gap-1.5 rounded-2xl border-2 border-[var(--zark-border)] bg-[var(--zark-panel-alt)]/50 ${
+          compact ? 'p-1.5' : 'p-2.5'
         }`}
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="font-display text-sm font-bold uppercase tracking-wider text-[var(--zark-text-muted)]">
             {t.tileRummy.tableMelds} ({tileRummy.melds.length})
           </h3>
-          {!passiveTv && onReturnTile && tileRummy.melds.length > 0 && (
-            <span className="inline-flex items-center gap-1 text-xs font-bold text-amber-500">
-              <Undo2 className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{t.tileRummy.returnTile}</span>
+          {canAddSelected ? (
+            <span className="inline-flex items-center gap-1 text-xs font-extrabold text-[var(--zark-accent)]">
+              <span>{t.tileRummy.tapMeldToAdd}</span>
             </span>
+          ) : (
+            !passiveTv &&
+            onReturnTile &&
+            tileRummy.melds.length > 0 && (
+              <span className="inline-flex items-center gap-1 text-xs font-bold text-amber-500">
+                <Undo2 className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{t.tileRummy.returnTile}</span>
+              </span>
+            )
           )}
         </div>
 
         {tileRummy.melds.length === 0 ? (
-          <div className="flex flex-1 items-center justify-center rounded-2xl border-2 border-dashed border-[var(--zark-border-strong)] p-6 text-center text-sm font-bold text-[var(--zark-text-muted)]">
+          <div className="flex flex-1 items-center justify-center rounded-2xl border-2 border-dashed border-[var(--zark-border-strong)] p-4 text-center text-sm font-bold text-[var(--zark-text-muted)]">
             {t.tileRummy.noMeldsYet}
           </div>
         ) : (
-          <div className="flex flex-wrap content-start gap-2.5 overflow-y-auto pb-1">
-            {tileRummy.melds.map((meld, idx) => (
-              <div
-                key={meld.id}
-                data-tile-meld={meld.id}
-                className="flex max-w-full flex-col gap-1.5 rounded-2xl border-2 border-[var(--zark-border-strong)] bg-[var(--zark-panel-solid)] p-2 shadow-md"
-              >
-                <div className="flex items-center justify-between gap-2 px-1">
-                  <span className="font-mono text-[11px] font-bold text-[var(--zark-text-muted)]">
-                    {t.tileRummy.meldPrefix} #{idx + 1}
-                  </span>
-                </div>
-                <div className="flex flex-wrap items-center gap-1">
+          <div className="flex flex-wrap content-start gap-2 overflow-y-auto pb-1">
+            {tileRummy.melds.map((meld, idx) =>
+              canAddSelected ? (
+                <button
+                  key={meld.id}
+                  type="button"
+                  data-tile-meld={meld.id}
+                  data-tile-add-to-meld={meld.id}
+                  aria-label={`${t.tileRummy.meldPrefix} #${idx + 1}: ${t.tileRummy.addHereBadge}`}
+                  onClick={() => {
+                    play('card');
+                    onAddSelectedToMeld?.(meld.id);
+                  }}
+                  className="btn-tactile flex max-w-full flex-col gap-1 rounded-2xl border-2 border-[var(--zark-accent)] bg-[var(--zark-panel-solid)] p-1.5 text-left shadow-md ring-2 ring-[var(--zark-accent)]/35 hover:bg-[var(--zark-accent-soft)]"
+                >
+                  <div className="flex w-full items-center justify-between gap-2 px-1">
+                    <span className="font-mono text-[11px] font-bold text-[var(--zark-text-muted)]">
+                      {t.tileRummy.meldPrefix} #{idx + 1}
+                    </span>
+                    <span className="inline-flex items-center gap-0.5 rounded-lg bg-[var(--zark-accent)] px-1.5 py-0.5 text-[10px] font-black text-[#1f1305]">
+                      <span>+ {t.tileRummy.addHereBadge}</span>
+                    </span>
+                  </div>
+                  <div className="pointer-events-none flex flex-wrap items-center gap-1">
+                    {meld.tiles.map((tile) => (
+                      <TileChip
+                        key={tile.id}
+                        tile={tile}
+                        size={chipSize}
+                        returnable={returnableIds.has(tile.id)}
+                      />
+                    ))}
+                  </div>
+                </button>
+              ) : (
+                <div
+                  key={meld.id}
+                  data-tile-meld={meld.id}
+                  className="flex max-w-full flex-col gap-1 rounded-2xl border-2 border-[var(--zark-border-strong)] bg-[var(--zark-panel-solid)] p-1.5 shadow-md sm:p-2"
+                >
+                  <div className="flex items-center justify-between gap-2 px-1">
+                    <span className="font-mono text-[11px] font-bold text-[var(--zark-text-muted)]">
+                      {t.tileRummy.meldPrefix} #{idx + 1}
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1">
                     {meld.tiles.map((tile) => {
                       const canReturn = !passiveTv && Boolean(onReturnTile);
                       return (
                         <TileChip
                           key={tile.id}
                           tile={tile}
-                          size={compact ? 'sm' : 'md'}
+                          size={chipSize}
                           returnable={canReturn && returnableIds.has(tile.id)}
                           onClick={
                             canReturn
@@ -224,9 +275,10 @@ export function TileRummyBoardSurface({
                         />
                       );
                     })}
+                  </div>
                 </div>
-              </div>
-            ))}
+              ),
+            )}
           </div>
         )}
       </div>

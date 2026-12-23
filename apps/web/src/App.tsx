@@ -466,10 +466,8 @@ export function App() {
         <div
           className={`flex flex-col ${
             isFullViewportLayout
-              ? 'h-full w-full gap-[6px] zark-safe-table'
-              : `mx-auto min-h-[100dvh] w-full gap-2 sm:gap-4 zark-safe-page ${
-                  isLobbyTable ? 'max-w-[1600px]' : 'max-w-6xl'
-                }`
+              ? 'h-full w-full gap-[4px] zark-safe-table'
+              : 'min-h-[100dvh] w-full gap-2 sm:gap-3 zark-safe-page'
           }`}
         >
           {/* Non-blocking Live Connection Status Banner */}
@@ -490,7 +488,7 @@ export function App() {
 
           {/* Warm Family Studio Header (collapsed during active tabletop AND Passive TV Lobby) */}
           {!isFullViewportLayout && (
-            <header className="zark-panel relative z-40 flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 rounded-2xl border-2 px-2.5 py-2 backdrop-blur-md sm:gap-3 sm:rounded-3xl sm:px-4 sm:py-3">
+            <header className="zark-panel relative z-40 flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 rounded-2xl border-2 px-2.5 py-1.5 backdrop-blur-md sm:gap-3 sm:rounded-3xl sm:px-3.5 sm:py-2">
               <div className="flex items-center gap-2 sm:gap-3">
                 {/* Handcrafted Zark Tabletop Emblem */}
                 <div className="flex h-[40px] w-[40px] shrink-0 items-center justify-center rounded-xl border-2 border-amber-300 bg-gradient-to-br from-amber-400 via-orange-500 to-rose-500 shadow-lg sm:h-12 sm:w-12 sm:rounded-2xl">

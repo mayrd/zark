@@ -63,6 +63,8 @@ export interface PrivateHandTrayProps {
   rotateToSeat: boolean;
   /** True when rendered in Split Mode or compact landscape alongside CommunityTableSurface */
   compact?: boolean;
+  /** True when Split container locks viewport height so cards can safely scale up to fill space */
+  fitHeight?: boolean;
   activeGameId?: GamePackId;
   activePackZones?: readonly TableZoneDef[];
   communityCards?: readonly PublicCommunityCard[];
@@ -228,6 +230,7 @@ export function PrivateHandTray({
   showSeatPicker,
   rotateToSeat,
   compact = false,
+  fitHeight = false,
   activeGameId,
   activePackZones,
   communityCards,
@@ -273,6 +276,7 @@ export function PrivateHandTray({
   const [activeCardDrag, setActiveCardDrag] = useState<HandCardGesture | null>(null);
   const [edgePullDy, setEdgePullDy] = useState(0);
   const [cardAreaWidth, setCardAreaWidth] = useState(340);
+  const [cardAreaHeight, setCardAreaHeight] = useState(0);
   const [scrollMetrics, setScrollMetrics] = useState<ScrollMetrics>({
     scrollLeft: 0,
     maxScroll: 0,
@@ -336,6 +340,15 @@ export function PrivateHandTray({
   // Layout mode: optional 2-row overview when holding >= 7 cards
   const effectiveLayout: HandLayoutMode = hand.length >= 7 ? layoutMode : 'strip';
 
+  const showRunwayBar =
+    !isCompactLandscape &&
+    !privacyShield &&
+    Boolean(
+      (canAdvanceTurn && onAdvanceTurn) ||
+        (canReverseDirection && onReverseDirection) ||
+        (canUndoLastSend && onUndoLastSend),
+    );
+
   // Hero Card Sizing & Zero-Clip Geometry Math (monotonic across itemScale 0.75..2.0)
   const isTightHeight = Boolean(compact || isCompactLandscape);
   const isFullHandPortrait = !compact && !isCompactLandscape;
@@ -352,14 +365,48 @@ export function PrivateHandTray({
   const baseCardW = cardSize === 'sm' ? 66 : cardSize === 'md' ? 86 : 104;
   const baseCardH = cardSize === 'sm' ? 92 : cardSize === 'md' ? 120 : 144;
 
+  // Flatten card fan cleanly when holding > 6 cards (or 2 rows) so rank+suit indices align cleanly while browsing
+  const useGentleFan = effectiveLayout === 'strip' && hand.length <= 6;
+  const maxFanAngleDeg = useGentleFan ? 9 : 0;
+  const maxFanRad = (maxFanAngleDeg * Math.PI) / 180;
+  const fanStepDeg = useGentleFan ? 2.8 : 0;
+  const maxFanDrop = useGentleFan ? Math.min(7, ((hand.length - 1) / 2) * 1.2) : 0;
+  const selectedLiftPx = effectiveLayout === 'rows' ? (isTightHeight ? 10 : 12) : isTightHeight ? 14 : 20;
+
+  // Unboosted base compact scale prevents ResizeObserver height feedback loops
+  const baseCompactScale =
+    itemScale <= 1
+      ? Math.max(0.75, itemScale)
+      : Math.min(1.26, 1 + (itemScale - 1) * 0.26);
+  const baseCompactScaledW = baseCardW * baseCompactScale;
+  const baseCompactScaledH = baseCardH * baseCompactScale;
+  const baseCompactRotExtraTop = Math.max(
+    0,
+    (baseCompactScaledW / 2) * Math.sin(maxFanRad) - baseCompactScaledH * (1 - Math.cos(maxFanRad)),
+  );
+  const baseCompactRotExtraBottom = (baseCompactScaledW / 2) * Math.sin(maxFanRad);
+  const baseCompactPadTop = Math.ceil(selectedLiftPx + baseCompactRotExtraTop + 6);
+  const baseCompactPadBottom = Math.ceil(maxFanDrop + baseCompactRotExtraBottom + 4);
+  const runwayReserve = showRunwayBar ? 52 : 0;
+  const canBoostSplitCards =
+    fitHeight && compact && !isCompactLandscape && effectiveLayout === 'strip' && cardAreaHeight > 0;
+  const availSplitCardH = canBoostSplitCards
+    ? Math.max(0, cardAreaHeight - runwayReserve - baseCompactPadTop - baseCompactPadBottom - 22)
+    : 0;
+  const naturalSplitScale = canBoostSplitCards
+    ? Math.max(1.0, Math.min(1.52, availSplitCardH / baseCardH))
+    : 1.0;
+
   const handCardScale = isCompactLandscape
     ? itemScale <= 1
       ? Math.max(0.75, itemScale)
       : Math.min(1.3, 1 + (itemScale - 1) * 0.3)
     : compact
-      ? itemScale <= 1
-        ? Math.max(0.75, itemScale)
-        : Math.min(1.26, 1 + (itemScale - 1) * 0.26)
+      ? canBoostSplitCards
+        ? itemScale <= 1
+          ? Math.max(0.75, itemScale * naturalSplitScale)
+          : Math.min(1.68, naturalSplitScale + (itemScale - 1) * 0.28)
+        : baseCompactScale
       : effectiveLayout === 'rows'
         ? itemScale <= 1
           ? Math.max(0.8, itemScale * 1.05)
@@ -370,14 +417,6 @@ export function PrivateHandTray({
 
   const scaledW = baseCardW * handCardScale;
   const scaledH = baseCardH * handCardScale;
-  const selectedLiftPx = effectiveLayout === 'rows' ? (isTightHeight ? 10 : 12) : isTightHeight ? 14 : 20;
-
-  // Flatten card fan cleanly when holding > 6 cards (or 2 rows) so rank+suit indices align cleanly while browsing
-  const useGentleFan = effectiveLayout === 'strip' && hand.length <= 6;
-  const maxFanAngleDeg = useGentleFan ? 9 : 0;
-  const maxFanRad = (maxFanAngleDeg * Math.PI) / 180;
-  const fanStepDeg = useGentleFan ? 2.8 : 0;
-  const maxFanDrop = useGentleFan ? Math.min(7, ((hand.length - 1) / 2) * 1.2) : 0;
 
   // Exact corner excursion for a scaledW x scaledH box rotated ±maxFanRad around bottom-center
   const rotExtraTop = Math.max(
@@ -390,9 +429,12 @@ export function PrivateHandTray({
   const scrollerPaddingTop = Math.ceil(selectedLiftPx + rotExtraTop + (compact ? 6 : 10));
   const scrollerPaddingBottom = Math.ceil(maxFanDrop + rotExtraBottom + (compact ? 4 : 8));
   const scrollerPaddingX = Math.ceil(rotExtraX + 14);
+  // Compute minHeight from the unboosted scale in compact Split mode so cardArea never self-inflates
   const requiredCardAreaMinHeight =
     hand.length > 0 && effectiveLayout === 'strip'
-      ? Math.ceil(scaledH + scrollerPaddingTop + scrollerPaddingBottom + 2)
+      ? compact && !isCompactLandscape
+        ? Math.ceil(baseCompactScaledH + baseCompactPadTop + baseCompactPadBottom + 2)
+        : Math.ceil(scaledH + scrollerPaddingTop + scrollerPaddingBottom + 2)
       : 0;
 
   // Smart overlap preserving generous exposed horizontal tap strip on every card
@@ -400,11 +442,15 @@ export function PrivateHandTray({
     ? Math.round(54 * Math.max(0.85, Math.min(1.25, handCardScale / 1.42)))
     : Math.round((isCompactLandscape ? 42 : 46) * Math.max(0.85, Math.min(1.35, handCardScale)));
   const desiredOverlap =
-    hand.length <= 5
-      ? Math.round(scaledW * 0.12)
-      : hand.length <= 8
-        ? Math.round(scaledW * 0.36)
-        : Math.round(scaledW * (isFullHandPortrait ? 0.56 : 0.54));
+    cardAreaWidth >= 600
+      ? hand.length <= 8
+        ? Math.round(scaledW * 0.14)
+        : Math.round(scaledW * 0.32)
+      : hand.length <= 5
+        ? Math.round(scaledW * 0.12)
+        : hand.length <= 8
+          ? Math.round(scaledW * 0.36)
+          : Math.round(scaledW * (isFullHandPortrait ? 0.56 : 0.54));
   const maxOverlap = Math.max(0, Math.round(scaledW - Math.min(scaledW, minExposedStrip)));
   const overlapPx = Math.min(desiredOverlap, maxOverlap);
 
@@ -435,14 +481,16 @@ export function PrivateHandTray({
     });
   }, []);
 
-  // Measure card area width for crisp 2-row overlap & scrubber tracking
+  // Measure card area width & height for crisp 2-row overlap, Split boost, & scrubber tracking
   useEffect(() => {
     const areaEl = cardAreaRef.current;
     if (!areaEl) return;
 
     const updateSizes = () => {
       const w = Math.round(areaEl.clientWidth);
-      if (w > 0) setCardAreaWidth(w);
+      const h = Math.round(areaEl.clientHeight);
+      if (w > 0) setCardAreaWidth((prev) => (prev === w ? prev : w));
+      if (h > 0 && fitHeight) setCardAreaHeight((prev) => (prev === h ? prev : h));
       syncScrollMetrics();
     };
     updateSizes();
@@ -454,7 +502,7 @@ export function PrivateHandTray({
     }
     window.addEventListener('resize', updateSizes);
     return () => window.removeEventListener('resize', updateSizes);
-  }, [syncScrollMetrics]);
+  }, [fitHeight, syncScrollMetrics]);
 
   // Keep scroll metrics synced immediately when hand count / layout / card scale changes
   useLayoutEffect(() => {
@@ -968,14 +1016,6 @@ export function PrivateHandTray({
   const selectedCards = hand.filter((c) => validSelectedIds.includes(c.id));
   const allSelectedFaceDown =
     selectedCards.length > 0 && selectedCards.every((c) => !c.faceUp);
-  const showRunwayBar =
-    !compact &&
-    !privacyShield &&
-    Boolean(
-      (canAdvanceTurn && onAdvanceTurn) ||
-        (canReverseDirection && onReverseDirection) ||
-        (canUndoLastSend && onUndoLastSend),
-    );
 
   const handleToggleSelectedFaceDown = () => {
     if (selectedCards.length === 0 || privacyShield) return;
@@ -1129,7 +1169,9 @@ export function PrivateHandTray({
   return (
     <section
       data-private-hand-tray="true"
-      className="zark-panel relative flex grow shrink-0 flex-col justify-between overflow-x-hidden rounded-2xl border-[3px] sm:rounded-3xl"
+      className={`zark-panel relative flex flex-col justify-between overflow-x-hidden rounded-2xl border-[3px] sm:rounded-3xl ${
+        fitHeight ? 'min-h-0 flex-1 overflow-hidden' : 'grow shrink-0'
+      }`}
       style={{
         borderColor: isLaunchingUp
           ? accent.hex
@@ -1155,10 +1197,10 @@ export function PrivateHandTray({
         onPointerMove={handleHeaderPointerMove}
         onPointerUp={handleHeaderPointerEnd}
         onPointerCancel={handleHeaderPointerEnd}
-        className="relative flex min-h-[34px] shrink-0 items-center justify-between gap-2 rounded-t-[13px] border-b border-[var(--zark-border)] px-2.5 py-1 transition-colors sm:rounded-t-[21px] sm:px-3"
+        className="relative flex min-h-[30px] shrink-0 items-center justify-between gap-2 rounded-t-[13px] border-b border-[var(--zark-border)] px-2.5 py-0.5 transition-colors sm:rounded-t-[21px] sm:px-3"
         style={{
           background: `linear-gradient(180deg, ${accent.hex}18, transparent)`,
-          paddingTop: edgePullDy > 0 ? `${4 + edgePullDy * 0.15}px` : undefined,
+          paddingTop: edgePullDy > 0 ? `${2 + edgePullDy * 0.15}px` : undefined,
         }}
       >
         {/* Left: Avatar badge + card count + compact round */}
@@ -1387,23 +1429,25 @@ export function PrivateHandTray({
       <div
         ref={cardAreaRef}
         className={`relative flex flex-1 flex-col items-center overflow-x-clip overflow-y-visible ${
+          fitHeight ? 'min-h-0' : ''
+        } ${
           !isTightHeight && effectiveLayout === 'strip' && hand.length > 0
-            ? `justify-end pb-2 ${showRunwayBar ? 'pt-[58px]' : ''}`
-            : `justify-center ${showRunwayBar && effectiveLayout === 'strip' ? 'pt-[58px]' : ''}`
+            ? `justify-end pb-2 ${showRunwayBar ? 'pt-[52px]' : ''}`
+            : `justify-center ${showRunwayBar && effectiveLayout === 'strip' ? 'pt-[52px]' : ''}`
         }`}
         style={
           requiredCardAreaMinHeight > 0
             ? {
-                minHeight: `${requiredCardAreaMinHeight + (showRunwayBar ? 58 : 0)}px`,
+                minHeight: `${requiredCardAreaMinHeight + (showRunwayBar ? 52 : 0)}px`,
               }
             : undefined
         }
       >
-        {/* Hand-Mode Runway Action Bar: Undo (left) + Reverse & End Turn (right) */}
+        {/* Hand-Mode & Split-Portrait Runway Action Bar: Undo (left) + Reverse & End Turn (right) */}
         {showRunwayBar && (
           <div
             data-hand-runway-bar="true"
-            className="pointer-events-none absolute inset-x-2 top-2 z-20 flex flex-nowrap items-center justify-between gap-[4px]"
+            className="pointer-events-none absolute inset-x-2 top-1 z-20 flex flex-nowrap items-center justify-between gap-[4px]"
           >
             <div className="flex min-w-0 items-center gap-[4px]">
               {canUndoLastSend && onUndoLastSend && (
@@ -1471,7 +1515,7 @@ export function PrivateHandTray({
           <div
             data-hand-opponents-strip="true"
             className={`pointer-events-none absolute inset-x-2 z-10 flex flex-wrap items-center justify-center gap-1.5 ${
-              showRunwayBar ? 'top-[62px]' : 'top-2'
+              showRunwayBar ? 'top-[56px]' : 'top-2'
             }`}
           >
             {otherSeatedPlayers.map((op) => {
@@ -1510,7 +1554,7 @@ export function PrivateHandTray({
           <div
             aria-hidden="true"
             className={`pointer-events-none absolute inset-x-4 z-0 flex flex-col items-center gap-1 text-center opacity-55 ${
-              showRunwayBar ? 'top-[62px]' : 'top-4'
+              showRunwayBar ? 'top-[56px]' : 'top-4'
             }`}
           >
             <ArrowUp className="h-5 w-5 text-[var(--zark-accent)]" />
@@ -1524,7 +1568,7 @@ export function PrivateHandTray({
           !currentPlayer?.seat ? (
             <div
               className={`mx-3 my-2 flex w-full flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-[var(--zark-border-strong)] bg-[var(--zark-panel-alt)]/70 px-4 py-5 text-center ${
-                showRunwayBar ? 'mt-[58px]' : ''
+                showRunwayBar ? 'mt-[52px]' : ''
               }`}
             >
               <p className="max-w-xs text-sm font-bold text-[var(--zark-text)]">
@@ -1546,7 +1590,7 @@ export function PrivateHandTray({
             <div
               className={`mx-3 my-2 flex w-full flex-col items-center justify-center rounded-2xl border-2 border-dashed border-[var(--zark-border)] bg-[var(--zark-panel-alt)]/50 px-4 text-center ${
                 isTightHeight ? 'py-4' : 'py-7'
-              } ${showRunwayBar ? 'mt-[58px]' : ''}`}
+              } ${showRunwayBar ? 'mt-[52px]' : ''}`}
             >
               {!canDrawCards ? (
                 myFaceDownTableCards.length > 0 ? (
@@ -1593,7 +1637,7 @@ export function PrivateHandTray({
             data-hand-rows="true"
             aria-hidden={privacyShield}
             className={`flex w-full flex-col justify-center gap-1 py-1.5 ${
-              showRunwayBar ? 'pt-[58px]' : ''
+              showRunwayBar ? 'pt-[52px]' : ''
             }`}
           >
             {handRows.map((rowCards, rowIdx) => {

@@ -235,14 +235,14 @@ export function PokerChipTray({
 
   // Gentle monotonic itemScale support clamped cleanly for 360px Split Mode
   const chipSvgSize = compact
-    ? Math.round(Math.max(44, Math.min(58, 46 + (itemScale - 1) * 12)))
+    ? Math.round(Math.max(40, Math.min(52, 42 + (itemScale - 1) * 10)))
     : Math.round(Math.max(48, Math.min(68, 52 + (itemScale - 1) * 16)));
 
   return (
     <div
       data-poker-chip-tray="true"
       className={`zark-panel shrink-0 rounded-2xl border-2 sm:rounded-3xl zark-landscape-tight ${
-        compact ? 'px-2.5 py-2' : 'p-3 sm:p-3.5'
+        compact ? 'px-2 py-1.5' : 'p-3 sm:p-3.5'
       }`}
     >
       {/* Row 1: Chips, Current Bet, Call/Match Status & Pot Readout */}

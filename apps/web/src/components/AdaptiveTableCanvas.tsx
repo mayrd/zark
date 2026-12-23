@@ -572,7 +572,9 @@ export function AdaptiveTableCanvas({
     >
       <div
         className={`pointer-events-none absolute border-2 border-dashed border-[var(--zark-felt-ring)] ${
-          compactCenterRails ? 'inset-[8px] rounded-[12px]' : 'inset-3 rounded-2xl'
+          compactCenterRails || effectiveMobileMode
+            ? 'inset-[5px] rounded-[12px]'
+            : 'inset-2 rounded-2xl'
         }`}
       />
       <div className="relative z-10 flex h-full min-h-0 w-full flex-1 flex-col">{children}</div>
@@ -593,8 +595,8 @@ export function AdaptiveTableCanvas({
   const showEast = !shouldCollapseEmptyRails || eastPlayers.length > 0 || canClaimEdge('east');
 
   const sideRailTrack = compactCenterRails
-    ? 'min(20vw, clamp(150px, 16vw, 220px))'
-    : 'min(24vw, clamp(9.5rem, 16vw, 15rem))';
+    ? 'min(18vw, clamp(138px, 14.5vw, 200px))'
+    : 'min(20vw, clamp(144px, 15vw, 210px))';
   const gridCols: string[] = [];
   if (showWest) gridCols.push(sideRailTrack);
   gridCols.push('minmax(0, 1fr)');
@@ -629,8 +631,8 @@ export function AdaptiveTableCanvas({
 
           {/* Full-Width Carved Wooden Frame + Felt Mat */}
           <div
-            className={`zark-wood-frame relative flex w-full min-w-0 flex-col rounded-2xl border-[3px] p-1.5 sm:rounded-[2rem] sm:p-2.5 ${
-              fullHeight ? 'min-h-0 flex-1' : 'min-h-[210px] sm:min-h-[260px]'
+            className={`zark-wood-frame relative flex w-full min-w-0 flex-col rounded-2xl border-[2px] p-1 sm:rounded-[1.5rem] sm:p-1.5 ${
+              fullHeight ? 'min-h-0 flex-1' : 'min-h-[200px] sm:min-h-[240px]'
             }`}
           >
             {feltMatNode}
@@ -640,7 +642,7 @@ export function AdaptiveTableCanvas({
         /* Mode 2: Zero-Overflow Mobile Compass Seat-Picker (North -> [West|East] -> Felt -> South) */
         <div
           data-mobile-compass="true"
-          className={`zark-wood-frame relative flex w-full min-w-0 flex-col gap-2 rounded-2xl border-[3px] p-2.5 ${
+          className={`zark-wood-frame relative flex w-full min-w-0 flex-col gap-2 rounded-2xl border-[3px] p-2 ${
             fullHeight ? 'min-h-0 flex-1' : ''
           }`}
         >
@@ -659,8 +661,8 @@ export function AdaptiveTableCanvas({
         <div
           className={`zark-wood-frame relative grid w-full min-w-0 border-[3px] ${
             compactCenterRails
-              ? 'gap-[6px] rounded-[20px] p-[6px]'
-              : 'gap-2.5 rounded-[2rem] p-3 sm:p-3.5'
+              ? 'gap-[4px] rounded-[18px] p-1'
+              : 'gap-2 rounded-[1.5rem] p-1.5 sm:p-2'
           } ${
             fullHeight
               ? 'min-h-0 flex-1'

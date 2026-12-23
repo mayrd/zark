@@ -298,11 +298,7 @@ export function LobbyView({
     room.players.find((p) => p.id === assigningPlayerId) ?? room.players[0] ?? null;
 
   return (
-    <div
-      className={`mx-auto flex w-full flex-col gap-2 sm:gap-5 ${
-        role === 'table' ? 'max-w-[1600px]' : 'max-w-6xl'
-      }`}
-    >
+    <div className="flex w-full flex-1 flex-col gap-2 sm:gap-3.5">
       {/* Prominent Resume Active Game Banner */}
       {canResumeActiveGame && (
         <div className="flex flex-col gap-3 rounded-3xl border-2 border-[var(--zark-secondary)] bg-[var(--zark-secondary-soft)] px-4 py-3.5 shadow-lg sm:flex-row sm:items-center sm:justify-between sm:px-5 sm:py-4">
@@ -612,9 +608,9 @@ export function LobbyView({
       )}
 
       {/* Main Split: Game Library FIRST on Mobile (<lg), Left Sidebar + Right Library on Desktop/TV (lg+) */}
-      <div className="grid gap-5 lg:grid-cols-12">
+      <div className="grid gap-3.5 sm:gap-4 lg:grid-cols-[minmax(300px,360px)_minmax(0,1fr)]">
         {/* Game Library OR Interactive Seat Map (order-1 on mobile so library is above the fold) */}
-        <section className="order-1 flex min-w-0 flex-col gap-4 lg:order-2 lg:col-span-8">
+        <section className="order-1 flex min-w-0 flex-col gap-3.5 lg:order-2">
           {showSeatMap ? (
             <>
               <AdaptiveTableCanvas
@@ -729,7 +725,6 @@ export function LobbyView({
             </>
           ) : (
             <GameLibrarySection
-              role={role}
               categories={visibleCategories}
               selectedCategory={effectiveCategory}
               onSelectCategory={setSelectedCategory}
@@ -743,7 +738,7 @@ export function LobbyView({
         </section>
 
         {/* Sidebar: Center Screen 10-Foot QR + Join URL, Players Roster, Host Seat Controls & Collapsible Profile */}
-        <section className="zark-panel order-2 flex min-w-0 flex-col gap-5 rounded-3xl border-2 p-4 backdrop-blur-md sm:p-5 lg:sticky lg:top-4 lg:order-1 lg:col-span-4 lg:self-start">
+        <section className="zark-panel order-2 flex min-w-0 flex-col gap-5 rounded-3xl border-2 p-4 backdrop-blur-md sm:p-5 lg:sticky lg:top-4 lg:order-1 lg:self-start">
           {/* QR & Join URL Block (Always shown for Center Screen & Desktop; hidden on <lg mobile player to avoid duplicating top bar) */}
           <div className={role === 'player' ? 'hidden text-center lg:block' : 'block text-center'}>
             <div className="inline-flex items-center gap-2 text-sm font-extrabold uppercase tracking-wider text-[var(--zark-text-muted)]">

@@ -140,8 +140,8 @@ export function SkyjoPhoneController({
   return (
     <div
       data-skyjo-phone="true"
-      className={`zark-panel flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden rounded-3xl border-2 backdrop-blur-md ${
-        compact ? 'gap-1.5 p-1.5' : 'gap-2 p-2.5'
+      className={`zark-panel flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden rounded-2xl border-2 backdrop-blur-md sm:rounded-3xl ${
+        compact ? 'gap-1 p-1.5' : 'gap-2 p-2.5'
       }`}
     >
       {/* Zone 1: Top Status Strip */}
@@ -370,11 +370,11 @@ export function SkyjoPhoneController({
         </div>
       ) : fitViewport ? (
         <div
-          className={`flex min-h-[176px] flex-1 flex-col items-center justify-center rounded-2xl border-2 border-[var(--zark-border-strong)] bg-[var(--zark-panel-solid)]/85 ${
-            compact ? 'p-1.5' : 'p-2'
+          className={`flex min-h-[160px] flex-1 flex-col items-center justify-center rounded-2xl border-2 border-[var(--zark-border-strong)] bg-[var(--zark-panel-solid)]/85 ${
+            compact ? 'p-1' : 'p-1.5'
           }`}
         >
-          <div className="skyjo-grid-stage flex h-full w-full min-h-[164px] flex-1 items-center justify-center">
+          <div className="skyjo-grid-stage flex h-full w-full min-h-[152px] flex-1 items-center justify-center">
             <div
               data-skyjo-my-grid="true"
               className={`grid grid-cols-4 grid-rows-3 ${
@@ -388,7 +388,7 @@ export function SkyjoPhoneController({
       ) : (
         <div
           className={`flex shrink-0 flex-col rounded-2xl border-2 border-[var(--zark-border-strong)] bg-[var(--zark-panel-solid)]/85 ${
-            compact ? 'p-1.5' : 'p-2'
+            compact ? 'p-1' : 'p-1.5'
           }`}
         >
           <div

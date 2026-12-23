@@ -18,6 +18,8 @@ interface YahtzeePhoneControllerProps {
   dice: DiceState;
   currentPlayer: RoomPlayer | null;
   players: RoomPlayer[];
+  compact?: boolean;
+  wideSplit?: boolean;
   onRollDice: () => void;
   onToggleDieLock: (dieId: string) => void;
   onScoreCategory: (category: YahtzeeCategory, targetPlayerId?: string) => void;
@@ -29,6 +31,8 @@ export function YahtzeePhoneController({
   dice,
   currentPlayer,
   players,
+  compact = false,
+  wideSplit = false,
   onRollDice,
   onToggleDieLock,
   onScoreCategory,
@@ -95,11 +99,11 @@ export function YahtzeePhoneController({
   };
 
   const renderGroup = (heading: string, cats: readonly YahtzeeCategory[]) => (
-    <div className="space-y-1.5">
+    <div className="min-w-0 space-y-1">
       <h3 className="px-1 font-display text-xs font-bold uppercase tracking-wider text-[var(--zark-text-muted)]">
         {heading}
       </h3>
-      <div className="grid grid-cols-1 gap-1.5">
+      <div className="grid grid-cols-2 gap-1.5">
         {cats.map((cat) => {
           const filled = typeof mySheet[cat] === 'number';
           const isArmed = armedScratchCat === cat;
@@ -109,7 +113,7 @@ export function YahtzeePhoneController({
               type="button"
               data-yahtzee-cat={cat}
               onClick={() => handleCategoryTap(cat, filled)}
-              className={`btn-tactile flex min-h-[48px] w-full items-center justify-between gap-2 rounded-2xl border-2 px-3.5 py-2 text-left text-sm font-extrabold transition ${
+              className={`btn-tactile flex min-h-[48px] w-full items-center justify-between gap-1.5 rounded-2xl border-2 px-2.5 py-1.5 text-left text-xs font-extrabold transition sm:text-sm ${
                 isArmed
                   ? 'btn-tactile-rose'
                   : filled
@@ -117,15 +121,15 @@ export function YahtzeePhoneController({
                     : 'border-[var(--zark-border)] bg-[var(--zark-panel-solid)] text-[var(--zark-text)]'
               }`}
             >
-              <span className="flex min-w-0 items-center gap-2">
-                {isArmed && <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />}
+              <span className="flex min-w-0 items-center gap-1">
+                {isArmed && <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
                 <span className="truncate">
                   {isArmed
                     ? `${t.yahtzee.overwriteConfirm} · ${t.yahtzee.categories[cat]}`
                     : t.yahtzee.categories[cat]}
                 </span>
               </span>
-              <span className="shrink-0 rounded-xl bg-black/15 px-2.5 py-0.5 font-mono text-sm font-black tabular-nums">
+              <span className="shrink-0 rounded-lg bg-black/15 px-1.5 py-0.5 font-mono text-xs font-black tabular-nums sm:text-sm">
                 {filled ? mySheet[cat] : '—'}
               </span>
             </button>
@@ -138,11 +142,13 @@ export function YahtzeePhoneController({
   return (
     <div
       data-yahtzee-phone="true"
-      className="zark-panel flex min-h-0 flex-1 flex-col gap-3 rounded-3xl border-2 p-3 backdrop-blur-md"
+      className={`zark-panel flex min-h-0 flex-1 flex-col rounded-2xl border-2 backdrop-blur-md sm:rounded-3xl ${
+        compact ? 'gap-1.5 p-2' : 'gap-2.5 p-2.5 sm:p-3'
+      }`}
     >
       {/* Winner Banner */}
       {yahtzee.finished && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border-2 border-[var(--zark-accent)] bg-[var(--zark-accent-soft)] px-3.5 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border-2 border-[var(--zark-accent)] bg-[var(--zark-accent-soft)] px-3 py-2">
           <div className="flex min-w-0 items-center gap-2">
             <Trophy className="h-6 w-6 shrink-0 text-[var(--zark-accent)]" aria-hidden="true" />
             <div className="min-w-0">
@@ -174,7 +180,7 @@ export function YahtzeePhoneController({
           <p className="text-xs font-extrabold uppercase tracking-wider text-[var(--zark-text-muted)]">
             {isMyTurn ? t.ux.yourTurn : `${t.ux.playerTurn}: ${activeName}`}
           </p>
-          <p className="font-mono text-sm font-extrabold text-[var(--zark-accent)]">
+          <p className="font-mono text-xs font-extrabold text-[var(--zark-accent)] sm:text-sm">
             {yahtzee.rollsUsed}/{yahtzee.maxRolls} · {t.yahtzee.grandTotal}:{' '}
             {myTotals?.grandTotal ?? 0}
           </p>
@@ -188,7 +194,9 @@ export function YahtzeePhoneController({
             setArmedScratchCat(null);
             onRollDice();
           }}
-          className="btn-tactile btn-tactile-gold inline-flex min-h-[52px] min-w-[136px] items-center justify-center gap-2 rounded-2xl px-5 py-2 text-base font-extrabold"
+          className={`btn-tactile btn-tactile-gold inline-flex min-w-[128px] items-center justify-center gap-2 rounded-2xl px-4 text-sm font-extrabold sm:px-5 sm:text-base ${
+            compact ? 'min-h-[48px] py-1.5' : 'min-h-[52px] py-2'
+          }`}
         >
           <Dices className="h-5 w-5 shrink-0" aria-hidden="true" />
           <span>{t.yahtzee.rollDice}</span>
@@ -212,7 +220,7 @@ export function YahtzeePhoneController({
                   setSelectedPid(pid);
                   setArmedScratchCat(null);
                 }}
-                className={`btn-tactile inline-flex min-h-[48px] shrink-0 items-center gap-1.5 rounded-xl border-2 px-3 text-xs font-extrabold ${
+                className={`btn-tactile inline-flex min-h-[48px] shrink-0 items-center gap-1.5 rounded-xl border-2 px-2.5 text-xs font-extrabold ${
                   selected
                     ? 'btn-tactile-gold'
                     : active
@@ -232,7 +240,7 @@ export function YahtzeePhoneController({
 
       {/* 5 Jumbo Tap-to-Hold Dice (always interactive) */}
       <div className="space-y-1">
-        <div className="grid grid-cols-5 gap-1.5 sm:gap-2.5">
+        <div className="grid grid-cols-5 gap-1.5 sm:gap-2">
           {dice.dice.map((die) => {
             const locked = die.locked;
             return (
@@ -246,13 +254,13 @@ export function YahtzeePhoneController({
                   play('tap');
                   onToggleDieLock(die.id);
                 }}
-                className={`btn-tactile relative flex aspect-square min-h-[56px] w-full items-center justify-center rounded-2xl border-[3px] bg-[#fffdf7] p-1 shadow-md ${
+                className={`btn-tactile relative mx-auto flex aspect-square max-h-[56px] min-h-[48px] w-full max-w-[64px] items-center justify-center rounded-2xl border-[3px] bg-[#fffdf7] p-1 shadow-md sm:max-h-[64px] ${
                   locked
                     ? 'border-[var(--zark-accent)] ring-2 ring-[var(--zark-accent)]/60'
                     : 'border-[#c7b69d]'
                 }`}
               >
-                <YahtzeeDieFace value={die.value} className="h-full w-full max-h-12 max-w-12" />
+                <YahtzeeDieFace value={die.value} className="h-full w-full max-h-11 max-w-11" />
                 {locked && (
                   <span className="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full bg-[var(--zark-accent)] text-[#1f1408] shadow">
                     <Lock className="h-3 w-3" aria-hidden="true" />
@@ -262,25 +270,35 @@ export function YahtzeePhoneController({
             );
           })}
         </div>
-        <p className="text-center text-xs font-bold text-[var(--zark-text-muted)]">
-          {t.yahtzee.holdHint}
-        </p>
+        {!compact && (
+          <p className="text-center text-xs font-bold text-[var(--zark-text-muted)]">
+            {t.yahtzee.holdHint}
+          </p>
+        )}
       </div>
 
-      {/* Scrollable 13-Category Sheet */}
-      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto pr-0.5">
-        {renderGroup(t.yahtzee.upperSection, YAHTZEE_UPPER_CATEGORIES)}
+      {/* Scrollable 13-Category Sheet (2-column compact buttons, side-by-side on wideSplit / lg+) */}
+      <div
+        className={`grid min-h-0 flex-1 grid-cols-1 gap-2 overflow-y-auto pr-0.5 ${
+          wideSplit ? 'xl:grid-cols-2' : 'lg:grid-cols-2'
+        }`}
+      >
+        <div className="min-w-0 space-y-2">
+          {renderGroup(t.yahtzee.upperSection, YAHTZEE_UPPER_CATEGORIES)}
 
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--zark-accent)]/50 bg-[var(--zark-accent-soft)] px-3.5 py-2 text-xs font-extrabold text-[var(--zark-text)]">
-          <span>
-            {t.yahtzee.upperSubtotal}: {myTotals?.upperSubtotal ?? 0}/{YAHTZEE_UPPER_BONUS_THRESHOLD}
-          </span>
-          <span>
-            {t.yahtzee.upperBonus}: +{myTotals?.upperBonus ?? 0}
-          </span>
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--zark-accent)]/50 bg-[var(--zark-accent-soft)] px-3 py-1.5 text-xs font-extrabold text-[var(--zark-text)]">
+            <span>
+              {t.yahtzee.upperSubtotal}: {myTotals?.upperSubtotal ?? 0}/{YAHTZEE_UPPER_BONUS_THRESHOLD}
+            </span>
+            <span>
+              {t.yahtzee.upperBonus}: +{myTotals?.upperBonus ?? 0}
+            </span>
+          </div>
         </div>
 
-        {renderGroup(t.yahtzee.lowerSection, YAHTZEE_LOWER_CATEGORIES)}
+        <div className="min-w-0">
+          {renderGroup(t.yahtzee.lowerSection, YAHTZEE_LOWER_CATEGORIES)}
+        </div>
       </div>
     </div>
   );

@@ -96,6 +96,7 @@ export interface CommunityTableSurfaceProps {
   passiveTv?: boolean;
   controllingTvLive?: boolean;
   hideTurnSpotlight?: boolean;
+  hideTurnActionsInSplit?: boolean;
   turnDirection?: 1 | -1;
   roundNumber?: number;
   seatedPlayerCount?: number;
@@ -159,6 +160,7 @@ export function CommunityTableSurface({
   passiveTv = false,
   controllingTvLive = false,
   hideTurnSpotlight = false,
+  hideTurnActionsInSplit = false,
   turnDirection,
   roundNumber,
   seatedPlayerCount,
@@ -572,13 +574,16 @@ export function CommunityTableSurface({
     surfaceSize === null
       ? 0
       : hasCenterTurnSpotlight
-        ? Math.min(surfaceSize.height * 0.68, Math.max(baseCardH * 0.65, availCardHeightPx * 0.85))
-        : surfaceSize.height * 0.68;
+        ? Math.min(surfaceSize.height * 0.78, Math.max(baseCardH * 0.65, availCardHeightPx * 0.9))
+        : surfaceSize.height * (compact ? 0.68 : 0.78);
   const maxFitScale =
     surfaceSize === null
       ? 1.0
       : surfaceSize.width > 0 && surfaceSize.height > 0
-        ? Math.min((surfaceSize.width * 0.42) / baseCardW, maxFitHeightPx / baseCardH)
+        ? Math.min(
+            (surfaceSize.width * (compact ? 0.42 : 0.46)) / baseCardW,
+            maxFitHeightPx / baseCardH,
+          )
         : 0.65;
   const effectiveCardScale = clamp(itemScale, 0.65, Math.max(0.65, Math.min(2.0, maxFitScale)));
 
@@ -995,7 +1000,7 @@ export function CommunityTableSurface({
         <div
           className={`zark-panel zark-landscape-tight relative z-30 flex shrink-0 flex-wrap items-center justify-between border-b-2 backdrop-blur-md ${
             compact
-              ? 'gap-[4px] px-[8px] py-[4px]'
+              ? 'gap-[4px] px-1.5 py-[3px]'
               : compactCenterToolbarChrome
                 ? 'gap-[6px] px-[10px] py-[4px]'
                 : 'gap-2 px-2.5 py-2 sm:px-3'
@@ -1090,7 +1095,7 @@ export function CommunityTableSurface({
               </button>
             )}
 
-            {activePack.modules.turnTracker && hasSeatedPlayers && (
+            {!hideTurnActionsInSplit && activePack.modules.turnTracker && hasSeatedPlayers && (
               <button
                 type="button"
                 onClick={() => {
@@ -1104,7 +1109,7 @@ export function CommunityTableSurface({
               </button>
             )}
 
-            {activePack.modules.reverseDirection && (
+            {!hideTurnActionsInSplit && activePack.modules.reverseDirection && (
               <button
                 type="button"
                 onClick={() => {
@@ -1263,8 +1268,8 @@ export function CommunityTableSurface({
         className={`relative flex flex-1 flex-col ${
           compact
             ? textScale >= 1.3
-              ? 'min-h-[140px]'
-              : 'min-h-[150px] sm:min-h-[185px]'
+              ? 'min-h-[112px]'
+              : 'min-h-[112px] sm:min-h-[140px]'
             : 'min-h-0'
         }`}
       >
@@ -1608,7 +1613,7 @@ export function CommunityTableSurface({
                 )}
               </div>
 
-              {!zenMode && canUndoLastSend && onUndoLastSend ? (
+              {!zenMode && !hideTurnActionsInSplit && canUndoLastSend && onUndoLastSend ? (
                 <button
                   type="button"
                   data-community-undo-button="true"

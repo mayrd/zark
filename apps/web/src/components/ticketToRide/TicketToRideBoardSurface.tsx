@@ -105,8 +105,8 @@ export function TicketToRideBoardSurface({
         compact={compact}
       >
         <div
-          className={`flex h-full min-h-0 flex-1 flex-col justify-between gap-2.5 overflow-y-auto overflow-x-hidden ${
-            compact ? 'text-xs' : 'gap-3 sm:gap-4'
+          className={`flex h-full min-h-0 flex-1 flex-col justify-between overflow-y-auto overflow-x-hidden ${
+            compact ? 'gap-1.5 text-xs' : 'gap-2.5 sm:gap-3'
           }`}
         >
           {/* 1. Around-the-Table Player Status Badges (color, hand count, score, turn draw counter) */}
@@ -245,9 +245,9 @@ export function TicketToRideBoardSurface({
           )}
 
           {/* 3. Main Center Table Surface: Draw Pile | 5-Card Market | Discard Pile */}
-          <div className="flex flex-1 flex-wrap items-center justify-center gap-3 sm:gap-5">
+          <div className={`flex flex-1 flex-wrap items-center justify-center ${compact ? 'gap-2' : 'gap-3 sm:gap-4'}`}>
             {/* A. Draw Pile ("Stapel") */}
-            <div className="flex flex-col items-center gap-1.5">
+            <div className="flex flex-col items-center gap-1">
               <span className="font-display text-xs font-extrabold uppercase tracking-wider text-amber-200/90">
                 {t.ticketToRide.drawPile}
               </span>
@@ -285,13 +285,15 @@ export function TicketToRideBoardSurface({
             </div>
 
             {/* B. 5-Card Open Market ("5er-Auslage") */}
-            <div className="flex flex-col items-center gap-1.5">
+            <div className="flex flex-col items-center gap-1">
               <span className="font-display text-xs font-extrabold uppercase tracking-wider text-amber-200/90">
                 {t.ticketToRide.market}
               </span>
               <div
                 data-ttr-board-market="true"
-                className="flex flex-wrap items-center justify-center gap-1.5 rounded-3xl border-2 border-dashed border-amber-200/35 bg-black/20 p-2 sm:gap-2.5 sm:p-3"
+                className={`flex flex-wrap items-center justify-center rounded-2xl border-2 border-dashed border-amber-200/35 bg-black/20 sm:rounded-3xl ${
+                  compact ? 'gap-1 p-1.5' : 'gap-2 p-2 sm:p-2.5'
+                }`}
               >
                 {ticketToRide.market.map((card, slotIdx) => {
                   if (!card) {
