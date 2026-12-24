@@ -42,6 +42,8 @@ export interface AdaptiveTableCanvasProps {
   scoresByPlayer?: Record<string, number>;
   bidsByPlayer?: Record<string, number | null>;
   betsByPlayer?: Record<string, number>;
+  foldedPlayerIds?: readonly string[];
+  checkedPlayerIds?: readonly string[];
   teamsByPlayer?: Record<string, TeamId | null>;
   collapseEmptyRails?: boolean;
   mobileStripMode?: boolean;
@@ -102,6 +104,8 @@ export function AdaptiveTableCanvas({
   scoresByPlayer,
   bidsByPlayer,
   betsByPlayer,
+  foldedPlayerIds,
+  checkedPlayerIds,
   teamsByPlayer,
   collapseEmptyRails,
   mobileStripMode,
@@ -154,7 +158,10 @@ export function AdaptiveTableCanvas({
     const playerChips = chipsByPlayer?.[player.id];
     const playerBet = betsByPlayer?.[player.id];
     const playerBetValue = playerBet ?? 0;
-    const playerToCall = highestBet > 0 ? Math.max(0, highestBet - playerBetValue) : 0;
+    const isFolded = Boolean(foldedPlayerIds?.includes(player.id));
+    const isChecked = Boolean(!isFolded && checkedPlayerIds?.includes(player.id));
+    const playerToCall =
+      !isFolded && highestBet > 0 ? Math.max(0, highestBet - playerBetValue) : 0;
     const playerTricks = tricksByPlayer?.[player.id];
     const hasBids = bidsByPlayer !== undefined;
     const playerBid = bidsByPlayer?.[player.id];
@@ -175,6 +182,8 @@ export function AdaptiveTableCanvas({
     const handCountAriaLabel = `${player.name}: ${cardCount} ${t.ux.handCardsAria}`;
     const hasMetrics =
       isAway ||
+      isFolded ||
+      isChecked ||
       (showHandCountBadge && isVerticalRail) ||
       playerChips !== undefined ||
       (betsByPlayer !== undefined && (playerBetValue > 0 || highestBet > 0)) ||
@@ -213,14 +222,17 @@ export function AdaptiveTableCanvas({
       <div
         key={player.id}
         data-seat-player-id={player.id}
+        data-player-folded={isFolded ? 'true' : undefined}
         className={`group relative flex items-center transition-all ${
           isCenterCompactAvatar || isStrip ? 'gap-[6px]' : 'gap-2'
         } ${containerLayoutClasses} ${
           isDropTarget
             ? 'scale-105 bg-[var(--zark-panel-solid)] ring-2'
-            : isAway
-              ? 'bg-[var(--zark-panel-solid)]/70 opacity-80'
-              : 'bg-[var(--zark-panel-solid)]/95'
+            : isFolded
+              ? 'bg-[var(--zark-panel-solid)]/65 opacity-65'
+              : isAway
+                ? 'bg-[var(--zark-panel-solid)]/70 opacity-80'
+                : 'bg-[var(--zark-panel-solid)]/95'
         }`}
         style={{
           borderColor:
@@ -354,7 +366,26 @@ export function AdaptiveTableCanvas({
                   </span>
                 )}
 
-                {betsByPlayer !== undefined && (playerBetValue > 0 || highestBet > 0) && (
+                {betsByPlayer !== undefined && isFolded && (
+                  <span className="inline-flex items-center rounded-md border border-[var(--zark-border)] bg-[var(--zark-panel-alt)] px-1.5 py-0.5 text-[11px] font-extrabold text-[var(--zark-text-muted)]">
+                    {t.assisted.foldedBadge}
+                  </span>
+                )}
+
+                {betsByPlayer !== undefined && !isFolded && highestBet === 0 && isChecked && (
+                  <span
+                    data-player-checked="true"
+                    className="inline-flex items-center gap-0.5 rounded-md border border-[var(--zark-secondary)] bg-[var(--zark-secondary-soft)] px-1.5 py-0.5 text-[11px] font-extrabold text-[var(--zark-text)]"
+                  >
+                    <Check
+                      className="h-3 w-3 shrink-0 text-[var(--zark-secondary)]"
+                      aria-hidden="true"
+                    />
+                    {t.assisted.checkedBadge}
+                  </span>
+                )}
+
+                {betsByPlayer !== undefined && !isFolded && (playerBetValue > 0 || highestBet > 0) && (
                   <span
                     className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 font-mono text-[11px] font-extrabold tabular-nums text-[var(--zark-text)] ${
                       highestBet > 0 && playerToCall === 0
@@ -373,7 +404,7 @@ export function AdaptiveTableCanvas({
                   </span>
                 )}
 
-                {betsByPlayer !== undefined && highestBet > 0 && playerToCall > 0 && (
+                {betsByPlayer !== undefined && !isFolded && highestBet > 0 && playerToCall > 0 && (
                   (playerChips ?? 0) === 0 && playerBetValue > 0 ? (
                     <span className="inline-flex items-center rounded-md border border-rose-400 bg-rose-500/20 px-1.5 py-0.5 font-mono text-[11px] font-extrabold text-[var(--zark-text)]">
                       {t.assisted.allIn}

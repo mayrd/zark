@@ -54,6 +54,7 @@ export interface PrivateHandTrayProps {
   drawPileCount: number;
   canDrawCards?: boolean;
   isHoldemMode?: boolean;
+  isHoldemFolded?: boolean;
   canTakeDiscardPile?: boolean;
   discardPileCount?: number;
   onPullDiscardPile?: () => void;
@@ -223,6 +224,7 @@ export function PrivateHandTray({
   drawPileCount,
   canDrawCards = true,
   isHoldemMode = false,
+  isHoldemFolded = false,
   canTakeDiscardPile = false,
   discardPileCount = 0,
   onPullDiscardPile,
@@ -1782,6 +1784,7 @@ export function PrivateHandTray({
         drawPileCount={drawPileCount}
         canDrawCards={canDrawCards}
         isHoldemMode={isHoldemMode}
+        isHoldemFolded={isHoldemFolded}
         myFaceDownTableCardsCount={myFaceDownTableCards.length}
         myFaceUpTableCardsCount={myFaceUpTableCards.length}
         onHoldemPlayFaceUp={() => handleHoldemPlayCards(true)}

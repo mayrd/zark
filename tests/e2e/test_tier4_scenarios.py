@@ -63,9 +63,9 @@ class TestTier4RealWorldScenarios(ZarkE2ETestCase):
         return_to_lobby(tv.page)
         launch_game(tv.page, "texas-holdem")
         time.sleep(0.4)
-        p1.page.get_by_role("button", name=re.compile(r"\+25")).first.click()
+        p1.page.get_by_role("button", name=re.compile(r"\+25$")).first.click()
         p1.page.locator('[data-place-bet-button="true"]').click()
-        p2.page.get_by_role("button", name=re.compile(r"\+25")).first.click()
+        p2.page.get_by_role("button", name=re.compile(r"\+25$")).first.click()
         p2.page.locator('[data-place-bet-button="true"]').click()
         for stage in (r"deal flop", r"deal turn", r"deal river"):
             tv.page.get_by_role("button", name=re.compile(stage, re.I)).first.click()
@@ -1161,6 +1161,36 @@ class TestTier4RealWorldScenarios(ZarkE2ETestCase):
                 expected_opponents,
                 f"{label}: expected {expected_opponents} opponent panels (no duplicate own grid)",
             )
+            scroll_check = page.evaluate(
+                """() => {
+                    const b = document.querySelector('[data-skyjo-board="true"]');
+                    if (!b) return null;
+                    const br = b.getBoundingClientRect();
+                    const panels = [...b.querySelectorAll('[data-skyjo-player-panel]')].map((el) => {
+                        const r = el.getBoundingClientRect();
+                        return { x: r.x, y: r.y, bottom: r.bottom, right: r.right };
+                    });
+                    return {
+                        scrollH: b.scrollHeight,
+                        clientH: b.clientHeight,
+                        boardBottom: br.bottom,
+                        boardRight: br.right,
+                        panels,
+                    };
+                }"""
+            )
+            self.assertIsNotNone(scroll_check, f"{label}: missing board metrics")
+            self.assertLessEqual(
+                scroll_check["scrollH"],
+                scroll_check["clientH"] + 1.5,
+                f"{label}: Skyjo Split board scrolls vertically: {scroll_check}",
+            )
+            for idx, pbox in enumerate(scroll_check["panels"]):
+                self.assertLessEqual(
+                    pbox["bottom"],
+                    scroll_check["boardBottom"] + 1.5,
+                    f"{label}: opponent panel {idx} clipped vertically: {pbox} vs {scroll_check['boardBottom']}",
+                )
             slots = page.locator('[data-skyjo-my-grid="true"] button[data-skyjo-slot]')
             self.assertEqual(slots.count(), 12, f"{label}: expected 12 personal slots")
             assert_no_horizontal_overflow(page, label=label)
@@ -1529,3 +1559,428 @@ class TestTier4RealWorldScenarios(ZarkE2ETestCase):
             }"""
         )
         self.assertEqual(cat_cols, 2, f"Expected 2-column Yahtzee category grid in Split, got {cat_cols}")
+
+    def test_s20_holdem_2p_check_call_raise_fold_and_new_round(self) -> None:
+        """S20: 2P Hold'em (360px DE + 390px EN + TV): no generic End Turn, Check, Raise, 1-tap Call, Next Street, zero-trust Fold auto-win, 1-tap New Round, >= 48px targets & 0px overflow."""
+        tv = self.open_device("tv_hd", label="s20-tv")
+        code = create_center_screen_room(tv.page)
+        obs = self.open_socket()
+        self.assertTrue(obs.emit("room:join", {"code": code, "role": "table"})["ok"])
+
+        p1 = self.open_device("phone_small", label="s20-p1-360-de")
+        p2 = self.open_device("phone_portrait", label="s20-p2-390-en")
+        join_room_via_url(p1.page, self.base_url, code, "Elena")
+        join_room_via_url(p2.page, self.base_url, code, "Max")
+        switch_language(p1.page, "de")
+        switch_language(p2.page, "en")
+
+        launch_game(tv.page, "texas-holdem")
+        p1.page.locator('[data-poker-chip-tray="true"]').wait_for(state="visible", timeout=8_000)
+        p2.page.locator('[data-poker-chip-tray="true"]').wait_for(state="visible", timeout=8_000)
+
+        # Generic End Turn button must be hidden in Hold'em
+        self.assertEqual(p1.page.locator('[data-hand-end-turn="true"]').count(), 0)
+        self.assertEqual(p2.page.locator('[data-hand-end-turn="true"]').count(), 0)
+        self.assertTrue(p1.page.locator('[data-poker-turn-banner="true"]').is_visible())
+        self.assertTrue(p2.page.locator('[data-poker-turn-banner="true"]').is_visible())
+
+        assert_no_horizontal_overflow(p1.page, label="s20 Hold'em 360px DE preflop")
+        assert_no_horizontal_overflow(p2.page, label="s20 Hold'em 390px EN preflop")
+        assert_no_horizontal_overflow(tv.page, label="s20 Hold'em TV preflop")
+
+        # Verify >= 48px touch targets on primary action row for both phones
+        for label, page in (("360px DE", p1.page), ("390px EN", p2.page)):
+            for sel in ('[data-poker-fold-button="true"]', '[data-poker-check-button="true"]', '[data-all-in-button="true"]'):
+                box = page.locator(sel).bounding_box()
+                self.assertIsNotNone(box, f"Missing {sel} on {label}")
+                self.assertGreaterEqual(box["height"], 47.5, f"{sel} height < 48px on {label}: {box}")
+                self.assertGreaterEqual(box["width"], 47.5, f"{sel} width < 48px on {label}: {box}")
+
+        # Determine initial turn player
+        init_state = obs.wait_for_event(
+            "tabletop:state",
+            predicate=lambda s: s.get("activeGameId") == "texas-holdem" and s.get("turnPlayerId") is not None,
+            timeout=5.0,
+        )
+        rm = obs.wait_for_event("room:state", predicate=lambda r: len(r.get("players", [])) == 2)
+        p1_id = next(p["id"] for p in rm["players"] if p["name"] == "Elena")
+        p2_id = next(p["id"] for p in rm["players"] if p["name"] == "Max")
+        first_page, second_page = (
+            (p1.page, p2.page) if init_state["turnPlayerId"] == p1_id else (p2.page, p1.page)
+        )
+        first_id, second_id = (
+            (p1_id, p2_id) if init_state["turnPlayerId"] == p1_id else (p2_id, p1_id)
+        )
+
+        # First player checks -> turn auto-advances to second player
+        first_page.locator('[data-poker-check-button="true"]').click()
+        checked_state = obs.wait_for_event(
+            "tabletop:state",
+            predicate=lambda s: s.get("turnPlayerId") == second_id and first_id in s.get("checkedPlayerIds", []),
+            timeout=5.0,
+        )
+        self.assertEqual(checked_state["pot"], 0)
+
+        # Second player stages +25 and commits to pot -> turn auto-advances back to first player
+        second_page.get_by_role("button", name=re.compile(r"\+25$")).first.click()
+        time.sleep(0.15)
+        second_page.locator('[data-place-bet-button="true"]').click()
+        obs.wait_for_event(
+            "tabletop:state",
+            predicate=lambda s: s.get("pot") == 25 and s.get("turnPlayerId") == first_id,
+            timeout=5.0,
+        )
+
+        # First player sees prominent to-call amount 25 and uses 1-tap Call -> Pot = 50 & settled
+        expect(first_page.locator('[data-poker-to-call-amount="25"]')).to_be_visible(timeout=5_000)
+        first_page.locator('[data-poker-call-button="true"]').click()
+        obs.wait_for_event(
+            "tabletop:state",
+            predicate=lambda s: s.get("pot") == 50
+            and first_id in s.get("checkedPlayerIds", [])
+            and second_id in s.get("checkedPlayerIds", []),
+            timeout=5.0,
+        )
+
+        # Quick Next Street button deals Flop (3 face-up cards)
+        first_page.locator('[data-poker-next-street="true"]').wait_for(state="visible", timeout=5_000)
+        first_page.locator('[data-poker-next-street="true"]').click()
+        flop_state = obs.wait_for_event(
+            "tabletop:state",
+            predicate=lambda s: s.get("holdemStage") == "flop",
+            timeout=5.0,
+        )
+        self.assertEqual(len([c for c in flop_state["communityCards"] if c.get("faceUp")]), 3)
+        self.assertEqual(flop_state["pot"], 50)
+
+        # First player bets +25 on Flop, second player Folds -> zero-trust muck & auto pot award
+        first_page.get_by_role("button", name=re.compile(r"\+25$")).first.click()
+        time.sleep(0.15)
+        first_page.locator('[data-place-bet-button="true"]').click()
+        obs.wait_for_event(
+            "tabletop:state",
+            predicate=lambda s: s.get("pot") == 75 and s.get("turnPlayerId") == second_id,
+            timeout=5.0,
+        )
+
+        second_page.locator('[data-poker-fold-button="true"]').click()
+        won_state = obs.wait_for_event(
+            "tabletop:state",
+            predicate=lambda s: s.get("potAwardedWinnerId") == first_id,
+            timeout=5.0,
+        )
+        self.assertEqual(won_state["pot"], 0)
+        self.assertEqual(won_state["chips"][first_id], 1025)
+        self.assertEqual(won_state["chips"][second_id], 975)
+        self.assertEqual(won_state["handCounts"].get(second_id, 0), 0)
+        # Only the 3 Flop cards are face-up on table — folded cards were never revealed
+        self.assertEqual(len([c for c in won_state["communityCards"] if c.get("playedByPlayerId")]), 0)
+
+        # Winner banner & 1-tap New Round button visible on both phones and TV
+        expect(first_page.locator('[data-poker-winner-banner="true"]')).to_be_visible(timeout=5_000)
+        expect(second_page.locator('[data-poker-winner-banner="true"]')).to_be_visible(timeout=5_000)
+        expect(tv.page.locator('[data-holdem-winner-banner="true"]')).to_be_visible(timeout=5_000)
+
+        # Tap 1-tap New Round -> Round 2 starts with fresh 2 hole cards each & empty pot
+        first_page.locator('[data-holdem-new-round="true"]').click()
+        r2_state = obs.wait_for_event(
+            "tabletop:state",
+            predicate=lambda s: s.get("roundNumber") == 2 and s.get("potAwardedWinnerId") is None,
+            timeout=5.0,
+        )
+        self.assertEqual(r2_state["holdemStage"], "preflop")
+        self.assertEqual(r2_state["pot"], 0)
+        self.assertEqual(r2_state["foldedPlayerIds"], [])
+        self.assertEqual(r2_state["checkedPlayerIds"], [])
+        self.assertEqual(r2_state["handCounts"].get(p1_id), 2)
+        self.assertEqual(r2_state["handCounts"].get(p2_id), 2)
+        assert_no_horizontal_overflow(p1.page, label="s20 Hold'em 360px DE round 2")
+        assert_no_horizontal_overflow(p2.page, label="s20 Hold'em 390px EN round 2")
+
+    def test_s21_skyjo_split_3p_4p_5p_no_scroll_and_stable_header(self) -> None:
+        """S21: Skyjo Split for 3P (2 opp), 4P (3 opp in 1 row), and 5P (4 opp in 2x2) with zero vertical scroll, stable headers on draw, unclipped mini cards, and >=48px own slots."""
+        def inspect_split(page, expected_opponents: int, max_h: float, label: str):
+            metrics = page.evaluate(
+                """() => {
+                    const board = document.querySelector('[data-skyjo-board="true"]');
+                    const doc = document.documentElement;
+                    if (!board) return null;
+                    const br = board.getBoundingClientRect();
+                    const panels = [...board.querySelectorAll('[data-skyjo-player-panel]')].map((el) => {
+                        const r = el.getBoundingClientRect();
+                        const hdr = el.querySelector('[data-skyjo-panel-header]');
+                        const hr = hdr ? hdr.getBoundingClientRect() : null;
+                        const grid = el.querySelector('[data-skyjo-opponent-grid]');
+                        const gr = grid ? grid.getBoundingClientRect() : null;
+                        const cards = grid ? [...grid.children].map((c) => {
+                            const cr = c.getBoundingClientRect();
+                            return { x: cr.x, y: cr.y, w: cr.width, h: cr.height, bottom: cr.bottom, right: cr.right };
+                        }) : [];
+                        return {
+                            id: el.getAttribute('data-skyjo-player-panel'),
+                            x: r.x, y: r.y, w: r.width, h: r.height, bottom: r.bottom, right: r.right,
+                            headerH: hr ? hr.height : 0,
+                            gridY: gr ? gr.y : 0,
+                            cardCount: cards.length,
+                            cardsClipped: cards.filter(
+                                (c) => c.bottom > r.bottom + 1.5 || c.right > r.right + 1.5 || c.y < r.y - 1.5 || c.x < r.x - 1.5
+                            ).length,
+                        };
+                    });
+                    const ownSlots = [...document.querySelectorAll('[data-skyjo-my-grid="true"] [data-skyjo-slot]')].map((el) => {
+                        const r = el.getBoundingClientRect();
+                        return { y: r.y, w: r.width, h: r.height, bottom: r.bottom };
+                    });
+                    return {
+                        boardScrollH: board.scrollHeight,
+                        boardClientH: board.clientHeight,
+                        boardBottom: br.bottom,
+                        docScrollH: doc.scrollHeight,
+                        winH: window.innerHeight,
+                        cols: board.getAttribute('data-skyjo-opponent-cols'),
+                        panels,
+                        ownSlots,
+                    };
+                }"""
+            )
+            self.assertIsNotNone(metrics, f"{label}: missing board metrics")
+            assert_no_horizontal_overflow(page, label=label)
+            self.assertEqual(
+                len(metrics["panels"]),
+                expected_opponents,
+                f"{label}: expected {expected_opponents} opponent panels",
+            )
+            self.assertLessEqual(
+                metrics["boardScrollH"],
+                metrics["boardClientH"] + 1.5,
+                f"{label}: board scrolls vertically: {metrics['boardScrollH']} > {metrics['boardClientH']}",
+            )
+            self.assertLessEqual(
+                metrics["docScrollH"],
+                metrics["winH"] + 1.5,
+                f"{label}: page scrolls vertically: {metrics['docScrollH']} > {metrics['winH']}",
+            )
+            for p in metrics["panels"]:
+                self.assertLessEqual(
+                    p["bottom"],
+                    metrics["boardBottom"] + 1.5,
+                    f"{label}: panel {p['id']} clipped vertically: {p}",
+                )
+                self.assertEqual(p["cardCount"], 12, f"{label}: panel {p['id']} != 12 cards")
+                self.assertEqual(p["cardsClipped"], 0, f"{label}: panel {p['id']} clipped cards: {p}")
+            self.assertEqual(len(metrics["ownSlots"]), 12, f"{label}: expected 12 own slots")
+            for idx, s in enumerate(metrics["ownSlots"]):
+                self.assertGreaterEqual(s["w"], 47.5, f"{label}: own slot {idx} width < 48px: {s}")
+                self.assertGreaterEqual(s["h"], 47.5, f"{label}: own slot {idx} height < 48px: {s}")
+                self.assertLessEqual(s["bottom"], max_h + 1.0, f"{label}: own slot {idx} overflows {max_h}: {s}")
+            return metrics
+
+        tv = self.open_device("tv_fhd", label="s21-tv")
+        code = create_center_screen_room(tv.page)
+        obs = self.open_socket()
+        self.assertTrue(obs.emit("room:join", {"code": code, "role": "table"})["ok"])
+
+        p1 = self.open_device("phone_small", label="s21-p1-360-de")
+        p2 = self.open_device("phone_portrait", label="s21-p2-390-en")
+        p3 = self.open_device("phone_portrait", label="s21-p3-en")
+        join_room_via_url(p1.page, self.base_url, code, "Katharina")
+        join_room_via_url(p2.page, self.base_url, code, "Maximilian")
+        join_room_via_url(p3.page, self.base_url, code, "Alexander")
+        switch_language(p1.page, "de")
+        switch_language(p2.page, "en")
+
+        # --- 3 Players (2 opponents side-by-side in 1 row) ---
+        launch_game(tv.page, "skyjo")
+        p1.page.locator('[data-skyjo-my-grid="true"]').wait_for(state="visible", timeout=8_000)
+        p2.page.locator('[data-skyjo-my-grid="true"]').wait_for(state="visible", timeout=8_000)
+        m3_de = inspect_split(p1.page, 2, 667, "s21 3P 360px DE setup")
+        m3_en = inspect_split(p2.page, 2, 844, "s21 3P 390px EN setup")
+        self.assertEqual(m3_de["cols"], "2")
+        self.assertLessEqual(abs(m3_de["panels"][0]["y"] - m3_de["panels"][1]["y"]), 2.0)
+        self.assertLessEqual(abs(m3_en["panels"][0]["y"] - m3_en["panels"][1]["y"]), 2.0)
+
+        # Finish setup flips and let an opponent of p1 draw a card -> verify header & gridY don't shift
+        for page in (p1.page, p2.page, p3.page):
+            slots = page.locator('[data-skyjo-my-grid="true"] button[data-skyjo-slot]')
+            slots.nth(0).click()
+            slots.nth(1).click()
+        play_state = obs.wait_for_event(
+            "tabletop:state",
+            predicate=lambda s: (s.get("skyjo") or {}).get("phase") == "playing",
+            timeout=5.0,
+        )
+        rm = obs.wait_for_event("room:state", predicate=lambda r: len(r.get("players", [])) == 3)
+        id_to_page = {
+            next(p["id"] for p in rm["players"] if p["name"] == "Katharina"): p1.page,
+            next(p["id"] for p in rm["players"] if p["name"] == "Maximilian"): p2.page,
+            next(p["id"] for p in rm["players"] if p["name"] == "Alexander"): p3.page,
+        }
+        p1_id = next(p["id"] for p in rm["players"] if p["name"] == "Katharina")
+        if play_state["skyjo"]["turnPlayerId"] == p1_id:
+            # Draw & discard & flip slot 2 to pass turn to an opponent
+            p1.page.locator('[data-skyjo-draw="true"]').click()
+            discard_btn = p1.page.locator('[data-skyjo-discard-held="true"]')
+            discard_btn.wait_for(state="visible", timeout=5_000)
+            discard_btn.click()
+            p1.page.locator('[data-skyjo-my-grid="true"] [data-skyjo-slot="2"]').click()
+            play_state = obs.wait_for_event(
+                "tabletop:state",
+                predicate=lambda s: (s.get("skyjo") or {}).get("turnPlayerId") not in (None, p1_id),
+                timeout=8.0,
+            )
+            self.assertIsNotNone(play_state, "Expected turn to advance to an opponent after p1 turn")
+        opp_id = play_state["skyjo"]["turnPlayerId"]
+        before_hold = inspect_split(p1.page, 2, 667, "s21 3P before opp hold")
+        id_to_page[opp_id].locator('[data-skyjo-draw="true"]').click()
+        obs.wait_for_event(
+            "tabletop:state",
+            predicate=lambda s: (s.get("skyjo") or {}).get("heldByPlayerId") == opp_id,
+            timeout=5.0,
+        )
+        after_hold = inspect_split(p1.page, 2, 667, "s21 3P after opp hold")
+        before_p = next(p for p in before_hold["panels"] if p["id"] == opp_id)
+        after_p = next(p for p in after_hold["panels"] if p["id"] == opp_id)
+        self.assertLessEqual(
+            abs(before_p["headerH"] - after_p["headerH"]),
+            1.0,
+            f"Opponent header height shifted on draw: {before_p['headerH']} -> {after_p['headerH']}",
+        )
+        self.assertLessEqual(
+            abs(before_p["gridY"] - after_p["gridY"]),
+            1.0,
+            f"Opponent grid shifted vertically on draw: {before_p['gridY']} -> {after_p['gridY']}",
+        )
+
+        # --- 4 Players (3 opponents side-by-side in 1 single row!) ---
+        p4 = self.open_device("phone_portrait", label="s21-p4-en")
+        join_room_via_url(p4.page, self.base_url, code, "Sophie")
+        obs.wait_for_event(
+            "tabletop:state",
+            predicate=lambda s: len((s.get("skyjo") or {}).get("playerOrder", [])) == 4,
+            timeout=5.0,
+        )
+        time.sleep(0.2)
+        m4_de = inspect_split(p1.page, 3, 667, "s21 4P 360px DE")
+        m4_en = inspect_split(p2.page, 3, 844, "s21 4P 390px EN")
+        self.assertEqual(m4_de["cols"], "3")
+        self.assertEqual(m4_en["cols"], "3")
+        for m, label in ((m4_de, "360px DE"), (m4_en, "390px EN")):
+            y0 = m["panels"][0]["y"]
+            for p in m["panels"]:
+                self.assertLessEqual(
+                    abs(p["y"] - y0),
+                    2.0,
+                    f"4P {label}: opponent {p['id']} wrapped to second row: {m['panels']}",
+                )
+
+        # --- 5 Players (4 opponents in symmetric 2x2 grid without scrolling!) ---
+        p5 = self.open_device("phone_portrait", label="s21-p5-en")
+        join_room_via_url(p5.page, self.base_url, code, "Lukas")
+        obs.wait_for_event(
+            "tabletop:state",
+            predicate=lambda s: len((s.get("skyjo") or {}).get("playerOrder", [])) == 5,
+            timeout=5.0,
+        )
+        time.sleep(0.2)
+        m5_de = inspect_split(p1.page, 4, 667, "s21 5P 360px DE")
+        m5_en = inspect_split(p2.page, 4, 844, "s21 5P 390px EN")
+        self.assertEqual(m5_de["cols"], "2")
+        self.assertEqual(m5_en["cols"], "2")
+
+    def test_s22_canasta_per_player_edge_meld_zones(self) -> None:
+        """S22: Canasta shows 4 non-overlapping per-player edge meld zones (south/north/west/east) on TV & phone Split, routing 3-card melds to each player's own edge and 1-card discards to center."""
+        tv = self.open_device("tv_hd", label="s22-tv")
+        code = create_center_screen_room(tv.page)
+        obs = self.open_socket()
+        self.assertTrue(obs.emit("room:join", {"code": code, "role": "table"})["ok"])
+
+        p1 = self.open_device("phone_portrait", label="s22-p1-de")
+        p2 = self.open_device("phone_portrait", label="s22-p2-en")
+        p3 = self.open_device("phone_small", label="s22-p3-de")
+        p4 = self.open_device("phone_small", label="s22-p4-en")
+        join_room_via_url(p1.page, self.base_url, code, "Oma")
+        join_room_via_url(p2.page, self.base_url, code, "Leo")
+        join_room_via_url(p3.page, self.base_url, code, "Mia")
+        join_room_via_url(p4.page, self.base_url, code, "Ben")
+        switch_language(p1.page, "de")
+
+        launch_game(tv.page, "canasta")
+        tv.page.locator('[data-community-felt="true"]').wait_for(state="visible", timeout=8_000)
+        p1.page.locator('[data-community-felt="true"]').wait_for(state="visible", timeout=8_000)
+        time.sleep(0.35)
+
+        def check_zones_non_overlapping(page, label: str) -> list[dict]:
+            boxes = page.evaluate(
+                """() => {
+                    const felt = document.querySelector('[data-community-felt="true"]');
+                    if (!felt) return [];
+                    return [...felt.querySelectorAll('[data-zone-id]')].map((el) => {
+                        const r = el.getBoundingClientRect();
+                        return {
+                            id: el.getAttribute('data-zone-id'),
+                            owner: el.getAttribute('data-player-meld-zone'),
+                            edge: el.getAttribute('data-meld-edge'),
+                            left: r.left, right: r.right, top: r.top, bottom: r.bottom,
+                        };
+                    });
+                }"""
+            )
+            meld_zones = [b for b in boxes if b["owner"]]
+            self.assertEqual(len(meld_zones), 4, f"{label}: expected 4 player meld zones, got {boxes}")
+            for i in range(len(boxes)):
+                for j in range(i + 1, len(boxes)):
+                    a, b = boxes[i], boxes[j]
+                    ox = min(a["right"], b["right"]) - max(a["left"], b["left"])
+                    oy = min(a["bottom"], b["bottom"]) - max(a["top"], b["top"])
+                    self.assertFalse(
+                        ox > 1.5 and oy > 1.5,
+                        f"{label}: overlapping zones {a['id']} and {b['id']} ({ox:.1f}x{oy:.1f}px)",
+                    )
+            return meld_zones
+
+        tv_melds = check_zones_non_overlapping(tv.page, "s22 TV Canasta")
+        check_zones_non_overlapping(p1.page, "s22 phone Split Canasta DE")
+        assert_no_horizontal_overflow(tv.page, label="s22 TV Canasta")
+        assert_no_horizontal_overflow(p1.page, label="s22 phone Split Canasta DE")
+        assert_no_horizontal_overflow(p3.page, label="s22 360px DE Canasta Split")
+
+        rm = obs.wait_for_event("room:state", predicate=lambda r: len(r.get("players", [])) == 4)
+        p1_id = next(p["id"] for p in rm["players"] if p["name"] == "Oma")
+        p2_id = next(p["id"] for p in rm["players"] if p["name"] == "Leo")
+        p1_edge = next(z["edge"] for z in tv_melds if z["owner"] == p1_id)
+        p2_edge = next(z["edge"] for z in tv_melds if z["owner"] == p2_id)
+        self.assertNotEqual(p1_edge, p2_edge)
+
+        # P1 selects 3 cards and sends -> lands in P1's own edge meld zone
+        for idx in range(3):
+            p1.page.locator('[data-hand-card-id]').nth(idx).click(position={"x": 8, "y": 24})
+        p1.page.get_by_role("button", name=re.compile(r"send up|ausspielen", re.I)).first.click()
+
+        # P2 selects 3 cards and sends -> lands in P2's own edge meld zone
+        for idx in range(3):
+            p2.page.locator('[data-hand-card-id]').nth(idx).click(position={"x": 8, "y": 24})
+        p2.page.get_by_role("button", name=re.compile(r"send up|ausspielen", re.I)).first.click()
+
+        # P1 selects 1 card and discards -> lands in central discard zone (0.58, 0.5)
+        p1.page.locator('[data-hand-card-id]').first.click(position={"x": 8, "y": 24})
+        p1.page.get_by_role("button", name=re.compile(r"send up|ausspielen", re.I)).first.click()
+
+        state = obs.wait_for_event(
+            "tabletop:state",
+            predicate=lambda s: len([c for c in s.get("communityCards", []) if c.get("playedByPlayerId")]) == 7,
+            timeout=5.0,
+        )
+        p1_played = [c for c in state["communityCards"] if c.get("playedByPlayerId") == p1_id]
+        p2_played = [c for c in state["communityCards"] if c.get("playedByPlayerId") == p2_id]
+        self.assertEqual(len(p1_played), 4)
+        self.assertEqual(len(p2_played), 3)
+
+        # 1 discarded card sits in central discard pile; 3 melds each sit outside center discard
+        discard_cards = [
+            c for c in state["communityCards"]
+            if c.get("faceUp") and abs(c["x"] - 0.58) <= 0.1 and abs(c["y"] - 0.5) <= 0.145
+        ]
+        self.assertEqual(len(discard_cards), 2, f"Expected starter + 1 discard in center, got {discard_cards}")
+
+
+

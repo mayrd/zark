@@ -647,6 +647,8 @@ export function App() {
                 onAdvanceTurn={() => zark.advanceTurn()}
                 onReverseDirection={zark.reverseDirection}
                 onBetChips={zark.betChips}
+                onFoldHand={zark.foldHand}
+                onCheckTurn={zark.checkTurn}
                 onAwardPot={zark.awardPot}
                 onResetChips={() => zark.resetChips(1000)}
                 onDealHoldemStage={zark.dealHoldemStage}

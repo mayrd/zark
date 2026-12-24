@@ -349,6 +349,18 @@ export interface TranslationDict {
     removeChipAria: string;
     clearStagedBet: string;
     shortOfCallHint: string;
+    checkAction: string;
+    foldAction: string;
+    foldedBadge: string;
+    checkedBadge: string;
+    yourTurnToCall: string;
+    yourTurnCheckOrBet: string;
+    foldedHandHint: string;
+    winsRound: string;
+    potReadyNextStreet: string;
+    putInPotAction: string;
+    tapChipsToRaiseHint: string;
+    selectPotWinner: string;
     stagePreflop: string;
     stageFlop: string;
     stageTurn: string;

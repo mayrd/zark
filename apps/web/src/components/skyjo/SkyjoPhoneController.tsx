@@ -140,9 +140,9 @@ export function SkyjoPhoneController({
   return (
     <div
       data-skyjo-phone="true"
-      className={`zark-panel flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden rounded-2xl border-2 backdrop-blur-md sm:rounded-3xl ${
-        compact ? 'gap-1 p-1.5' : 'gap-2 p-2.5'
-      }`}
+      className={`zark-panel flex min-h-0 flex-1 flex-col overflow-x-hidden rounded-2xl border-2 backdrop-blur-md sm:rounded-3xl ${
+        fitViewport && !isRoundOver ? 'overflow-hidden' : 'overflow-y-auto'
+      } ${compact ? 'gap-1 p-1.5' : 'gap-2 p-2.5'}`}
     >
       {/* Zone 1: Top Status Strip */}
       <div className="flex shrink-0 flex-nowrap items-center justify-between gap-1.5">

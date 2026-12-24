@@ -53,16 +53,37 @@ export function SkyjoBoardSurface({
   const showCenterStage = !opponentsOnly;
   const showRoundOverBanner = !splitMode || !viewerInGame;
 
+  const isTightSplit = Boolean(splitMode && !wideSplit);
+  const opponentCols = wideSplit
+    ? displayedPlayerIds.length <= 2
+      ? 1
+      : 2
+    : isTightSplit
+      ? displayedPlayerIds.length <= 1
+        ? 1
+        : displayedPlayerIds.length === 2
+          ? 2
+          : displayedPlayerIds.length === 3
+            ? 3
+            : displayedPlayerIds.length === 4
+              ? 2
+              : displayedPlayerIds.length <= 6
+                ? 3
+                : 4
+      : 0;
+
   const gridColsClass = wideSplit
     ? displayedPlayerIds.length <= 2
       ? 'grid-cols-1'
       : 'grid-cols-2'
-    : splitMode
-      ? displayedPlayerIds.length === 1
+    : isTightSplit
+      ? opponentCols === 1
         ? 'grid-cols-1'
-        : displayedPlayerIds.length === 2
+        : opponentCols === 2
           ? 'grid-cols-2'
-          : 'grid-cols-2 sm:grid-cols-3'
+          : opponentCols === 3
+            ? 'grid-cols-3'
+            : 'grid-cols-4'
       : compact
         ? displayedPlayerIds.length >= 5
           ? 'grid-cols-2 min-[560px]:grid-cols-3'
@@ -72,7 +93,9 @@ export function SkyjoBoardSurface({
           : skyjo.playerOrder.length >= 5
             ? 'grid-cols-2 lg:grid-cols-3'
             : 'grid-cols-1 sm:grid-cols-2';
-  const useScrollFallback = displayedPlayerIds.length >= 6 && splitMode && !wideSplit;
+  const useMiniCards =
+    (isTightSplit && displayedPlayerIds.length >= 2) ||
+    (wideSplit && displayedPlayerIds.length >= 3);
 
   const statusText = (() => {
     if (skyjo.phase === 'setup') return t.skyjo.phaseSetup;
@@ -87,10 +110,9 @@ export function SkyjoBoardSurface({
     <div
       data-skyjo-board="true"
       data-skyjo-split-opponents={opponentsOnly ? 'true' : 'false'}
-      className={`flex h-full min-h-0 w-full flex-col overflow-x-hidden rounded-2xl border-2 border-[var(--zark-border-strong)] bg-[var(--zark-panel-solid)]/95 shadow-xl sm:rounded-3xl ${
-        useScrollFallback ? 'overflow-y-auto' : 'overflow-hidden'
-      } ${
-        splitMode && !wideSplit
+      data-skyjo-opponent-cols={opponentCols > 0 ? String(opponentCols) : undefined}
+      className={`flex h-full min-h-0 w-full flex-col overflow-hidden rounded-2xl border-2 border-[var(--zark-border-strong)] bg-[var(--zark-panel-solid)]/95 shadow-xl sm:rounded-3xl ${
+        isTightSplit
           ? 'gap-1 p-1 text-sm'
           : compact
             ? 'gap-1.5 p-1.5 text-sm'
@@ -238,9 +260,9 @@ export function SkyjoBoardSurface({
       {/* Players' 4×3 Skyjo Grids (Read-Only on Center/TV; Opponents-only in Split) */}
       {displayedPlayerIds.length > 0 && (
         <div
-          className={`grid min-h-0 flex-1 ${
-            useScrollFallback ? 'content-start' : 'auto-rows-fr'
-          } ${splitMode && !wideSplit ? 'gap-1' : 'gap-2 sm:gap-2.5'} ${gridColsClass}`}
+          className={`grid min-h-0 flex-1 auto-rows-fr ${
+            isTightSplit ? 'gap-1' : 'gap-2 sm:gap-2.5'
+          } ${gridColsClass}`}
         >
           {displayedPlayerIds.map((pid) => {
             const player = playerMap.get(pid);
@@ -256,72 +278,137 @@ export function SkyjoBoardSurface({
             const isHolding = Boolean(
               opponentsOnly && skyjo.heldCard && skyjo.heldByPlayerId === pid,
             );
+            const hideScoreUnit = isTightSplit && displayedPlayerIds.length >= 3;
 
             return (
               <div
                 key={pid}
                 data-skyjo-player-panel={pid}
-                className={`flex min-h-0 min-w-0 flex-col overflow-hidden rounded-2xl border-2 bg-[var(--zark-panel-alt)]/70 shadow-md ${
-                  compact ? 'gap-1 p-1' : 'gap-1.5 p-2'
+                className={`flex min-h-0 min-w-0 flex-col overflow-hidden border-2 bg-[var(--zark-panel-alt)]/70 shadow-md ${
+                  isTightSplit
+                    ? 'gap-[3px] rounded-xl p-[4px]'
+                    : compact
+                      ? 'gap-1 rounded-2xl p-1'
+                      : 'gap-1.5 rounded-2xl p-2'
                 } ${
                   isActive
                     ? 'border-[var(--zark-accent)] ring-2 ring-[var(--zark-accent)]/40'
                     : 'border-[var(--zark-border)]'
                 }`}
               >
-                <div className="flex shrink-0 flex-wrap items-center justify-between gap-1 px-0.5">
-                  <div className="flex min-w-0 items-center gap-1.5">
-                    {player && (
-                      <span
-                        className={`flex shrink-0 items-center justify-center rounded-lg border border-white/70 ${
-                          compact ? 'h-5 w-5' : 'h-7 w-7'
-                        }`}
-                        style={{ backgroundColor: accent.hex }}
-                      >
-                        <PlayerAvatarIcon
-                          avatarId={player.avatarId}
-                          className={compact ? 'h-3 w-3' : 'h-4 w-4'}
+                {isTightSplit ? (
+                  <div
+                    data-skyjo-panel-header={pid}
+                    className="flex h-[20px] shrink-0 flex-nowrap items-center justify-between gap-1 overflow-hidden px-0.5"
+                  >
+                    <div className="flex min-w-0 flex-1 items-center gap-1 overflow-hidden">
+                      {player && (
+                        <span
+                          aria-hidden="true"
+                          className="h-2.5 w-2.5 shrink-0 rounded-full border border-white/60"
+                          style={{ backgroundColor: accent.hex }}
                         />
+                      )}
+                      <span className="min-w-0 truncate font-display text-[11px] font-bold leading-none text-[var(--zark-text)]">
+                        {getPlayerLabel(pid)}
                       </span>
-                    )}
-                    <span className="truncate font-display text-xs font-bold text-[var(--zark-text)] sm:text-sm">
-                      {getPlayerLabel(pid)}
-                    </span>
-                    {skyjo.phase === 'setup' && (
-                      <span className="rounded-lg bg-black/15 px-1.5 py-0.5 font-mono text-[10px] font-black text-[var(--zark-text)] tabular-nums">
-                        {faceUpCount}/2
-                      </span>
-                    )}
-                    {isHolding && skyjo.heldCard && (
-                      <span className="inline-flex items-center gap-1 rounded-lg border border-[var(--zark-accent)] bg-[var(--zark-accent-soft)] px-1.5 py-0.5 text-[10px] font-extrabold text-[var(--zark-text)]">
-                        {skyjo.heldCard.value !== null ? skyjo.heldCard.value : '?'} ·{' '}
-                        {t.skyjo.holdingBadge}
-                      </span>
-                    )}
-                    {isEnder && (
-                      <span className="inline-flex items-center gap-1 rounded-lg bg-[var(--zark-accent-soft)] px-1.5 py-0.5 text-[10px] font-extrabold text-[var(--zark-text)]">
-                        <Flag className="h-3 w-3 text-[var(--zark-accent)]" aria-hidden="true" />
-                        {t.skyjo.roundEnderBadge}
-                      </span>
-                    )}
-                  </div>
+                      {skyjo.phase === 'setup' && (
+                        <span className="shrink-0 rounded bg-black/15 px-1 py-0.5 font-mono text-[9px] font-black leading-none text-[var(--zark-text)] tabular-nums">
+                          {faceUpCount}/2
+                        </span>
+                      )}
+                      {isHolding && skyjo.heldCard && (
+                        <span
+                          aria-label={t.skyjo.holdingBadge}
+                          className="shrink-0 rounded border border-[var(--zark-accent)] bg-[var(--zark-accent-soft)] px-1 py-0.5 font-mono text-[9px] font-black leading-none text-[var(--zark-text)] tabular-nums"
+                        >
+                          {skyjo.heldCard.value !== null ? skyjo.heldCard.value : '?'}
+                        </span>
+                      )}
+                      {isEnder && (
+                        <Flag
+                          aria-label={t.skyjo.roundEnderBadge}
+                          className="h-2.5 w-2.5 shrink-0 text-[var(--zark-accent)]"
+                        />
+                      )}
+                    </div>
 
-                  <div className="flex items-center gap-1">
-                    {clearedCols > 0 && (
-                      <span className="rounded-lg border border-[var(--zark-border)] bg-[var(--zark-panel-solid)] px-1.5 py-0.5 font-mono text-[10px] font-black text-[var(--zark-secondary)] tabular-nums">
-                        ×{clearedCols}
+                    <div className="flex shrink-0 items-center gap-0.5">
+                      {clearedCols > 0 && (
+                        <span className="rounded border border-[var(--zark-border)] bg-[var(--zark-panel-solid)] px-1 py-0.5 font-mono text-[9px] font-black leading-none text-[var(--zark-secondary)] tabular-nums">
+                          ×{clearedCols}
+                        </span>
+                      )}
+                      <span className="rounded bg-black/20 px-1 py-0.5 font-mono text-[10px] font-black leading-none text-[var(--zark-text)] tabular-nums">
+                        {hideScoreUnit ? total : `${total} ${t.ux.scoreShortLabel}`}
                       </span>
-                    )}
-                    <span className="rounded-lg bg-black/20 px-1.5 py-0.5 font-mono text-xs font-black text-[var(--zark-text)] tabular-nums sm:text-sm">
-                      {total} {t.ux.scoreShortLabel}
-                    </span>
+                    </div>
                   </div>
-                </div>
+                ) : (
+                  <div
+                    data-skyjo-panel-header={pid}
+                    className="flex shrink-0 flex-wrap items-center justify-between gap-1 px-0.5"
+                  >
+                    <div className="flex min-w-0 items-center gap-1.5">
+                      {player && (
+                        <span
+                          className={`flex shrink-0 items-center justify-center rounded-lg border border-white/70 ${
+                            compact ? 'h-5 w-5' : 'h-7 w-7'
+                          }`}
+                          style={{ backgroundColor: accent.hex }}
+                        >
+                          <PlayerAvatarIcon
+                            avatarId={player.avatarId}
+                            className={compact ? 'h-3 w-3' : 'h-4 w-4'}
+                          />
+                        </span>
+                      )}
+                      <span className="truncate font-display text-xs font-bold text-[var(--zark-text)] sm:text-sm">
+                        {getPlayerLabel(pid)}
+                      </span>
+                      {skyjo.phase === 'setup' && (
+                        <span className="rounded-lg bg-black/15 px-1.5 py-0.5 font-mono text-[10px] font-black text-[var(--zark-text)] tabular-nums">
+                          {faceUpCount}/2
+                        </span>
+                      )}
+                      {isHolding && skyjo.heldCard && (
+                        <span className="inline-flex items-center gap-1 rounded-lg border border-[var(--zark-accent)] bg-[var(--zark-accent-soft)] px-1.5 py-0.5 text-[10px] font-extrabold text-[var(--zark-text)]">
+                          {skyjo.heldCard.value !== null ? skyjo.heldCard.value : '?'} ·{' '}
+                          {t.skyjo.holdingBadge}
+                        </span>
+                      )}
+                      {isEnder && (
+                        <span className="inline-flex items-center gap-1 rounded-lg bg-[var(--zark-accent-soft)] px-1.5 py-0.5 text-[10px] font-extrabold text-[var(--zark-text)]">
+                          <Flag className="h-3 w-3 text-[var(--zark-accent)]" aria-hidden="true" />
+                          {t.skyjo.roundEnderBadge}
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="flex items-center gap-1">
+                      {clearedCols > 0 && (
+                        <span className="rounded-lg border border-[var(--zark-border)] bg-[var(--zark-panel-solid)] px-1.5 py-0.5 font-mono text-[10px] font-black text-[var(--zark-secondary)] tabular-nums">
+                          ×{clearedCols}
+                        </span>
+                      )}
+                      <span className="rounded-lg bg-black/20 px-1.5 py-0.5 font-mono text-xs font-black text-[var(--zark-text)] tabular-nums sm:text-sm">
+                        {total} {t.ux.scoreShortLabel}
+                      </span>
+                    </div>
+                  </div>
+                )}
 
                 <div className="skyjo-grid-stage flex min-h-0 flex-1 items-center justify-center">
                   <div
+                    data-skyjo-opponent-grid={pid}
                     className={`grid grid-cols-4 grid-rows-3 ${
-                      compact ? 'skyjo-grid-box-compact gap-1' : 'skyjo-grid-box gap-1.5 sm:gap-2'
+                      isTightSplit
+                        ? displayedPlayerIds.length >= 3
+                          ? 'skyjo-grid-box-compact gap-[2px]'
+                          : 'skyjo-grid-box-compact gap-[3px]'
+                        : compact
+                          ? 'skyjo-grid-box-compact gap-1'
+                          : 'skyjo-grid-box gap-1.5 sm:gap-2'
                     }`}
                   >
                     {grid.map((slot, idx) => (
@@ -330,7 +417,7 @@ export function SkyjoBoardSurface({
                         value={slot ? slot.value : null}
                         faceUp={Boolean(slot?.faceUp)}
                         cleared={slot === null}
-                        size="fill-board"
+                        size={useMiniCards ? 'fill-board-mini' : 'fill-board'}
                       />
                     ))}
                   </div>

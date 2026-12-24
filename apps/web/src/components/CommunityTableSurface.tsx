@@ -17,6 +17,7 @@ import {
   Dices,
   QrCode,
   RefreshCw,
+  RotateCcw,
   RotateCw,
   Settings2,
   Sparkles,
@@ -25,6 +26,7 @@ import {
   X,
 } from 'lucide-react';
 import {
+  getEffectivePackZones,
   getGamePack,
   getSeatAccent,
   type DeckPreset,
@@ -42,6 +44,7 @@ import { useSound } from '../hooks/useSound';
 import { useI18n } from '../i18n';
 import { ConfettiBurst } from './ConfettiBurst';
 import { DiceTrayWidget } from './DiceTrayWidget';
+import { TEAM_BADGE_STYLES } from './tabletop/teamStyles';
 import { PlayingCard } from './PlayingCard';
 import { PlayerAvatarIcon } from './art/PlayerAvatarIcon';
 import { PokerChipSvg } from './art/PokerChipSvg';
@@ -1012,20 +1015,34 @@ export function CommunityTableSurface({
               compact ? 'gap-[4px]' : compactCenterToolbarChrome ? 'gap-[6px]' : 'gap-2'
             }`}
           >
-            {activePack.modules.holdemBoard && (
-              <button
-                type="button"
-                disabled={tabletop?.holdemStage === 'river'}
-                onClick={() => {
-                  play('card');
-                  onDealHoldemStage();
-                }}
-                className={`${tbPrimaryBtnCls} btn-tactile-emerald disabled:opacity-40`}
-              >
-                <Sparkles className={tbIconCls} aria-hidden="true" />
-                <span>{holdemStageLabel}</span>
-              </button>
-            )}
+            {activePack.modules.holdemBoard &&
+              (tabletop?.potAwardedWinnerId ? (
+                <button
+                  type="button"
+                  data-holdem-table-new-round="true"
+                  onClick={() => {
+                    play('card');
+                    onNewRound();
+                  }}
+                  className={`${tbPrimaryBtnCls} btn-tactile-gold`}
+                >
+                  <RotateCcw className={tbIconCls} aria-hidden="true" />
+                  <span>{t.assisted.newRound}</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  disabled={tabletop?.holdemStage === 'river'}
+                  onClick={() => {
+                    play('card');
+                    onDealHoldemStage();
+                  }}
+                  className={`${tbPrimaryBtnCls} btn-tactile-emerald disabled:opacity-40`}
+                >
+                  <Sparkles className={tbIconCls} aria-hidden="true" />
+                  <span>{holdemStageLabel}</span>
+                </button>
+              ))}
 
             {activePack.modules.chipsPot && (
               <button
@@ -1280,21 +1297,44 @@ export function CommunityTableSurface({
           onPointerDown={() => setSelectedCardId(null)}
           className="relative isolate z-0 min-h-0 flex-1 touch-none select-none overflow-visible"
         >
-          {/* Declarative Gold-Trimmed Felt Mat Zones */}
-          {activePack.zones.map((zone) => {
+          {/* Declarative Gold-Trimmed Felt Mat Zones + Per-Player Edge Meld Zones */}
+          {getEffectivePackZones(activePack, seatedPlayers).map((zone) => {
             const isPot = zone.kind === 'pot';
+            const isPlayerMeld = Boolean(zone.ownerPlayerId);
             const isTargeted = activeAims.some((a) => a.ready && a.zoneId === zone.id);
+            const ownerAccent = isPlayerMeld
+              ? getSeatAccent(zone.ownerAccentId ?? 'sky')
+              : null;
+            const ownerTeam =
+              isPlayerMeld && zone.ownerPlayerId
+                ? (tabletop?.teams[zone.ownerPlayerId] ?? null)
+                : null;
+            const ownerTeamStyle = ownerTeam ? TEAM_BADGE_STYLES[ownerTeam] : null;
+            const cardsInZoneCount = isPlayerMeld
+              ? visibleCards.filter(
+                  (c) =>
+                    Math.abs(c.x - zone.x) <= zone.w / 2 &&
+                    Math.abs(c.y - zone.y) <= zone.h / 2,
+                ).length
+              : 0;
             return (
               <div
                 key={zone.id}
-                className={`pointer-events-none absolute flex flex-col items-center rounded-2xl border-2 border-dashed transition-all duration-100 ${
+                data-zone-id={zone.id}
+                data-player-meld-zone={zone.ownerPlayerId}
+                data-meld-edge={zone.ownerEdge}
+                className={`pointer-events-none absolute flex flex-col rounded-2xl border-2 border-dashed transition-all duration-100 ${
                   isTargeted
-                    ? 'justify-start border-amber-300 bg-amber-300/20 pt-1.5 shadow-[0_0_24px_rgba(251,191,36,0.35)]'
+                    ? `${isPlayerMeld ? 'items-start justify-start p-1' : 'items-center justify-start pt-1.5'} border-amber-300 bg-amber-300/20 shadow-[0_0_24px_rgba(251,191,36,0.35)]`
                     : isPot
-                      ? 'justify-center border-amber-300/75 bg-amber-400/15 shadow-[inset_0_0_24px_rgba(251,191,36,0.2)]'
-                      : zone.kind === 'trump' || zone.kind === 'blind'
-                        ? 'justify-start border-amber-200/50 bg-black/15 pt-1.5'
-                        : 'justify-start border-white/25 bg-black/15 pt-1.5'
+                      ? 'items-center justify-center border-amber-300/75 bg-amber-400/15 shadow-[inset_0_0_24px_rgba(251,191,36,0.2)]'
+                      : isPlayerMeld
+                        ? compact
+                          ? 'items-start justify-start p-0.5'
+                          : 'items-start justify-start p-1.5'
+                        : zone.kind === 'trump' || zone.kind === 'blind'
+                          ? 'items-center justify-start border-amber-200/50 bg-black/15 pt-1.5'
+                          : 'items-center justify-start border-white/25 bg-black/15 pt-1.5'
                 }`}
                 style={{
                   left: `${zone.x * 100}%`,
@@ -1302,6 +1342,12 @@ export function CommunityTableSurface({
                   width: `${zone.w * 100}%`,
                   height: `${zone.h * 100}%`,
                   transform: 'translate(-50%, -50%)',
+                  ...(ownerAccent && !isTargeted
+                    ? {
+                        borderColor: `${ownerAccent.hex}aa`,
+                        backgroundColor: `${ownerAccent.hex}18`,
+                      }
+                    : {}),
                 }}
               >
                 {isPot ? (
@@ -1335,6 +1381,40 @@ export function CommunityTableSurface({
                       </div>
                     )}
                   </div>
+                ) : isPlayerMeld && ownerAccent ? (
+                  <span
+                    className={`inline-flex max-w-full items-center gap-1 rounded-md px-1.5 py-0.5 font-display font-bold leading-none ${
+                      compact ? 'text-[9px]' : 'text-[11px]'
+                    } ${
+                      isTargeted ? 'bg-amber-300 text-[#1f1408]' : 'bg-black/45 text-white'
+                    }`}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="h-2 w-2 shrink-0 rounded-full border border-white/70"
+                      style={{ backgroundColor: ownerAccent.hex }}
+                    />
+                    <span className="min-w-0 truncate">
+                      {zone.ownerName ?? t.zones.melds}
+                      {!compact ? ` · ${t.zones.melds}` : ''}
+                    </span>
+                    {ownerTeam && ownerTeamStyle && (
+                      <span
+                        className="shrink-0 rounded px-1 py-0.5 font-mono text-[9px] font-black leading-none"
+                        style={{
+                          backgroundColor: ownerTeamStyle.bg,
+                          color: ownerTeamStyle.text,
+                        }}
+                      >
+                        {ownerTeam}
+                      </span>
+                    )}
+                    {cardsInZoneCount > 0 && (
+                      <span className="shrink-0 rounded bg-white/20 px-1 py-0.5 font-mono text-[9px] font-black leading-none tabular-nums">
+                        {cardsInZoneCount}
+                      </span>
+                    )}
+                  </span>
                 ) : (
                   <span
                     className={`font-display rounded-md px-2 py-0.5 text-xs font-bold uppercase tracking-widest ${
@@ -1486,8 +1566,49 @@ export function CommunityTableSurface({
             </div>
           )}
 
-          {/* Top-Center Slot: Floating Turn Spotlight Pill OR 0-Player QR Guidance Chip */}
-          {(!zenMode || passiveTv) && !hideTurnSpotlight && hasSeatedPlayers && turnPlayer && turnAccent && (
+          {/* Top-Center Slot: Hold'em Winner Banner OR Floating Turn Spotlight Pill */}
+          {activePack.modules.holdemBoard && tabletop?.potAwardedWinnerId && (() => {
+            const winner = seatedPlayers.find((p) => p.id === tabletop.potAwardedWinnerId) ?? null;
+            return (
+              <div
+                data-holdem-winner-banner="true"
+                aria-live="polite"
+                className="absolute left-1/2 top-2 z-30 flex max-w-[calc(100%-16px)] -translate-x-1/2 flex-wrap items-center justify-center gap-2 rounded-2xl border-2 border-[var(--zark-accent)] bg-[var(--zark-panel-solid)] px-3.5 py-2 shadow-2xl"
+              >
+                <div className="flex items-center gap-1.5 text-sm font-extrabold text-[var(--zark-text)] sm:text-base">
+                  <Trophy
+                    className="h-5 w-5 shrink-0 text-[var(--zark-accent)]"
+                    aria-hidden="true"
+                  />
+                  <span className="truncate">
+                    {winner ? `${winner.name} ` : ''}
+                    {t.assisted.winsRound}
+                  </span>
+                </div>
+                {!passiveTv && (
+                  <button
+                    type="button"
+                    data-holdem-felt-new-round="true"
+                    onClick={() => {
+                      play('card');
+                      onNewRound();
+                    }}
+                    className="btn-tactile btn-tactile-gold inline-flex min-h-[48px] min-w-[48px] items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-extrabold sm:text-sm"
+                  >
+                    <RotateCcw className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span>{t.assisted.newRound}</span>
+                  </button>
+                )}
+              </div>
+            );
+          })()}
+
+          {(!zenMode || passiveTv) &&
+            !(activePack.modules.holdemBoard && tabletop?.potAwardedWinnerId) &&
+            !hideTurnSpotlight &&
+            hasSeatedPlayers &&
+            turnPlayer &&
+            turnAccent && (
             <div
               data-turn-spotlight="true"
               data-turn-pulse={spotlightPulse ? 'true' : undefined}

@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   GAME_PACKS,
+  buildPlayerMeldZones,
   getCanastaCardPoints,
   getGamePack,
+  getPlayerMeldZoneId,
   summarizeCanastaSelection,
 } from '@zark/shared';
 import { initDatabase } from '../src/db.js';
@@ -278,6 +280,133 @@ describe('Zark Milestone 3 — Game Packs, Custom Decks, Poker Chips, Trick Swee
     }
   });
 
+  it('supports Holdem checkTurn, auto-advancing betChips, zero-trust foldHand muck, 3-player skip, 2-player auto pot award, and round resets', () => {
+    const db = initDatabase(':memory:');
+    try {
+      const manager = new RoomManager(db);
+      const created = manager.createRoom('t1', { role: 'table' });
+      if (!created.ok) throw new Error('create failed');
+      const code = created.room.code;
+
+      const p1 = manager.joinRoom('p1', { code, role: 'player', playerName: 'Anna' });
+      const p2 = manager.joinRoom('p2', { code, role: 'player', playerName: 'Ben' });
+      const p3 = manager.joinRoom('p3', { code, role: 'player', playerName: 'Clara' });
+      if (!p1.ok || !p1.playerId || !p2.ok || !p2.playerId || !p3.ok || !p3.playerId) {
+        throw new Error('join failed');
+      }
+
+      const launched = manager.launchGame('t1', 'texas-holdem');
+      if (!launched.ok) throw new Error('launch failed');
+      const roomAfterJoin = launched.room;
+      const edgeRank = { south: 0, west: 1, north: 2, east: 3 } as const;
+      const byId = new Map([
+        [p1.playerId, 'p1'],
+        [p2.playerId, 'p2'],
+        [p3.playerId, 'p3'],
+      ]);
+      const seated = roomAfterJoin.players
+        .filter((p) => p.seat !== null)
+        .sort((a, b) => edgeRank[a.seat!.edge] - edgeRank[b.seat!.edge] || a.seat!.slot - b.seat!.slot);
+      expect(seated).toHaveLength(3);
+      const [s0, s1, s2] = seated as [(typeof seated)[0], (typeof seated)[0], (typeof seated)[0]];
+      const sock0 = byId.get(s0.id)!;
+      const sock1 = byId.get(s1.id)!;
+      const sock2 = byId.get(s2.id)!;
+
+      let state = manager.getTabletopStateForClient(code, 'table')!;
+      expect(state.turnPlayerId).toBe(s0.id);
+      expect(state.foldedPlayerIds).toEqual([]);
+      expect(state.checkedPlayerIds).toEqual([]);
+      expect(state.potAwardedWinnerId).toBeNull();
+
+      // Seat 0 checks -> auto-advances clockwise to Seat 1 and records Seat 0 in checkedPlayerIds
+      expect(manager.checkTurn(sock0).result).toEqual({ ok: true });
+      state = manager.getTabletopStateForClient(code, 'table')!;
+      expect(state.turnPlayerId).toBe(s1.id);
+      expect(state.checkedPlayerIds).toContain(s0.id);
+
+      // Seat 1 raises to 50 -> checkedPlayerIds resets to [s1], turn auto-advances clockwise to Seat 2
+      expect(manager.betChips(sock1, 50).result).toEqual({ ok: true });
+      state = manager.getTabletopStateForClient(code, 'table')!;
+      expect(state.pot).toBe(50);
+      expect(state.checkedPlayerIds).toEqual([s1.id]);
+      expect(state.turnPlayerId).toBe(s2.id);
+
+      // Seat 2 cannot check while facing a 50 bet
+      expect(manager.checkTurn(sock2).result).toEqual({ ok: false, error: 'INVALID_MOVE' });
+
+      // Seat 2 folds -> zero-trust muck (0 hand cards, NOT in communityCards for any viewer), turn wraps to Seat 0
+      const s2BeforeFoldIds = manager
+        .getTabletopStateForClient(code, 'player', s2.id)!
+        .myHand.map((c) => c.id);
+      expect(s2BeforeFoldIds).toHaveLength(2);
+      expect(manager.foldHand(sock2).result).toEqual({ ok: true });
+
+      const tableAfterFold = manager.getTabletopStateForClient(code, 'table')!;
+      const s0AfterFold = manager.getTabletopStateForClient(code, 'player', s0.id)!;
+      const s2AfterFold = manager.getTabletopStateForClient(code, 'player', s2.id)!;
+      expect(tableAfterFold.foldedPlayerIds).toEqual([s2.id]);
+      expect(s2AfterFold.myHand).toHaveLength(0);
+      expect(tableAfterFold.handCounts[s2.id] ?? 0).toBe(0);
+      expect(
+        tableAfterFold.communityCards.some((c) => s2BeforeFoldIds.includes(c.id)),
+      ).toBe(false);
+      expect(
+        s0AfterFold.communityCards.some((c) => s2BeforeFoldIds.includes(c.id)),
+      ).toBe(false);
+      expect(tableAfterFold.turnPlayerId).toBe(s0.id);
+      expect(tableAfterFold.potAwardedWinnerId).toBeNull();
+
+      // Folded player cannot bet or check
+      expect(manager.betChips(sock2, 50).result).toEqual({ ok: false, error: 'INVALID_MOVE' });
+      expect(manager.checkTurn(sock2).result).toEqual({ ok: false, error: 'INVALID_MOVE' });
+
+      // Advance turn skips folded Seat 2
+      expect(manager.advanceTurn('t1').result).toEqual({ ok: true });
+      state = manager.getTabletopStateForClient(code, 'table')!;
+      expect(state.turnPlayerId).toBe(s1.id);
+      expect(manager.advanceTurn('t1').result).toEqual({ ok: true });
+      state = manager.getTabletopStateForClient(code, 'table')!;
+      expect(state.turnPlayerId).toBe(s0.id);
+
+      // Seat 0 calls 50 -> pot 100, turn auto-advances to Seat 1; Deal Flop resets bets & checkedPlayerIds
+      expect(manager.betChips(sock0, 50).result).toEqual({ ok: true });
+      state = manager.getTabletopStateForClient(code, 'table')!;
+      expect(state.pot).toBe(100);
+      expect(state.turnPlayerId).toBe(s1.id);
+      expect(state.checkedPlayerIds).toEqual(expect.arrayContaining([s0.id, s1.id]));
+
+      expect(manager.dealHoldemStage('t1').result).toEqual({ ok: true });
+      state = manager.getTabletopStateForClient(code, 'table')!;
+      expect(state.holdemStage).toBe('flop');
+      expect(state.checkedPlayerIds).toEqual([]);
+      expect(state.potAwardedWinnerId).toBeNull();
+      expect(state.turnPlayerId).toBe(s0.id);
+
+      // Seat 0 folds on Flop -> only Seat 1 remains, pot (100) auto-awarded to Seat 1 & potAwardedWinnerId set
+      expect(manager.foldHand(sock0).result).toEqual({ ok: true });
+      state = manager.getTabletopStateForClient(code, 'table')!;
+      expect(state.pot).toBe(0);
+      expect(state.chips[s1.id]).toBe(1050);
+      expect(state.chips[s0.id]).toBe(950);
+      expect(state.potAwardedWinnerId).toBe(s1.id);
+
+      // New Round clears folded, checked, and potAwardedWinnerId and re-deals fresh hole cards
+      expect(manager.newRound('t1').result).toEqual({ ok: true });
+      state = manager.getTabletopStateForClient(code, 'table')!;
+      expect(state.roundNumber).toBe(2);
+      expect(state.holdemStage).toBe('preflop');
+      expect(state.foldedPlayerIds).toEqual([]);
+      expect(state.checkedPlayerIds).toEqual([]);
+      expect(state.potAwardedWinnerId).toBeNull();
+      expect(manager.getTabletopStateForClient(code, 'player', p1.playerId)!.myHand).toHaveLength(2);
+      expect(manager.getTabletopStateForClient(code, 'player', p2.playerId)!.myHand).toHaveLength(2);
+      expect(manager.getTabletopStateForClient(code, 'player', p3.playerId)!.myHand).toHaveLength(2);
+    } finally {
+      db.close();
+    }
+  });
+
   it('runs custom trick-bids round with Trump preservation during Trick Sweeper and exact auto-scoring into Round 2', () => {
     const db = initDatabase(':memory:');
     try {
@@ -452,13 +581,13 @@ describe('Zark Milestone 3 — Game Packs, Custom Decks, Poker Chips, Trick Swee
       expect(mauDiscard[0]!.x).toBe(0.66);
       expect(mauDiscard[0]!.y).toBe(0.5);
 
-      // 4. Canasta starter discard lands at x = 0.66, y = 0.36
+      // 4. Canasta starter discard lands at x = 0.58, y = 0.5 (centered)
       manager.launchGame('t1', 'canasta');
       const canastaState = manager.getTabletopStateForClient(code, 'table')!;
       const canastaDiscard = canastaState.communityCards.filter((c) => c.faceUp);
       expect(canastaDiscard).toHaveLength(1);
-      expect(canastaDiscard[0]!.x).toBe(0.66);
-      expect(canastaDiscard[0]!.y).toBe(0.36);
+      expect(canastaDiscard[0]!.x).toBe(0.58);
+      expect(canastaDiscard[0]!.y).toBe(0.5);
 
       // 5. Custom trick-trump card lands at x = 0.83, y = 0.36 and survives claimTrick()
       manager.launchGame('t1', 'custom:trick-trump');
@@ -548,23 +677,48 @@ describe('Zark Milestone 3 — Game Packs, Custom Decks, Poker Chips, Trick Swee
       expect(table.communityCards).toHaveLength(108 - 30);
       expect(table.communityCards.filter((c) => c.faceUp)).toHaveLength(1);
 
-      // 1-card send lands in discard; 3-card send lands in open melds
+      // 1-card send lands in central discard; 3-card sends land in each player's own edge meld zone
       const p1Hand = manager.getTabletopStateForClient(code, 'player', p1.playerId)!.myHand;
+      const p2Hand = manager.getTabletopStateForClient(code, 'player', p2.playerId)!.myHand;
       const discardCardId = p1Hand[0]!.id;
-      const meldIds = p1Hand.slice(1, 4).map((c) => c.id);
+      const p1MeldIds = p1Hand.slice(1, 4).map((c) => c.id);
+      const p1Meld2Ids = p1Hand.slice(4, 7).map((c) => c.id);
+      const p2MeldIds = p2Hand.slice(0, 3).map((c) => c.id);
       expect(manager.sendToCommunity('p1', [discardCardId]).result.ok).toBe(true);
-      expect(manager.sendToCommunity('p1', meldIds).result.ok).toBe(true);
+      expect(manager.sendToCommunity('p1', p1MeldIds).result.ok).toBe(true);
+      expect(manager.sendToCommunity('p1', p1Meld2Ids).result.ok).toBe(true);
+      expect(manager.sendToCommunity('p2', p2MeldIds).result.ok).toBe(true);
 
       table = manager.getTabletopStateForClient(code, 'table')!;
       const canastaPack = getGamePack('canasta');
-      const meldsZone = canastaPack.zones.find((z) => z.kind === 'melds')!;
       const discardZone = canastaPack.zones.find((z) => z.kind === 'discard')!;
+      const meldZones = buildPlayerMeldZones([
+        { id: p1.playerId, seat: { edge: 'south', slot: 0 }, name: 'Oma', accentId: 'amber' },
+        { id: p2.playerId, seat: { edge: 'north', slot: 0 }, name: 'Leo', accentId: 'sky' },
+      ]);
+      const p1Zone = meldZones.find((z) => z.id === getPlayerMeldZoneId(p1.playerId))!;
+      const p2Zone = meldZones.find((z) => z.id === getPlayerMeldZoneId(p2.playerId))!;
       const placedDiscard = table.communityCards.find((c) => c.id === discardCardId)!;
+      expect(Math.abs(placedDiscard.x - discardZone.x)).toBeLessThanOrEqual(discardZone.w / 2 + 0.03);
       expect(Math.abs(placedDiscard.y - discardZone.y)).toBeLessThanOrEqual(discardZone.h / 2 + 0.015);
-      for (const id of meldIds) {
+      for (const id of [...p1MeldIds, ...p1Meld2Ids]) {
         const card = table.communityCards.find((c) => c.id === id)!;
-        expect(Math.abs(card.y - meldsZone.y)).toBeLessThanOrEqual(meldsZone.h / 2 + 0.05);
+        expect(Math.abs(card.x - p1Zone.x)).toBeLessThanOrEqual(p1Zone.w / 2 + 0.01);
+        expect(Math.abs(card.y - p1Zone.y)).toBeLessThanOrEqual(p1Zone.h / 2 + 0.01);
       }
+      for (const id of p2MeldIds) {
+        const card = table.communityCards.find((c) => c.id === id)!;
+        expect(Math.abs(card.x - p2Zone.x)).toBeLessThanOrEqual(p2Zone.w / 2 + 0.01);
+        expect(Math.abs(card.y - p2Zone.y)).toBeLessThanOrEqual(p2Zone.h / 2 + 0.01);
+      }
+      // P1 and P2 melds live in opposite halves of the table
+      const p1AvgY =
+        p1MeldIds.reduce((s, id) => s + table.communityCards.find((c) => c.id === id)!.y, 0) /
+        p1MeldIds.length;
+      const p2AvgY =
+        p2MeldIds.reduce((s, id) => s + table.communityCards.find((c) => c.id === id)!.y, 0) /
+        p2MeldIds.length;
+      expect(Math.abs(p1AvgY - p2AvgY)).toBeGreaterThan(0.45);
 
       // Unseated spectator receives SEAT_REQUIRED on pullDiscardPile
       const spec = manager.joinRoom('spec', { code, role: 'player', playerName: 'Guest' });
@@ -572,12 +726,12 @@ describe('Zark Milestone 3 — Game Packs, Custom Decks, Poker Chips, Trick Swee
       manager.leaveSeat('spec');
       expect(manager.pullDiscardPile('spec').result).toEqual({ ok: false, error: 'SEAT_REQUIRED' });
 
-      // Seated player pulls ONLY discard pile (starter + 1 discarded = 2 cards); open melds stay untouched!
+      // Seated player pulls ONLY discard pile (starter + 1 discarded = 2 cards); all open melds stay untouched!
       expect(manager.pullDiscardPile('p2').result.ok).toBe(true);
       table = manager.getTabletopStateForClient(code, 'table')!;
-      expect(table.handCounts[p2.playerId]).toBe(17);
-      expect(table.communityCards.filter((c) => c.faceUp)).toHaveLength(3);
-      for (const id of meldIds) {
+      expect(table.handCounts[p2.playerId]).toBe(14);
+      expect(table.communityCards.filter((c) => c.faceUp)).toHaveLength(9);
+      for (const id of [...p1MeldIds, ...p1Meld2Ids, ...p2MeldIds]) {
         expect(table.communityCards.some((c) => c.id === id)).toBe(true);
       }
 
@@ -616,6 +770,45 @@ describe('Zark Milestone 3 — Game Packs, Custom Decks, Poker Chips, Trick Swee
       expect(table.handCounts[p4.playerId]).toBe(11);
     } finally {
       db.close();
+    }
+  });
+
+  it('builds non-overlapping per-player edge meld zones for 2, 4, and 6 seated players', () => {
+    const canasta = getGamePack('canasta');
+    const scenarios = [
+      [
+        { id: 'p1', seat: { edge: 'south' as const, slot: 0 }, name: 'P1' },
+        { id: 'p2', seat: { edge: 'north' as const, slot: 0 }, name: 'P2' },
+      ],
+      [
+        { id: 'p1', seat: { edge: 'south' as const, slot: 0 }, name: 'P1' },
+        { id: 'p2', seat: { edge: 'north' as const, slot: 0 }, name: 'P2' },
+        { id: 'p3', seat: { edge: 'west' as const, slot: 0 }, name: 'P3' },
+        { id: 'p4', seat: { edge: 'east' as const, slot: 0 }, name: 'P4' },
+      ],
+      [
+        { id: 'p1', seat: { edge: 'south' as const, slot: 0 }, name: 'P1' },
+        { id: 'p2', seat: { edge: 'south' as const, slot: 1 }, name: 'P2' },
+        { id: 'p3', seat: { edge: 'north' as const, slot: 0 }, name: 'P3' },
+        { id: 'p4', seat: { edge: 'north' as const, slot: 1 }, name: 'P4' },
+        { id: 'p5', seat: { edge: 'west' as const, slot: 0 }, name: 'P5' },
+        { id: 'p6', seat: { edge: 'east' as const, slot: 0 }, name: 'P6' },
+      ],
+    ];
+
+    for (const players of scenarios) {
+      const meldZones = buildPlayerMeldZones(players);
+      expect(meldZones).toHaveLength(players.length);
+      const allZones = [...canasta.zones, ...meldZones];
+      for (let i = 0; i < allZones.length; i++) {
+        for (let j = i + 1; j < allZones.length; j++) {
+          const a = allZones[i]!;
+          const b = allZones[j]!;
+          const overlapX = Math.min(a.x + a.w / 2, b.x + b.w / 2) - Math.max(a.x - a.w / 2, b.x - b.w / 2);
+          const overlapY = Math.min(a.y + a.h / 2, b.y + b.h / 2) - Math.max(a.y - a.h / 2, b.y - b.h / 2);
+          expect(overlapX > 0.001 && overlapY > 0.001).toBe(false);
+        }
+      }
     }
   });
 });

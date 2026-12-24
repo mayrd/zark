@@ -53,6 +53,9 @@ export interface PersistedTabletopState {
   pot?: number;
   playerBets?: Record<string, number>;
   holdemStage?: HoldemStage;
+  foldedPlayerIds?: string[];
+  checkedPlayerIds?: string[];
+  potAwardedWinnerId?: string | null;
   tricks?: Record<string, number>;
   bids?: Record<string, number | null>;
   scores?: Record<string, number>;
@@ -80,6 +83,9 @@ export interface TabletopProjectionInput {
   pot: number;
   playerBets: Record<string, number>;
   holdemStage: HoldemStage;
+  foldedPlayerIds: string[];
+  checkedPlayerIds: string[];
+  potAwardedWinnerId: string | null;
   tricks: Record<string, number>;
   bids: Record<string, number | null>;
   scores: Record<string, number>;
@@ -166,6 +172,9 @@ export function projectTabletopForClient(
     pot: state.pot,
     playerBets: { ...state.playerBets },
     holdemStage: state.holdemStage,
+    foldedPlayerIds: [...state.foldedPlayerIds],
+    checkedPlayerIds: [...state.checkedPlayerIds],
+    potAwardedWinnerId: state.potAwardedWinnerId,
     tricks: { ...state.tricks },
     bids: { ...state.bids },
     scores: { ...state.scores },
@@ -197,6 +206,9 @@ export interface TabletopSerializeInput {
   pot: number;
   playerBets: Record<string, number>;
   holdemStage: HoldemStage;
+  foldedPlayerIds: string[];
+  checkedPlayerIds: string[];
+  potAwardedWinnerId: string | null;
   tricks: Record<string, number>;
   bids: Record<string, number | null>;
   scores: Record<string, number>;
@@ -225,6 +237,9 @@ export function serializeTabletopState(state: TabletopSerializeInput): Persisted
     pot: state.pot,
     playerBets: { ...state.playerBets },
     holdemStage: state.holdemStage,
+    foldedPlayerIds: [...state.foldedPlayerIds],
+    checkedPlayerIds: [...state.checkedPlayerIds],
+    potAwardedWinnerId: state.potAwardedWinnerId,
     tricks: { ...state.tricks },
     bids: { ...state.bids },
     scores: { ...state.scores },

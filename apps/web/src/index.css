@@ -501,6 +501,16 @@
   line-height: 1;
 }
 
+.skyjo-card-fill-mini-main {
+  font-size: clamp(0.55rem, 54cqh, 1.5rem);
+  line-height: 1;
+}
+
+.skyjo-card-back-star {
+  font-size: clamp(0.42rem, 42cqh, 1rem);
+  line-height: 1;
+}
+
 @container (max-height: 68px) {
   .skyjo-card-fill-corner {
     display: none;

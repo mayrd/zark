@@ -279,6 +279,8 @@ export interface ClientToServerEvents {
     payload: BetChipsPayload,
     ack?: (response: TabletopActionResponse) => void,
   ) => void;
+  'tabletop:fold_hand': (ack?: (response: TabletopActionResponse) => void) => void;
+  'tabletop:check_turn': (ack?: (response: TabletopActionResponse) => void) => void;
   'tabletop:award_pot': (
     payload: AwardPotPayload,
     ack?: (response: TabletopActionResponse) => void,

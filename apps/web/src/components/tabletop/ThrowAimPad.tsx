@@ -62,7 +62,9 @@ export function ThrowAimPad({
 
   const targetText = ready
     ? aim.zone
-      ? `${t.ux.aimDropOn}: ${t.zones[aim.zone.kind]}`
+      ? aim.zone.ownerName
+        ? `${t.ux.aimDropOn}: ${aim.zone.ownerName} · ${t.zones[aim.zone.kind]}`
+        : `${t.ux.aimDropOn}: ${t.zones[aim.zone.kind]}`
       : t.ux.aimDropTable
     : t.ux.aimPullDownCancel;
 
@@ -113,10 +115,12 @@ export function ThrowAimPad({
         >
           <div className="absolute inset-1.5 rounded-lg border border-dashed border-[var(--zark-felt-ring)]" />
 
-          {/* Pack Zones */}
+          {/* Pack Zones (including per-player edge meld zones) */}
           {zones.map((zone) => {
             const isHovered = ready && aim.zone?.id === zone.id;
             const isPot = zone.kind === 'pot';
+            const isPlayerMeld = Boolean(zone.ownerPlayerId);
+            const ownerAccent = isPlayerMeld ? getSeatAccent(zone.ownerAccentId ?? 'sky') : null;
             return (
               <div
                 key={zone.id}
@@ -125,7 +129,9 @@ export function ThrowAimPad({
                     ? 'border-2 border-amber-300 bg-amber-300/25 shadow-[0_0_16px_rgba(251,191,36,0.45)]'
                     : isPot
                       ? 'items-center border-amber-300/60 bg-amber-400/10'
-                      : 'border-white/30 bg-black/20'
+                      : isPlayerMeld
+                        ? 'justify-start px-0.5'
+                        : 'border-white/30 bg-black/20'
                 }`}
                 style={{
                   left: `${zone.x * 100}%`,
@@ -133,16 +139,22 @@ export function ThrowAimPad({
                   width: `${zone.w * 100}%`,
                   height: `${zone.h * 100}%`,
                   transform: 'translate(-50%, -50%)',
+                  ...(ownerAccent && !isHovered
+                    ? {
+                        borderColor: `${ownerAccent.hex}aa`,
+                        backgroundColor: `${ownerAccent.hex}1c`,
+                      }
+                    : {}),
                 }}
               >
                 <span
                   className={`max-w-full truncate rounded px-0.5 py-[1px] text-[8px] font-extrabold uppercase tracking-tight ${
                     isHovered
                       ? 'bg-amber-300 text-[#1f1408]'
-                      : 'bg-black/40 text-white/90'
+                      : 'bg-black/45 text-white/95'
                   }`}
                 >
-                  {t.zones[zone.kind]}
+                  {isPlayerMeld && zone.ownerName ? zone.ownerName : t.zones[zone.kind]}
                 </span>
               </div>
             );

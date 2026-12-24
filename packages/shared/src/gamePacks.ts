@@ -1,4 +1,4 @@
-import type { SupportedLocale } from './room.js';
+import type { SeatPosition, SupportedLocale, TableEdge } from './room.js';
 import type { DeckPreset } from './tabletop.js';
 
 export type BuiltInGamePackId =
@@ -48,6 +48,11 @@ export interface TableZoneDef {
   w: number;
   /** Height normalized 0..1 */
   h: number;
+  /** Optional metadata for per-player edge meld zones */
+  ownerPlayerId?: string;
+  ownerName?: string;
+  ownerAccentId?: string;
+  ownerEdge?: TableEdge;
 }
 
 export interface GamePackModules {
@@ -63,6 +68,7 @@ export interface GamePackModules {
   takeDiscardPile?: boolean;
   canastaHints?: boolean;
   disablePlayerDraw?: boolean;
+  playerMelds?: boolean;
 }
 
 export interface GamePackDef {
@@ -253,9 +259,8 @@ export const GAME_PACKS: readonly GamePackDef[] = [
     initialDealCount: -2,
     flipStarterToDiscard: true,
     zones: [
-      { id: 'draw', kind: 'draw', x: 0.34, y: 0.36, w: 0.14, h: 0.3 },
-      { id: 'discard', kind: 'discard', x: 0.66, y: 0.36, w: 0.16, h: 0.3 },
-      { id: 'melds', kind: 'melds', x: 0.5, y: 0.72, w: 0.84, h: 0.38 },
+      { id: 'draw', kind: 'draw', x: 0.42, y: 0.5, w: 0.13, h: 0.26 },
+      { id: 'discard', kind: 'discard', x: 0.58, y: 0.5, w: 0.14, h: 0.26 },
     ],
     modules: {
       mode: 'cards',
@@ -264,6 +269,7 @@ export const GAME_PACKS: readonly GamePackDef[] = [
       allowTeams: true,
       takeDiscardPile: true,
       canastaHints: true,
+      playerMelds: true,
     },
   },
   {
@@ -275,15 +281,115 @@ export const GAME_PACKS: readonly GamePackDef[] = [
     durationMinutes: '∞',
     deckPreset: 'standard-52',
     initialDealCount: 0,
-    zones: [{ id: 'draw', kind: 'draw', x: 0.24, y: 0.5, w: 0.16, h: 0.36 }],
+    zones: [{ id: 'draw', kind: 'draw', x: 0.42, y: 0.5, w: 0.14, h: 0.26 }],
     modules: {
       mode: 'cards',
       turnTracker: true,
       diceTray: true,
       scoreSheet: 'standard',
+      playerMelds: true,
     },
   },
 ] as const;
+
+export interface SeatedMeldPlayer {
+  id: string;
+  seat: SeatPosition | null;
+  name?: string;
+  accentId?: string;
+}
+
+export function getPlayerMeldZoneId(playerId: string): string {
+  return `meld:${playerId}`;
+}
+
+export function buildPlayerMeldZones(players: readonly SeatedMeldPlayer[]): TableZoneDef[] {
+  const byEdge: Record<TableEdge, SeatedMeldPlayer[]> = {
+    north: [],
+    south: [],
+    west: [],
+    east: [],
+  };
+
+  for (const player of players) {
+    if (!player.seat) continue;
+    byEdge[player.seat.edge].push(player);
+  }
+
+  for (const edge of ['north', 'south', 'west', 'east'] as const) {
+    byEdge[edge].sort((a, b) => (a.seat?.slot ?? 0) - (b.seat?.slot ?? 0));
+  }
+
+  const hasWest = byEdge.west.length > 0;
+  const hasEast = byEdge.east.length > 0;
+  const zones: TableZoneDef[] = [];
+
+  const pushHorizontalEdge = (edge: 'north' | 'south', y: number) => {
+    const list = byEdge[edge];
+    if (list.length === 0) return;
+    const leftBound = hasWest ? 0.28 : 0.06;
+    const rightBound = hasEast ? 0.72 : 0.94;
+    const gap = 0.02;
+    const zoneW = Number(
+      ((rightBound - leftBound - gap * (list.length - 1)) / list.length).toFixed(4),
+    );
+    list.forEach((p, idx) => {
+      const zoneX = Number((leftBound + zoneW / 2 + idx * (zoneW + gap)).toFixed(4));
+      zones.push({
+        id: getPlayerMeldZoneId(p.id),
+        kind: 'melds',
+        x: zoneX,
+        y,
+        w: zoneW,
+        h: 0.21,
+        ownerPlayerId: p.id,
+        ownerName: p.name,
+        ownerAccentId: p.accentId,
+        ownerEdge: edge,
+      });
+    });
+  };
+
+  const pushVerticalEdge = (edge: 'west' | 'east', x: number) => {
+    const list = byEdge[edge];
+    if (list.length === 0) return;
+    const topBound = 0.08;
+    const bottomBound = 0.92;
+    const gap = 0.03;
+    const zoneH = Number(
+      ((bottomBound - topBound - gap * (list.length - 1)) / list.length).toFixed(4),
+    );
+    list.forEach((p, idx) => {
+      const zoneY = Number((topBound + zoneH / 2 + idx * (zoneH + gap)).toFixed(4));
+      zones.push({
+        id: getPlayerMeldZoneId(p.id),
+        kind: 'melds',
+        x,
+        y: zoneY,
+        w: 0.23,
+        h: zoneH,
+        ownerPlayerId: p.id,
+        ownerName: p.name,
+        ownerAccentId: p.accentId,
+        ownerEdge: edge,
+      });
+    });
+  };
+
+  pushHorizontalEdge('north', 0.165);
+  pushHorizontalEdge('south', 0.835);
+  pushVerticalEdge('west', 0.145);
+  pushVerticalEdge('east', 0.855);
+
+  return zones;
+}
+
+export function getEffectivePackZones(
+  pack: GamePackDef,
+  players: readonly SeatedMeldPlayer[],
+): TableZoneDef[] {
+  return [...pack.zones, ...(pack.modules.playerMelds ? buildPlayerMeldZones(players) : [])];
+}
 
 export function getGamePack(id: GamePackId, extraPacks?: readonly GamePackDef[]): GamePackDef {
   return (
