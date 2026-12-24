@@ -23,6 +23,7 @@ export interface HandActionBarProps {
   drawPileCount: number;
   canDrawCards?: boolean;
   isHoldemMode?: boolean;
+  isHoldemFolded?: boolean;
   myFaceDownTableCardsCount?: number;
   myFaceUpTableCardsCount?: number;
   onHoldemPlayFaceUp?: () => void;
@@ -54,6 +55,7 @@ export function HandActionBar({
   drawPileCount,
   canDrawCards = true,
   isHoldemMode = false,
+  isHoldemFolded = false,
   myFaceDownTableCardsCount = 0,
   myFaceUpTableCardsCount = 0,
   onHoldemPlayFaceUp,
@@ -105,7 +107,14 @@ export function HandActionBar({
       className="flex shrink-0 flex-nowrap items-stretch gap-[4px] rounded-b-[13px] border-t-2 border-[var(--zark-border)] bg-[var(--zark-panel-alt)]/85 px-[6px] py-[6px] sm:gap-1.5 sm:rounded-b-[21px] sm:px-3 sm:py-2 zark-landscape-tight"
     >
       {isHoldemMode ? (
-        selectedCount > 0 && !privacyShield ? (
+        isHoldemFolded ? (
+          <div
+            data-holdem-folded-hand-hint="true"
+            className="flex min-h-[56px] flex-1 items-center justify-center px-2 text-center text-xs font-bold text-[var(--zark-text-muted)]"
+          >
+            {t.assisted.foldedHandHint}
+          </div>
+        ) : selectedCount > 0 && !privacyShield ? (
           <>
             <button
               type="button"

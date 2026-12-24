@@ -756,7 +756,7 @@ export class RoomManager {
     const ctx = this.resolveRoom(socketId);
     if (!ctx) return { result: { ok: false, error: 'NOT_IN_ROOM' } };
 
-    const result = ctx.room.tabletop.dealHoldemStage();
+    const result = ctx.room.tabletop.dealHoldemStage(this.getSeatedPlayerIds(ctx.room));
     if (result.ok) {
       ctx.room.updatedAt = Date.now();
       this.persistRoom(ctx.room);
@@ -808,7 +808,64 @@ export class RoomManager {
       return { code: ctx.room.code, result: { ok: false, error: 'SEAT_REQUIRED' } };
     }
 
-    const result = ctx.room.tabletop.betChips(ctx.binding.playerId, amount, allIn);
+    const result = ctx.room.tabletop.betChips(
+      ctx.binding.playerId,
+      amount,
+      allIn,
+      this.getSeatedPlayerIds(ctx.room),
+    );
+    if (result.ok) {
+      ctx.room.updatedAt = Date.now();
+      this.persistRoom(ctx.room);
+    }
+    return { code: ctx.room.code, result };
+  }
+
+  foldHand(socketId: string): { code?: string; result: TabletopActionResponse } {
+    const ctx = this.resolveRoom(socketId);
+    if (!ctx) return { result: { ok: false, error: 'NOT_IN_ROOM' } };
+    if (!ctx.binding.playerId) {
+      return { code: ctx.room.code, result: { ok: false, error: 'PLAYER_NOT_FOUND' } };
+    }
+
+    const player = ctx.room.players.get(ctx.binding.playerId);
+    if (!player) {
+      return { code: ctx.room.code, result: { ok: false, error: 'PLAYER_NOT_FOUND' } };
+    }
+    if (player.seat === null) {
+      return { code: ctx.room.code, result: { ok: false, error: 'SEAT_REQUIRED' } };
+    }
+
+    const result = ctx.room.tabletop.foldHand(
+      ctx.binding.playerId,
+      this.getSeatedPlayerIds(ctx.room),
+    );
+    if (result.ok) {
+      ctx.room.updatedAt = Date.now();
+      this.persistRoom(ctx.room);
+    }
+    return { code: ctx.room.code, result };
+  }
+
+  checkTurn(socketId: string): { code?: string; result: TabletopActionResponse } {
+    const ctx = this.resolveRoom(socketId);
+    if (!ctx) return { result: { ok: false, error: 'NOT_IN_ROOM' } };
+    if (!ctx.binding.playerId) {
+      return { code: ctx.room.code, result: { ok: false, error: 'PLAYER_NOT_FOUND' } };
+    }
+
+    const player = ctx.room.players.get(ctx.binding.playerId);
+    if (!player) {
+      return { code: ctx.room.code, result: { ok: false, error: 'PLAYER_NOT_FOUND' } };
+    }
+    if (player.seat === null) {
+      return { code: ctx.room.code, result: { ok: false, error: 'SEAT_REQUIRED' } };
+    }
+
+    const result = ctx.room.tabletop.checkTurn(
+      ctx.binding.playerId,
+      this.getSeatedPlayerIds(ctx.room),
+    );
     if (result.ok) {
       ctx.room.updatedAt = Date.now();
       this.persistRoom(ctx.room);
@@ -1591,6 +1648,9 @@ export class RoomManager {
     const player = ctx.room.players.get(ctx.binding.playerId);
     if (!player) return { result: { ok: false, error: 'PLAYER_NOT_FOUND' } };
 
+    const seatedPlayers = Array.from(ctx.room.players.values())
+      .filter((p) => p.seat !== null)
+      .map((p) => ({ id: p.id, seat: p.seat, name: p.name, accentId: p.accentId }));
     const result = ctx.room.tabletop.sendToCommunity(
       player.id,
       player.seat?.edge ?? null,
@@ -1601,6 +1661,7 @@ export class RoomManager {
       target,
       faceUp,
       this.getSeatedPlayerIds(ctx.room),
+      seatedPlayers,
     );
     if (result.ok) {
       ctx.room.updatedAt = Date.now();

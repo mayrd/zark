@@ -678,6 +678,8 @@ export function CenterTabletopShell({
           turnPlayerId={activePack.modules.turnTracker ? tabletop?.turnPlayerId : null}
           chipsByPlayer={chipsByPlayer}
           betsByPlayer={betsByPlayer}
+          foldedPlayerIds={tabletop?.foldedPlayerIds}
+          checkedPlayerIds={tabletop?.checkedPlayerIds}
           tricksByPlayer={tricksByPlayer}
           scoresByPlayer={scoresByPlayer}
           bidsByPlayer={bidsByPlayer}

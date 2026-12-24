@@ -71,6 +71,8 @@ export interface ActiveTabletopViewProps {
   onAdvanceTurn: () => void;
   onReverseDirection: () => void;
   onBetChips: (amount: number, allIn?: boolean) => void;
+  onFoldHand: () => void;
+  onCheckTurn: () => void;
   onAwardPot: (winnerPlayerId: string) => void;
   onResetChips: () => void;
   onDealHoldemStage: () => void;
@@ -201,6 +203,8 @@ export function ActiveTabletopView({
   onAdvanceTurn,
   onReverseDirection,
   onBetChips,
+  onFoldHand,
+  onCheckTurn,
   onAwardPot,
   onResetChips,
   onDealHoldemStage,
@@ -673,10 +677,10 @@ export function ActiveTabletopView({
     const discardZone = activePack.zones.find((z) => z.kind === 'discard') ?? {
       id: 'discard',
       kind: 'discard' as const,
-      x: 0.66,
-      y: 0.36,
-      w: 0.16,
-      h: 0.3,
+      x: 0.58,
+      y: 0.5,
+      w: 0.14,
+      h: 0.26,
     };
     return tabletop.communityCards.filter(
       (c) =>
@@ -882,6 +886,8 @@ export function ActiveTabletopView({
       onAdvanceTurn={onAdvanceTurn}
       onReverseDirection={onReverseDirection}
       onBetChips={onBetChips}
+      onFoldHand={onFoldHand}
+      onCheckTurn={onCheckTurn}
       onAwardPot={onAwardPot}
       onResetChips={onResetChips}
       onDealHoldemStage={onDealHoldemStage}

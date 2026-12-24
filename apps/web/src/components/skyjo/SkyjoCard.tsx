@@ -2,7 +2,7 @@ interface SkyjoCardProps {
   value: number | null;
   faceUp: boolean;
   cleared?: boolean;
-  size?: 'xxs' | 'xs' | 'sm' | 'md' | 'lg' | 'fill' | 'fill-board';
+  size?: 'xxs' | 'xs' | 'sm' | 'md' | 'lg' | 'fill' | 'fill-board' | 'fill-board-mini';
   highlighted?: boolean;
   disabled?: boolean;
   ariaLabel?: string;
@@ -99,9 +99,14 @@ const SIZE_CLASSES: Readonly<
     corner: 'skyjo-card-fill-corner',
   },
   'fill-board': {
-    box: 'skyjo-card-fill h-full w-full min-h-[24px] min-w-[20px] px-0.5 py-0.5 rounded-lg sm:rounded-xl border border-b-2 sm:border-2 sm:border-b-[3px]',
+    box: 'skyjo-card-fill h-full w-full min-h-0 min-w-0 px-0.5 py-0.5 rounded-lg sm:rounded-xl border border-b-2 sm:border-2 sm:border-b-[3px]',
     main: 'skyjo-card-fill-main',
     corner: 'skyjo-card-fill-corner',
+  },
+  'fill-board-mini': {
+    box: 'skyjo-card-fill h-full w-full min-h-0 min-w-0 p-0 rounded-[4px] sm:rounded-md border border-b-[1.5px]',
+    main: 'skyjo-card-fill-mini-main',
+    corner: 'hidden',
   },
 };
 
@@ -118,6 +123,7 @@ export function SkyjoCard({
   onClick,
 }: SkyjoCardProps) {
   const dims = SIZE_CLASSES[size];
+  const isBoardFill = size === 'fill-board' || size === 'fill-board-mini';
 
   if (cleared) {
     return (
@@ -127,7 +133,9 @@ export function SkyjoCard({
         aria-label={ariaLabel ?? '—'}
         className={`flex items-center justify-center border-2 border-dashed border-[var(--zark-border)]/70 bg-black/15 text-[var(--zark-text-muted)]/60 ${dims.box}`}
       >
-        <span className="font-mono text-xs font-bold">—</span>
+        <span className={isBoardFill ? 'skyjo-card-back-star font-mono font-bold' : 'font-mono text-xs font-bold'}>
+          —
+        </span>
       </div>
     );
   }
@@ -174,7 +182,11 @@ export function SkyjoCard({
   ) : (
     <span
       aria-hidden="true"
-      className="flex h-[74%] w-[74%] items-center justify-center rounded-lg border border-amber-300/45 bg-amber-400/10 text-sm font-black text-amber-300"
+      className={
+        isBoardFill
+          ? 'skyjo-card-back-star flex h-[74%] w-[74%] items-center justify-center rounded-[3px] border border-amber-300/40 bg-amber-400/10 font-black text-amber-300'
+          : 'flex h-[74%] w-[74%] items-center justify-center rounded-lg border border-amber-300/45 bg-amber-400/10 text-sm font-black text-amber-300'
+      }
     >
       ✦
     </span>

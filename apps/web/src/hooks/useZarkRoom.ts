@@ -1072,6 +1072,14 @@ export function useZarkRoom() {
     [handleTabletopAck],
   );
 
+  const foldHand = useCallback(() => {
+    socketRef.current?.emit('tabletop:fold_hand', handleTabletopAck);
+  }, [handleTabletopAck]);
+
+  const checkTurn = useCallback(() => {
+    socketRef.current?.emit('tabletop:check_turn', handleTabletopAck);
+  }, [handleTabletopAck]);
+
   const awardPot = useCallback(
     (winnerPlayerId: string) => {
       socketRef.current?.emit('tabletop:award_pot', { winnerPlayerId }, handleTabletopAck);
@@ -1542,6 +1550,8 @@ export function useZarkRoom() {
     advanceTurn,
     reverseDirection,
     betChips,
+    foldHand,
+    checkTurn,
     awardPot,
     resetChips,
     dealHoldemStage,

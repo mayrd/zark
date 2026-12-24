@@ -1,19 +1,20 @@
 import { useEffect, useState } from 'react';
 import { ArrowLeft, QrCode, SlidersHorizontal, Trophy, Tv } from 'lucide-react';
-import type {
-  DeckPreset,
-  GamePackDef,
-  LudoPosition,
-  RoomPlayer,
-  RoomState,
-  TableEdge,
-  TabletopClientState,
-  TeamId,
-  ThrowAimPreviewPayload,
-  ThrowAimUpdatedEvent,
-  TrainPlayerColor,
-  TrainRouteLength,
-  YahtzeeCategory,
+import {
+  getEffectivePackZones,
+  type DeckPreset,
+  type GamePackDef,
+  type LudoPosition,
+  type RoomPlayer,
+  type RoomState,
+  type TableEdge,
+  type TabletopClientState,
+  type TeamId,
+  type ThrowAimPreviewPayload,
+  type ThrowAimUpdatedEvent,
+  type TrainPlayerColor,
+  type TrainRouteLength,
+  type YahtzeeCategory,
 } from '@zark/shared';
 import type { SoundEffectName } from '../../hooks/useSound';
 import { useI18n } from '../../i18n';
@@ -117,6 +118,8 @@ export interface PhoneTabletopShellProps {
   onAdvanceTurn: () => void;
   onReverseDirection: () => void;
   onBetChips: (amount: number, allIn?: boolean) => void;
+  onFoldHand: () => void;
+  onCheckTurn: () => void;
   onAwardPot: (winnerPlayerId: string) => void;
   onResetChips: () => void;
   onDealHoldemStage: () => void;
@@ -232,6 +235,8 @@ export function PhoneTabletopShell({
   onAdvanceTurn,
   onReverseDirection,
   onBetChips,
+  onFoldHand,
+  onCheckTurn,
   onAwardPot,
   onResetChips,
   onDealHoldemStage,
@@ -356,8 +361,14 @@ export function PhoneTabletopShell({
     (isSkyjoMode && textScale <= 1.2 && itemScale <= 1.35) ||
     isSideBySideSplit;
 
+  const skyjoOpponentCount =
+    isSkyjoMode && tabletop?.skyjo
+      ? tabletop.skyjo.playerOrder.filter((pid) => pid !== currentPlayerId).length
+      : 0;
+  const skyjoTwoRowOpponents = skyjoOpponentCount >= 4;
+
   const wideTableFlexClass = isSkyjoMode
-    ? 'flex min-h-0 min-w-0 flex-[1_1_40%] flex-col overflow-y-auto overflow-x-hidden'
+    ? 'flex min-h-0 min-w-0 flex-[1_1_40%] flex-col overflow-hidden'
     : isLudoMode
       ? 'flex min-h-0 min-w-0 flex-[1_1_58%] flex-col overflow-hidden'
       : isYahtzeeMode
@@ -398,9 +409,13 @@ export function PhoneTabletopShell({
                 ? 'flex min-h-[202px] min-w-0 flex-1 flex-col overflow-hidden'
                 : 'flex min-h-[202px] max-h-[52dvh] min-w-0 flex-1 flex-col overflow-hidden'
               : isSkyjoMode && isSplitLayout
-                ? compactMobileBar
-                  ? 'flex h-[24dvh] min-h-[136px] max-h-[205px] min-w-0 shrink-0 flex-col overflow-y-auto overflow-x-hidden'
-                  : 'flex h-[27dvh] min-h-[144px] max-h-[250px] min-w-0 shrink-0 flex-col overflow-y-auto overflow-x-hidden'
+                ? skyjoTwoRowOpponents
+                  ? compactMobileBar
+                    ? 'flex h-[29dvh] min-h-[184px] max-h-[235px] min-w-0 shrink-0 flex-col overflow-hidden'
+                    : 'flex h-[31dvh] min-h-[192px] max-h-[268px] min-w-0 shrink-0 flex-col overflow-hidden'
+                  : compactMobileBar
+                    ? 'flex h-[23dvh] min-h-[128px] max-h-[190px] min-w-0 shrink-0 flex-col overflow-hidden'
+                    : 'flex h-[25dvh] min-h-[136px] max-h-[210px] min-w-0 shrink-0 flex-col overflow-hidden'
                 : isYahtzeeMode && isSplitLayout
                   ? compactMobileBar
                     ? 'flex h-[19dvh] min-h-[108px] max-h-[175px] min-w-0 shrink-0 flex-col overflow-y-auto overflow-x-hidden'
@@ -764,6 +779,8 @@ export function PhoneTabletopShell({
                 turnPlayerId={activePack.modules.turnTracker ? tabletop?.turnPlayerId : null}
                 chipsByPlayer={chipsByPlayer}
                 betsByPlayer={betsByPlayer}
+                foldedPlayerIds={tabletop?.foldedPlayerIds}
+                checkedPlayerIds={tabletop?.checkedPlayerIds}
                 tricksByPlayer={tricksByPlayer}
                 scoresByPlayer={scoresByPlayer}
                 bidsByPlayer={bidsByPlayer}
@@ -923,14 +940,24 @@ export function PhoneTabletopShell({
                       myBet={tabletop.playerBets[currentPlayerId] ?? 0}
                       pot={tabletop.pot}
                       currentPlayerId={currentPlayerId}
+                      turnPlayerId={tabletop.turnPlayerId}
                       seatedPlayers={seatedPlayers}
                       chipsByPlayer={tabletop.chips}
                       betsByPlayer={tabletop.playerBets}
+                      foldedPlayerIds={tabletop.foldedPlayerIds}
+                      checkedPlayerIds={tabletop.checkedPlayerIds}
+                      potAwardedWinnerId={tabletop.potAwardedWinnerId}
                       roundNumber={tabletop.roundNumber}
                       holdemStage={tabletop.holdemStage}
                       compact={isSplitLayout || isCompactLandscape}
                       disabled={!currentPlayer?.seat}
                       onBet={onBetChips}
+                      onFold={onFoldHand}
+                      onCheck={onCheckTurn}
+                      onDealHoldemStage={onDealHoldemStage}
+                      onAwardPot={onAwardPot}
+                      onNewRound={onNewRound}
+                      onResetChips={onResetChips}
                     />
                   ) : null;
                 const placeHandBeforeChips = isSplitLayout && !isCompactLandscape;
@@ -945,6 +972,11 @@ export function PhoneTabletopShell({
                       drawPileCount={tabletop?.drawPileCount ?? 0}
                       canDrawCards={!activePack.modules.disablePlayerDraw}
                       isHoldemMode={Boolean(activePack.modules.holdemBoard)}
+                      isHoldemFolded={Boolean(
+                        activePack.modules.holdemBoard &&
+                          currentPlayer &&
+                          tabletop?.foldedPlayerIds?.includes(currentPlayer.id),
+                      )}
                       canTakeDiscardPile={Boolean(activePack.modules.takeDiscardPile)}
                       discardPileCount={discardPileCount}
                       onPullDiscardPile={() => onPullDiscardPile(currentPlayerId ?? undefined)}
@@ -960,16 +992,17 @@ export function PhoneTabletopShell({
                         !activePack.modules.chipsPot
                       }
                       activeGameId={tabletop?.activeGameId}
-                      activePackZones={activePack.zones}
+                      activePackZones={getEffectivePackZones(activePack, seatedPlayers)}
                       communityCards={tabletop?.communityCards ?? []}
                       seatedPlayers={seatedPlayers}
                       handCounts={tabletop?.handCounts}
                       turnPlayer={activeTurnPlayer}
                       turnDirection={tabletop?.turnDirection}
                       roundNumber={tabletop?.roundNumber}
-                      canAdvanceTurn={Boolean(
-                        activePack.modules.turnTracker && seatedPlayers.length > 0,
-                      )}
+                      canAdvanceTurn={
+                        !activePack.modules.holdemBoard &&
+                        Boolean(activePack.modules.turnTracker && seatedPlayers.length > 0)
+                      }
                       canReverseDirection={Boolean(activePack.modules.reverseDirection)}
                       onAdvanceTurn={onAdvanceTurn}
                       onReverseDirection={onReverseDirection}

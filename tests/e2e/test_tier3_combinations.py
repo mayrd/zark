@@ -509,21 +509,19 @@ class TestTier3CrossFeatureCombinations(ZarkE2ETestCase):
         self.assertEqual(tv.page.locator('[data-table-high-bet="25"]').count(), 1)
         self.assertEqual(tv.page.locator('[data-player-to-call="25"]').count(), 1)
 
-        # P2 phone shows To call +25 and per-player bet strip; uses quick-match + raises +25 to 50
+        # P2 phone shows To call +25 and per-player bet strip; stages +25 twice (raise to 50)
         self.assertIn("25", p2.page.locator('[data-poker-call-status="true"]').inner_text())
         self.assertTrue(p2.page.locator('[data-poker-bets-strip="true"]').is_visible())
-        p2.page.locator('[data-stage-call-button="true"]').click()
-        time.sleep(0.15)
-        p2.page.get_by_role("button", name=re.compile(r"\+25")).first.click()
+        p2_25 = p2.page.get_by_role("button", name=re.compile(r"\+25$")).first
+        p2_25.click()
+        p2_25.click()
         time.sleep(0.15)
         p2.page.locator('[data-place-bet-button="true"]').click()
         time.sleep(0.35)
 
-        # P1 now sees +25 to call and calls -> both matched, Pot = 100
+        # P1 now sees +25 to call and uses 1-tap Call -> both matched, Pot = 100
         self.assertIn("25", p1.page.locator('[data-poker-call-status="true"]').inner_text())
-        p1.page.locator('[data-stage-call-button="true"]').click()
-        time.sleep(0.15)
-        p1.page.locator('[data-place-bet-button="true"]').click()
+        p1.page.locator('[data-poker-call-button="true"]').click()
         time.sleep(0.35)
         self.assertEqual(tv.page.locator('[data-player-to-call]').count(), 0)
         self.assertIn("100", tv.page.locator("body").inner_text())

@@ -521,6 +521,18 @@ export async function createZarkApp(config: ServerConfig): Promise<ZarkApp> {
       ack?.(result);
     });
 
+    socket.on('tabletop:fold_hand', (ack) => {
+      const { code, result } = roomManager.foldHand(socket.id);
+      if (result.ok && code) broadcastTabletop(code);
+      ack?.(result);
+    });
+
+    socket.on('tabletop:check_turn', (ack) => {
+      const { code, result } = roomManager.checkTurn(socket.id);
+      if (result.ok && code) broadcastTabletop(code);
+      ack?.(result);
+    });
+
     socket.on('tabletop:award_pot', (payload, ack) => {
       const { code, result } = roomManager.awardPot(socket.id, payload.winnerPlayerId);
       if (result.ok && code) broadcastTabletop(code);

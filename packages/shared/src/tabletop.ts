@@ -176,6 +176,9 @@ export interface TabletopClientState {
   pot: number;
   playerBets: Record<string, number>;
   holdemStage: HoldemStage;
+  foldedPlayerIds: string[];
+  checkedPlayerIds: string[];
+  potAwardedWinnerId: string | null;
   /** Trick-taking & Wizard / standard scoring state */
   tricks: Record<string, number>;
   bids: Record<string, number | null>;
